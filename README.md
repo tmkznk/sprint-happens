@@ -15,7 +15,9 @@ Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gał�
 
 ## Kamera 3D
 
-Po `npm run portable` otwórz `portable/Biura-3D.html`, aby od razu obejrzeć garaż, małe i duże biuro. To osobny plik z tą samą sceną 3D i przykładowymi sytuacjami z gry. Nie otwiera bazy zapisów. Suwak pozwala wypróbować światło od 9.00 do 17.00. Przyciski pod sceną prowadzą do zespołu, warsztatu, ekspresu i sali spotkań. Możesz też otworzyć stanowisko Janusza w rzucie z góry (`Biura-3D.html#biurko`) i użyć przycisku z kratką lub klawisza `T`, aby spojrzeć na nie z boku.
+Po `npm run portable` otwórz `portable/Biura-3D.html`, aby od razu obejrzeć garaż, małe i duże biuro. To osobny plik z tą samą sceną 3D i przykładowymi sytuacjami z gry. Nie otwiera bazy zapisów. Suwak pozwala wypróbować światło od 9.00 do 17.00. Przyciski pod sceną prowadzą do zespołu, warsztatu, ekspresu i sali spotkań.
+
+W garażu „Całość” pokazuje początek prologu z jednym biurkiem Janusza. Wybierz „Zespół”, żeby zobaczyć Pawła przy drugim biurku w przeciwległym narożniku. Możesz też otworzyć stanowisko Janusza w rzucie z góry (`Biura-3D.html#biurko`) i użyć przycisku z kratką lub klawisza `T`, aby spojrzeć na nie z boku.
 
 W osobno dystrybuowanej dokumentacji wizualnej otwórz **Animacje pracowników → Zespół w ruchu**. Możesz obejrzeć cały film (26 s) lub osobno chód, picie kawy, pracę przy biurku i palenie papierosa. Włącz „Powtarzaj”, żeby obejrzeć ruch kilka razy. Pierwsze ujęcie chodu jest w zwykłym tempie, a zbliżenie na stopy jest dwukrotnie spowolnione. Materiały są w osobnym katalogu `Podglad`, poza pakietem aplikacji.
 

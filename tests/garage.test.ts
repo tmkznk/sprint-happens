@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest"
 import { advance, newGame, relocate } from "../src/engine"
 import { people } from "../src/data/copy"
 import { today } from "../src/engine/economy"
-import { findPlacement, seats } from "../src/engine/grid"
+import { at, findPlacement, placementError, seats } from "../src/engine/grid"
 import { complete } from "../src/engine/projects"
 import { janusz, pawel } from "../src/engine/staff"
 import { PP } from "../src/engine/util"
@@ -48,6 +48,17 @@ describe("Garaż — Na swoim", () => {
     denied(next, { type: "speed", speed: 1 }, "prologueLocked")
     expect(next.game.cash).toBe(4800)
     expect(next.game.projects[0]).toMatchObject({ pay: 6000, due: 4, tech: { fe: { need: 60 * PP } } })
+  })
+  it("proponuje drugie biurko po przekątnej, a przy zajętym narożniku szuka wolnego miejsca", () => {
+    const { game } = newGame(21, 0)
+    const corner = findPlacement(game, { kind: "desk" })
+    expect(corner).toEqual({ kind: "desk", x: 4, y: 4, rotation: 180 })
+    expect(placementError(game, corner)).toBeUndefined()
+    expect(findPlacement(game, { kind: "desk", move: 1 })).toMatchObject({ x: 1, y: 1, rotation: 0 })
+
+    game.staff[0].cell = at(6, 5)
+    expect(placementError(game, corner)).toBe("occupiedByPerson")
+    expect(placementError(game, findPlacement(game, { kind: "desk" }))).toBeUndefined()
   })
   it("nie pozwala zamknąć jedynego zlecenia przed wspólnym przydziałem obu osób", () => {
     let s = go(newGame(11, 0), { type: "accept", id: 19 }, { type: "assign", id: janusz, project: 1 })

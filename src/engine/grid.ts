@@ -245,6 +245,8 @@ export function placementAt(g: Game, choice: Choice, cell: Cell): Placement {
 }
 
 export function findPlacement(g: Game, choice: Choice): Placement {
+  const initial = g.furniture.find((f) => f.id === choice.move)
+  if (initial) return { ...choice, x: initial.x, y: initial.y, rotation: initial.rotation }
   const office = offices[g.chapter]
   const room =
     choice.kind === "table" && g.chapter === 2
@@ -252,10 +254,19 @@ export function findPlacement(g: Game, choice: Choice): Placement {
       : g.chapter && (choice.kind === "coffee" || choice.kind === "couch")
         ? office.rooms.at(-1)!
         : office.rooms[0]
+  if (
+    g.chapter === 0 &&
+    choice.kind === "desk" &&
+    g.furniture.filter((f) => f.kind === "desk").length === 1
+  ) {
+    // Drugi narożnik garażu, po przekątnej od stanowiska Janusza.
+    const [x, y, width, height] = room
+    const { w, h } = furnitureSpec.desk
+    const corner: Placement = { ...choice, x: x + width - w, y: y + height - h, rotation: 180 }
+    if (!placementError(g, corner)) return corner
+  }
   const center = at(room[0] + Math.floor(room[2] / 2), room[1] + Math.floor(room[3] / 2))
   const options = [...grid(g).floor].sort((a, b) => distance(a, center) - distance(b, center))
-  const initial = g.furniture.find((f) => f.id === choice.move)
-  if (initial) return { ...choice, x: initial.x, y: initial.y, rotation: initial.rotation }
   const fallback: Placement = { ...choice, x: xOf(center) - 1, y: yOf(center), rotation: 0 }
   if (["inDebt", "insufficientFunds", "notAvailable"].includes(placementError(g, fallback) ?? ""))
     return fallback

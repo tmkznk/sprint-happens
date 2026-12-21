@@ -4,7 +4,18 @@ import { describe, expect, it, vi } from "vitest"
 import { B, offices } from "../src/data/balance"
 import { people } from "../src/data/copy"
 import { newGame } from "../src/engine"
-import { at, footprint, grid, layoutValid, seats, xOf, yOf } from "../src/engine/grid"
+import {
+  at,
+  facingAt,
+  findPlacement,
+  footprint,
+  grid,
+  layoutValid,
+  placed,
+  seats,
+  xOf,
+  yOf,
+} from "../src/engine/grid"
 import { aim, home, motion } from "../src/engine/motion"
 import type { Cell, Employee, Furniture, Game, Session } from "../src/engine/types"
 import { updateDoors } from "../src/scene/architecture"
@@ -283,6 +294,19 @@ describe("Odstępy między bryłami w biurze", () => {
     expect(turn).toBeCloseTo(Math.PI)
     expect(seat.position).toEqual(parked)
     expect(seat.rotation.y).toBe(yaw)
+  })
+
+  it("w podglądzie zespołu Paweł siedzi przy biurku proponowanym w prologu", () => {
+    const start = newGame(21, 0).game
+    const desk = placed(start, findPlacement(start, { kind: "desk" }))
+    const [cell] = seats(desk)
+    const team = scenes[0].game
+    expect(team.furniture).toEqual([...start.furniture, desk])
+    expect(team.staff.find((e) => e.desk === desk.id)).toMatchObject({
+      cell,
+      target: cell,
+      facing: facingAt(desk, cell),
+    })
   })
 
   it("w garażu rękawy przechodzą nad krawędzią biurka", () => {

@@ -19,7 +19,7 @@ const words = [
 const frames = [
   [
     [45, 34.8],
-    [124, 25, 2.553, 1.128, 2.399, 184],
+    [132, 32, 3.5, 1.1, 3, 144, 1280],
     [54, 25, 1.362, 1.72, 1.814, 182],
   ],
   [
@@ -36,7 +36,7 @@ const frames = [
 const narrow = [
   [
     [45, 34.8],
-    [122, 24, 2.087, 1.189, 2.039, 238],
+    [76, 43, 3.5, 1.05, 2.7, 98],
     [61, 25, 1.029, 1.888, 1.663, 191],
   ],
   [
@@ -141,7 +141,8 @@ function show(m, n) {
   get("#last").textContent = b
   icon(get('[data-look="1"] [data-icon]'), ic1)
   icon(get('[data-look="2"] [data-icon]'), ic2)
-  const current = m === 1 && n === 2 ? 3 : m
+  // Tylko „Zespół” pokazuje garaż po zakupie biurka i zatrudnieniu Pawła.
+  const current = m === 0 && n !== 1 ? "start" : m === 1 && n === 2 ? 3 : m
   const replaced = !surface.canvas || surface.frame?.game.chapter !== m
   surface.load(current)
   if (replaced) {

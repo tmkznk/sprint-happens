@@ -1,5 +1,5 @@
 import { Office } from "game/src/scene/office"
-import { advance } from "game/src/engine/index"
+import { advance, newGame } from "game/src/engine/index"
 import images from "./moments.json"
 
 export function stage(host, controls) {
@@ -14,7 +14,7 @@ export function stage(host, controls) {
   const ui = { floor: null, selected: null, item: null, placement: null, setPosition: () => {}, ...controls }
   function load(m) {
     if (m === shot) return
-    session = images[m]
+    session = m === "start" ? newGame(21, 0) : images[m]
     lastTick = 0
     seconds = 0
     const same = session.game.chapter === frame?.game.chapter
@@ -53,11 +53,11 @@ export function stage(host, controls) {
   // Punktem odniesienia jest wysokość 720 pikseli, skala obiektu zaś
   // pozostaje ograniczona przez przybliżenie dopuszczalne w samej grze.
   function shotAt(spec, preview = false) {
-    const [angle, pitch, x, y, z, scale] = spec
+    const [angle, pitch, x, y, z, scale, referenceWidth = 609] = spec
     office.reset()
     const view = office.view
     view.orient((angle * Math.PI) / 180, (pitch * Math.PI) / 180)
-    const fit = preview ? Math.min(view.height / 790, view.width / 609) : view.height / 720
+    const fit = preview ? Math.min(view.height / 790, view.width / referenceWidth) : view.height / 720
     if (scale > 0) {
       view.magnify((fit * scale) / view.scale)
       view.focus(x, y, z, 0)
