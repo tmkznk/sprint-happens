@@ -20,8 +20,8 @@ describe("Okna z widokiem na otoczenie biura", () => {
       expect(material.map).toBeNull()
       expect(material.depthWrite).toBe(false)
       expect(material.transparent).toBe(true)
-      expect(material.opacity).toBeGreaterThan(0)
-      expect(material.opacity).toBeLessThan(0.1)
+      expect(material.opacity).toBeGreaterThan(0.15)
+      expect(material.opacity).toBeLessThan(0.4)
       expect(node.castShadow).toBe(false)
     }
   }

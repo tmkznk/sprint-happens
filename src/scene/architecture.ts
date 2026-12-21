@@ -1,30 +1,10 @@
 import * as T from "three"
-import { at, distance } from "../engine/grid"
-import type { Cell, Employee } from "../engine/types"
-import { bake, bar, box, group, oval, panel, pattern, shape, white, cream, texture } from "./kit"
+import { doorThickness, doorWidth, type Door } from "./doors"
+import { bake, bar, box, cylinder, group, oval, pattern, shape, white, cream } from "./kit"
+import { glassMaterial } from "./glazing"
 import { upright } from "./sculpt"
 import { metal, oak, stone } from "./surfaces"
 
-export interface Door {
-  cell: Cell
-  panel: T.Group
-  amount: number
-}
-
-/** Rezerwacja przejścia ma pierwszeństwo przed animacją, również po
- * wczytaniu gry i przy pominięciu klatek na wyższej prędkości. */
-export function updateDoors(doors: Door[], staff: Employee[], playing: boolean) {
-  for (const door of doors) {
-    const crossing = staff.some((e) => e.cell === door.cell || e.next === door.cell)
-    const near = staff.some(
-      (e) =>
-        (e.cell !== null && distance(e.cell, door.cell) === 1) ||
-        (e.next !== null && distance(e.next, door.cell) === 1),
-    )
-    door.amount = crossing ? 1 : T.MathUtils.lerp(door.amount, near ? 1 : 0, playing ? 0.48 : 1)
-    door.panel.position.x = -door.amount * 1.12
-  }
-}
 export type Gap = { x: number; w: number; bottom: number; top: number }
 const iron = 0x28414a
 const brass = metal(0xe4a140)
@@ -133,17 +113,7 @@ export function wall(
       )
     }
   }
-  box(
-    blocks,
-    (to + from) / 2,
-    h + 0.036,
-    0,
-    to - from + 0.029,
-    0.127,
-    0.342,
-    garage ? iron : stone(0xffe6c6),
-    0.022,
-  )
+  box(blocks, (to + from) / 2, h + 0.036, 0, to - from, 0.127, 0.342, garage ? iron : stone(0xffe6c6), 0.022)
   box(
     blocks,
     (to + from) / 2,
@@ -159,15 +129,19 @@ export function wall(
   bake(blocks, false)
 }
 
-export function pillar(p: T.Group, x: number, h: number, garage: boolean) {
-  const m = garage ? 0x265054 : 0x2d5154
-  box(p, x, h / 2, 0.055, 0.189, h + 0.065, 0.299, m, 0.017)
-  box(p, x, h / 2, 0.186, 0.221, h + 0.024, 0.073, iron, 0.011)
-  for (const y of [0.23, h - 0.205]) {
-    box(p, x, y, 0.225, 0.221, 0.242, 0.051, m, 0.011)
-    for (const s of [-1, 1])
-      bar(p, [x + s * 0.061, y, 0.247], [x + s * 0.061, y, 0.271], 0.021, metal(0x8a8180))
-  }
+export const cornerRadius = 0.158
+
+/** Jeden słup zamyka obie elewacje. Listwy dochodzą do jego boków. */
+export function cornerPost(p: T.Group, x: number, z: number, h: number, garage: boolean) {
+  const post = group(p, x, 0, z)
+  post.name = "corner-post"
+  const size = 2 * cornerRadius
+  const trim = garage ? iron : stone(0xffe6c6)
+  box(post, 0, h / 2, 0, size, h, size, garage ? 0x265054 : 0x2d5154, 0.016)
+  box(post, 0, 0.11, 0, size + 0.024, 0.22, size + 0.024, iron, 0.012)
+  box(post, 0, h - 0.06, 0, size + 0.01, 0.068, size + 0.01, garage ? 0x182b32 : oak(0xc69b71), 0.009)
+  box(post, 0, h + 0.041, 0, size + 0.028, 0.137, size + 0.028, trim, 0.017)
+  return bake(post)
 }
 
 export function windowFrame(p: T.Group, gap: Gap, cols: number, garage = false, blind = false) {
@@ -176,7 +150,7 @@ export function windowFrame(p: T.Group, gap: Gap, cols: number, garage = false, 
   const f = group(p, x, top - h / 2, 0)
   // Szyba przepuszcza widok prawdziwych roślin, trawnika i nieba
   // z tła sceny. Za ramą nie ma płaszczyzny z namalowanym horyzontem.
-  const pane = glass(f, 0, 0, 0.036, w, h, 0.065)
+  const pane = glass(f, 0, 0, 0.036, w, h, 0.29)
   pane.name = "window-glass"
   const edge = garage ? oak(0x9a5630) : iron
   const sash = garage ? 0x205249 : 0x29424d
@@ -219,91 +193,81 @@ export function windowFrame(p: T.Group, gap: Gap, cols: number, garage = false, 
   }
   return f
 }
-export function glass(p: T.Group, x: number, y: number, z: number, w: number, h: number, opacity = 0.135) {
-  const mat = new T.MeshBasicMaterial({
-    color: 0x90d6dc,
-    transparent: true,
-    side: T.DoubleSide,
-    depthWrite: false,
-    opacity,
-  })
-  mat.forceSinglePass = true
-  const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat)
+export function glass(p: T.Group, x: number, y: number, z: number, w: number, h: number, opacity = 0.18) {
+  const mesh = new T.Mesh(new T.PlaneGeometry(w, h), glassMaterial(opacity))
   mesh.position.set(x, y, z)
   p.add(mesh)
   return mesh
 }
-/** Skrzydło znajduje się w płaszczyźnie lokalnej XY. Przesuwa się w bok
- * razem z klamką, wypełnieniem i pionowymi szprosami. */
-export function door(p: T.Group, x: number, z: number, doors: Door[], h: number, entry = false) {
-  // Skrzydło wjeżdża obok ściany wraz z dwiema klamkami. Przy wejściu
-  // prowadnica jest na zewnątrz, poza zasięgiem regału i plakatów.
-  const slider = group(p, 0, 0.03, entry ? -0.442 : 0.225)
-  if (entry) slider.scale.x = 1.16
+export const jambWidth = 0.088
+// Wspólne krawędzie szkła w skrzydle i stałych przęsłach ścianki.
+const topRail = 0.099
+const bottomRail = 0.147
+
+export function door(p: T.Group, { panel: pivot, entry, face }: Door, height: number) {
+  p.add(pivot)
+  // Całe skrzydło razem z klamką obraca się wokół nieruchomej osi.
+  const leaf = group(pivot, -pivot.position.x, 0, (face * doorThickness) / 2)
   const frame = entry ? 0x176161 : 0x244550
-  const depth = entry ? 0.131 : 0.066
-  for (const s of [-1, 1]) {
-    upright(box(slider, s * 0.458, h / 2, 0, 0.1, h, depth, frame, 0.014))
-    box(slider, 0, s * (h / 2 - 0.042) + h / 2, 0, 0.929, 0.104, depth, frame, 0.014)
+  const h = height - (entry ? 0.04 : pivot.position.y)
+  const stile = entry ? 0.135 : topRail
+  const base = entry ? stile : bottomRail - pivot.position.y
+  const inner = doorWidth - 2 * stile
+  const depth = doorThickness
+  // Ościeżnica wejścia obejmuje grubość muru i tylko nieznacznie wystaje przed cegły.
+  const back = entry ? -0.093 : -depth / 2
+  const front = entry ? pivot.position.z + depth + 0.024 : depth / 2
+  const jambZ = (front + back) / 2
+  const jambDepth = front - back
+  const trim = entry ? 0x174c4b : frame
+  for (const sign of [-1, 1]) {
+    upright(box(leaf, (sign * (doorWidth - stile)) / 2, h / 2, 0, stile, h, depth, frame, 0.009))
+    // Niewielki luz po stronie klamki na obrót zewnętrznego narożnika.
+    const gap = !entry && sign !== Math.sign(pivot.position.x) ? 0.006 : 0
+    const jambX = (sign * (doorWidth + jambWidth + gap)) / 2
+    box(p, jambX, height / 2, jambZ, jambWidth - gap, height, jambDepth, trim, 0.009)
+  }
+  box(leaf, 0, base / 2, 0, inner, base, depth, frame, 0.008)
+  box(leaf, 0, h - stile / 2, 0, inner, stile, depth, frame, 0.008)
+  const axis = pivot.position.x
+  const pin = metal(0xb9a57c)
+  for (const y of [0.21, h - 0.21]) {
+    cylinder(p, axis, y + pivot.position.y, pivot.position.z, 0.028, 0.172, pin)
+    box(leaf, axis - Math.sign(axis) * 0.06, y, (-face * depth) / 2, 0.12, 0.09, 0.016, pin, 0.005)
   }
   if (entry) {
-    box(slider, 0, 0.575, -0.008, 0.879, 1.056, 0.077, 0x204e51, 0.011)
-    box(slider, 0, 1.092, 0.007, 0.915, 0.127, 0.153, frame, 0.011)
-    for (const s of [-1, 1]) {
-      box(slider, s * 0.198, 0.576, 0.043, 0.341, 0.864, 0.033, frame, 0.013)
-      box(slider, s * 0.198, 0.576, 0.061, 0.282, 0.801, 0.019, 0x22585a, 0.012)
+    box(p, 0, height + 0.05, jambZ, doorWidth + 2 * jambWidth, 0.1, jambDepth, trim, 0.013)
+    box(leaf, 0, 0.591, 0, inner, 0.96, 0.084, 0x204e51, 0.005)
+    box(leaf, 0, 1.103, 0, inner, 0.111, depth, frame, 0.006)
+    for (const sign of [-1, 1]) {
+      box(leaf, (sign * inner) / 4, 0.585, 0, inner / 2 - 0.055, 0.84, 0.111, frame, 0.006)
+      box(leaf, (sign * inner) / 4, 0.585, 0, inner / 2 - 0.122, 0.76, 0.127, 0x22585a, 0.006)
     }
-    box(slider, 0, (1.094 + h) / 2, 0, 0.047, h - 1.153, 0.086, frame, 0.006)
-    box(slider, 0, h - 0.426, 0, 0.902, 0.045, 0.112, frame, 0.006)
-    box(slider, 0, 0.038, 0.079, 0.984, 0.058, 0.034, brass, 0.007)
-    // Szkło zmatowione w drzwiach wejściowych.
-    const grad = texture(72, 144, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, 144)
-      g.addColorStop(0, "#a6dddd")
-      g.addColorStop(0.44, "#e8f7cf")
-      g.addColorStop(1, "#86bd77")
-      c.fillStyle = g
-      c.fillRect(0, 0, 72, 144)
-      for (let i = 0; i < 145; i++) {
-        c.fillStyle = i % 2 ? "#637a3942" : "#fff7ca99"
-        c.beginPath()
-        c.arc(pattern(i, 4) * 72, pattern(i, 11) * 92 + 56, pattern(i, 3) * 5, 0, Math.PI * 2)
-        c.fill()
-      }
-    })
-    const pane = panel(slider, grad, 0, (h + 1.086) / 2, -0.019, 0.89, h - 1.19)
-    pane.material.transparent = false
-    pane.material.depthWrite = true
-  } else glass(slider, 0, h / 2, 0, 0.859, h - 0.134)
-  for (const s of [-1, 1]) {
-    box(p, s * 0.551, h / 2, entry ? -0.058 : 0, 0.084, h + 0.034, entry ? 0.484 : 0.128, frame, 0.014)
-    const y = entry ? 1.046 : h * 0.58
-    if (entry && s === 1) {
-      // Uchwyt od strony prowadnicy jest wpuszczony w skrzydło.
-      box(slider, 0.426, y, 0.078, 0.102, 0.253, 0.027, brass, 0.012)
-      box(slider, 0.426, y, 0.093, 0.054, 0.181, 0.012, frame, 0.006)
-      continue
-    }
-    const side = s * (depth * 0.5 + 0.023)
-    box(slider, 0.452, y, side, 0.086, 0.205, 0.034, 0x39464d, 0.009)
-    bar(slider, [0.452, y, side], [0.452, y, side + s * 0.073], 0.028, brass)
-    if (entry) oval(slider, 0.452, y, side + s * 0.071, 0.055, 0.062, 0.047, brass)
-    else bar(slider, [0.451, y, side + s * 0.068], [0.329, y, side + s * 0.068], 0.022, brass)
-  }
-  // Niska przegroda nie może mieć poprzeczki na wysokości klatki piersiowej.
-  if (entry) box(p, 0, h + 0.053, -0.058, 1.184, 0.106, 0.484, frame, 0.017)
-  bake(slider)
-  doors.push({ cell: at(x, z), panel: slider, amount: 0 })
+    const bottom = 1.15
+    const top = h - stile
+    box(leaf, 0, (bottom + top) / 2, 0, 0.049, top - bottom, depth, frame, 0.006)
+    box(leaf, 0, h - 0.45, 0, inner, 0.05, depth, frame, 0.006)
+    box(leaf, 0, 0.055, 0, doorWidth - 0.08, 0.043, depth + 0.01, brass, 0.004)
+    glass(leaf, 0, (top + bottom) / 2, 0, inner, top - bottom, 0.29).name = "door-glass"
+  } else glass(leaf, 0, (base + h - stile) / 2, 0, inner, h - stile - base, 0.23).name = "door-glass"
+
+  const side = -Math.sign(pivot.position.x)
+  const latch = side * (doorWidth / 2 - (entry ? 0.19 : stile / 2))
+  const handleY = entry ? 1.03 : h * 0.6
+  box(leaf, latch, handleY, 0, stile * 0.84, 0.21, depth + 0.01, 0x20343b, 0.006)
+  box(leaf, latch - side * 0.054, handleY + 0.028, 0, 0.16, 0.045, 0.15, brass, 0.009)
+  bake(pivot)
 }
 export function partition(p: T.Group, left: number, right: number, h: number) {
   const count = Math.ceil((right - left) / 1.297)
-  for (let i = 0; i <= count; i++) {
+  for (let i = 1; i < count; i++) {
     const x = left + ((right - left) * i) / count
-    box(p, x, h * 0.5, 0, i === 0 || i === count ? 0.088 : 0.049, h, 0.094, iron, 0.008)
+    box(p, x, h * 0.5, 0, 0.049, h, 0.094, iron, 0.008)
     box(p, x, 0.085, 0, 0.109, 0.147, 0.117, metal(0x3e555a), 0.008)
   }
-  box(p, (left + right) * 0.5, 0.075, 0, right - left, 0.144, 0.123, iron, 0.011)
-  box(p, (left + right) * 0.5, h - 0.027, 0, right - left + 0.065, 0.087, 0.121, iron, 0.011)
-  box(p, (left + right) * 0.5, h - 0.063, 0.061, right - left, 0.017, 0.007, metal(0x415656))
-  glass(p, (left + right) * 0.5, h * 0.5, 0, right - left, h - 0.096)
+  const x = (left + right) / 2
+  const width = right - left
+  box(p, x, bottomRail / 2, 0, width, bottomRail, doorThickness, iron, 0.011)
+  box(p, x, h - topRail / 2, 0, width, topRail, doorThickness, iron, 0.011)
+  glass(p, x, (bottomRail + h - topRail) / 2, 0, width, h - topRail - bottomRail).name = "partition-glass"
 }

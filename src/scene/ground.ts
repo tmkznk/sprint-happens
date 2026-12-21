@@ -1,6 +1,7 @@
 import * as T from "three"
 import { offices } from "../data/balance"
 import type { Chapter } from "../engine/types"
+import { doorWidth } from "./doors"
 import {
   bake,
   bar,
@@ -31,8 +32,26 @@ const colors = {
   slate: ["#baaf98", "#c4b8a7", "#cbc1b2", "#c5b7a4", "#bbaea1"],
   kitchen: ["#e5d3b1", "#e4d7ba", "#efdcbc", "#e9d8bd", "#e4d4bd"],
 }
-export function flooring(p: T.Group, room: readonly number[], style: Floor, entrance = false) {
-  const [x, z, w, d] = room
+// Prostokąty w danych gry opisują pola użytkowe. Sąsiednie posadzki
+// stykają się na osiach ścian, pół pola dalej z każdej strony.
+export function roomFloor([x, z, w, d]: readonly number[]) {
+  return { x: x - 1, z: z - 1, w: w + 1, d: d + 1 }
+}
+type FloorArea = ReturnType<typeof roomFloor>
+
+export function terraceFloor(chapter: 1 | 2): FloorArea[] {
+  const { outdoor, doors } = offices[chapter]
+  const [landing, deck] = outdoor
+  const x = landing[0] - 0.5
+  const z = doors[0][1] - doorWidth / 2
+  const corner = deck[1] - 1
+  return [
+    { x, z, w: -x, d: corner - z },
+    { x: deck[0] - 0.5, z: corner, w: deck[2], d: deck[3] + 0.5 },
+  ]
+}
+
+export function flooring(p: T.Group, { x, z, w, d }: FloorArea, style: Floor, entrance = false) {
   const garage = style === "garage",
     deck = style === "deck"
   const wood = style === "oak" || style === "honey" || deck
@@ -43,14 +62,18 @@ export function flooring(p: T.Group, room: readonly number[], style: Floor, entr
       palette = colors[style]
     c.fillStyle = wood ? "#895431" : garage ? "#978570" : "#6c807e"
     c.fillRect(0, 0, W, H)
-    const width = px * (wood ? (deck ? 2.45 : 2.85) : 1),
+    const width = px * (wood ? (deck ? 2.5 : 2.85) : 1),
       height = px / (wood ? 3 : 1)
     const gap = deck ? 1.84 : wood ? 0.74 : garage ? 1.79 : 0.63
-    for (let i = 0; i < Math.round(H / height); i++) {
+    // Docinamy skrajne płytki i deski do ściany. Fugi wewnątrz
+    // pozostają na granicach tych samych pól co siatka ustawiania mebli.
+    const pad = wood ? 0 : px / 2
+    const first = wood ? 0 : -1
+    for (let i = first; i * height + pad < H; i++) {
       const off = wood ? (i % 4) * width * 0.25 : 0
-      for (let j = 0; j < Math.ceil((W + off) / width); j++) {
-        const a = j * width - off,
-          b = i * height
+      for (let j = first; j * width - off + pad < W; j++) {
+        const a = j * width - off + pad,
+          b = i * height + pad
         c.fillStyle = palette[Math.floor(pattern(i * 7 + 1, j + 6) * 5)]
         c.fillRect(a + gap * 0.5, b + gap * 0.5, width - gap, height - gap)
         c.fillStyle = "rgba(255,244,218,.36)"
@@ -79,27 +102,33 @@ export function flooring(p: T.Group, room: readonly number[], style: Floor, entr
       }
     }
     // Wycieraczka jest wpuszczona w podest, równo z powierzchnią desek.
-    if (entrance) {
+    if (deck && entrance) {
+      const offset = (doorWidth - 1) / 2
       c.fillStyle = "#2d594d"
-      c.fillRect(W - 1.24 * px, 0.058 * px, 1.22 * px, 0.89 * px)
+      c.fillRect(W - 1.32 * px, (offset + 0.058) * px, 1.22 * px, 0.89 * px)
       c.fillStyle = "#147e7e"
-      for (let i = 0; i < 11; i++) c.fillRect(W - (1.16 - i * 0.102) * px, 0.11 * px, 0.036 * px, 0.78 * px)
+      for (let i = 0; i < 11; i++)
+        c.fillRect(W - (1.24 - i * 0.102) * px, (offset + 0.11) * px, 0.036 * px, 0.78 * px)
     }
     for (let n = 0; n < w * d * 64; n++) {
       c.fillStyle = n % 2 ? "rgba(255,247,219,.21)" : "rgba(76,51,43,.07)"
       c.fillRect(pattern(n, 2) * W, pattern(n, 6) * H, 1.9, 1.3)
     }
-    if (!deck)
-      for (const vertical of [true, false]) {
-        const grad = c.createLinearGradient(0, 0, vertical ? 0 : px * 1.36, vertical ? px * 1.36 : 0)
-        grad.addColorStop(0, "rgba(81,42,18,.48)")
-        grad.addColorStop(0.21, "rgba(82,51,28,.16)")
-        grad.addColorStop(1, "rgba(82,51,28,0)")
-        c.fillStyle = grad
-        c.fillRect(0, 0, W, H)
-      }
+    // Cień na teksturze tylko przy pełnych ścianach. Przy wejściu
+    // i szkle cień rzuca sama geometria, więc nie przecina otwartych drzwi.
+    const shadeEdge = (dx: number, dz: number) => {
+      const grad = c.createLinearGradient(0, 0, dx, dz)
+      grad.addColorStop(0, "rgba(81,42,18,.48)")
+      grad.addColorStop(0.21, "rgba(82,51,28,.16)")
+      grad.addColorStop(1, "rgba(82,51,28,0)")
+      c.fillStyle = grad
+      c.fillRect(0, 0, W, H)
+    }
+    if (!deck && z === 0) shadeEdge(0, px * 1.36)
+    if (!deck && x === 0 && !entrance) shadeEdge(px * 1.36, 0)
   })
-  const floor = panel(p, tex, x + (w - 1) / 2, 0.003, z + (d - 1) / 2, w, d, true, true)
+  const floor = panel(p, tex, x + w / 2, 0.003, z + d / 2, w, d, true, true)
+  floor.name = deck ? "terrace-floor" : "room-floor"
   floor.material.transparent = false
   floor.material.depthWrite = true
   floor.material.side = T.FrontSide
@@ -129,13 +158,9 @@ function meadow(p: T.Group, w: number, d: number, chapter: Chapter) {
   const cx = (w - 1) / 2,
     cz = (d - 1) / 2
   const land = group(p)
-  box(land, cx, -0.655, cz, w + 0.94, 0.614, d + 0.94, 0x243f43, 0.231)
-  box(land, cx, -0.445, cz, w + 0.971, 0.155, d + 0.972, 0x385d54, 0.074)
-  box(land, cx, -0.316, cz, w + 0.986, 0.231, d + 0.988, turf(0x7d9a39), 0.104)
-  // Cokół sięga pod osie elewacji. Drewniana opaska odróżnia pas
-  // pod wyposażeniem ścian od pól dostępnych dla gracza.
-  box(land, cx, -0.153, cz, w - 0.76, 0.252, d - 0.76, stone(0xac7153), 0.038)
-  box(land, cx, -0.066, cz, w - 0.78, 0.128, d - 0.78, oak(0xb67845), 0.039)
+  box(land, cx, -0.223, cz, w + 0.986, 0.045, d + 0.988, turf(0x7d9a39), 0.021)
+  // Po ukryciu przednich ścian krawędź podkładu kończy się razem z posadzką.
+  box(land, cx, -0.101, cz, w - 1, 0.198, d - 1, stone(0xac7153), 0.012)
   for (const x of [-0.365, w - 0.623]) {
     grassPatch(land, x, cz, 0.974, d + 0.802, Math.round(x * 157))
   }
@@ -147,33 +172,23 @@ function meadow(p: T.Group, w: number, d: number, chapter: Chapter) {
       zz = onFront ? d - 0.492 : -0.471
     if (onFront && (!chapter || k < 8)) continue
     const delta = pattern(j, 1) * 0.5
-    if (j % 3 === 0) oval(land, k, -0.166, zz + delta, 0.132, 0.094, 0.093, stone(0x978878))
+    if (j % 3 === 0) oval(land, k, -0.155, zz + delta, 0.132, 0.086, 0.093, stone(0x978878))
   }
   return land
 }
 
 function terrace(p: T.Group, ch: 1 | 2) {
-  const { outdoor, ashtray } = offices[ch]
-  const [landing, deck] = outdoor
+  const { ashtray } = offices[ch]
+  const [landing, deck] = terraceFloor(ch)
   const iron = metal(0x28414b)
   // Osobny cokół pod skrzynką przy wejściu, poza polami tarasu.
-  const planterX = landing[0] + (landing[2] - 1) / 2
-  box(p, planterX, -0.461, landing[1] - 1, landing[2], 0.521, 1, 0x2a4b50, 0.072)
-  planter(p, planterX, landing[1] - 1, landing[2] - 0.06)
-  for (const area of outdoor) {
-    const [x, z, width, depth] = area
-    box(p, x + width / 2 - 0.5, -0.363, z + depth / 2 - 0.5, width, 0.708, depth, 0x2a4b50, 0.096)
-    box(
-      p,
-      x + width / 2 - 0.5,
-      -0.102,
-      z + depth / 2 - 0.5,
-      width + 0.013,
-      0.178,
-      depth + 0.013,
-      oak(0x9f653d),
-      0.036,
-    )
+  const planterX = landing.x + 0.5
+  box(p, planterX, -0.219, landing.z - 0.375, 1, 0.048, 0.75, 0x2a4b50, 0.021)
+  planter(p, planterX, landing.z - 0.375, 0.88)
+  for (const area of [landing, deck]) {
+    const { x, z, w, d } = area
+    box(p, x + w / 2, -0.215, z + d / 2, w, 0.056, d, 0x2a4b50, 0.024)
+    box(p, x + w / 2, -0.102, z + d / 2, w, 0.178, d, oak(0x9f653d), 0.036)
     flooring(p, area, "deck", area === landing)
   }
   // Słupki stoją na osobnej belce za krawędzią pól. Oba narożniki
@@ -195,11 +210,13 @@ function terrace(p: T.Group, ch: 1 | 2) {
     for (const y of [0.218, 0.467]) bar(rail, [0, y, 0], [w, y, 0], 0.014, metal(0x979987))
     beam(0.699, 0.089, 0.133, 0xb87543, 0.029)
   }
-  const left = deck[0] - 0.5 - rim
-  const right = deck[0] + deck[2] - 0.5 + rim
-  const front = deck[1] + deck[3] - 0.5 + rim
-  fence(left, landing[1] - 0.5 + rim, landing[3] + deck[3], true)
-  fence(right, deck[1] - 0.5 + rim, deck[3], true)
+  const left = deck.x - rim
+  const right = deck.x + deck.w + rim
+  const front = deck.z + deck.d + rim
+  fence(left, landing.z + rim, landing.d + deck.d, true)
+  // Zostaw miejsce na grubość południowej elewacji przy końcu poręczy.
+  const clearance = 0.125
+  fence(right, deck.z + rim + clearance, deck.d - clearance, true)
   fence(left, front, right - left, false)
   const bin = group(p, ashtray[0], 0, ashtray[1])
   cylinder(bin, 0, 0.455, 0, 0.242, 0.871, iron, 0.27, 20)
@@ -233,7 +250,7 @@ export function landscaping(root: T.Group, chapter: Chapter, w: number, d: numbe
     west = group(root)
   if (chapter === 0) {
     for (let k = 0; k < 4; k++)
-      box(g, -0.511 + k * 0.261, -0.115, 4, 0.245, 0.201, 1.121, stone(0xd0b7a6), 0.017)
+      box(g, -0.511 + k * 0.261, -0.115, 4, 0.245, 0.201, doorWidth, stone(0xd0b7a6), 0.017)
     for (let i = 0; i < 7; i++) {
       box(
         g,
@@ -259,7 +276,7 @@ export function landscaping(root: T.Group, chapter: Chapter, w: number, d: numbe
     }
     for (const [x, z, size] of [
       [-0.631, 5.97, 0.64],
-      [-0.631, 2.979, 0.669],
+      [-0.716, 2.61, 0.669],
       [7.635, 5.606, 0.679],
       [7.455, 6.605, 0.779],
       [-0.611, 1.35, 0.67],
@@ -277,7 +294,7 @@ export function landscaping(root: T.Group, chapter: Chapter, w: number, d: numbe
       [-0.593, 5.769, 0.101],
       [0.411, -0.534, 0.26],
     ])
-      oval(g, x, -0.198, z, r, r * 0.747, r * 0.914, stone(0xac9277))
+      oval(g, x, -0.199 + r * 0.21, z, r, r * 0.37, r * 0.914, stone(0xac9277))
   } else {
     terrace(g, chapter)
     for (let j = 0; j < 3; j++) pine(west, -0.78, 1.04 + j * 1.85, 2.64 - 0.42 * j, 1.44 * j)

@@ -2,22 +2,13 @@ import * as T from "three"
 import { offices } from "../data/balance"
 import { people } from "../data/copy"
 import { shirt } from "../data/labels"
-import {
-  at,
-  distance,
-  dimensions,
-  footprint,
-  placementError,
-  placed,
-  rect,
-  seats,
-  xOf,
-  yOf,
-} from "../engine/grid"
+import { dimensions, footprint, placementError, placed, seats, xOf, yOf } from "../engine/grid"
 import type { Chapter, Employee, Furniture, Game } from "../engine/types"
 import { jobFor } from "../engine/work"
 import type { OfficeCamera } from "./camera"
 import { poseAt } from "./character"
+import { createDoors, doorThickness, doorWidth, type Door } from "./doors"
+import { roomFloor, terraceFloor } from "./ground"
 import { gait, walkCycle, weightShift } from "./stride"
 import type { SceneUI } from "./office"
 import { northWindows, type Location } from "./rooms"
@@ -47,7 +38,7 @@ export function simpleRoom(chapter: Chapter): Location {
   const z = offices[chapter].doors[0][1]
   return {
     root: new T.Group(),
-    doors: [],
+    doors: createDoors(chapter),
     clocks: [],
     entry: new T.Vector3(0.5, 1.75, z),
     notice: chapter ? new T.Vector3(0.57, 2, z - 2.24) : new T.Vector3(2.7, 1.48, 0.67),
@@ -170,24 +161,89 @@ export class Plan {
       )
     }
   }
-  private floor(g: Game, guide: boolean) {
+  private glass(point: (u: number, v: number) => Point, tint: string, window = false) {
+    const pane = [point(0, 0), point(1, 0), point(1, 1), point(0, 1)]
+    if (window) {
+      // Otwór wycinamy tylko w ścianie. Przez skrzydło widać już narysowane otoczenie.
+      this.ctx.save()
+      this.ctx.globalCompositeOperation = "destination-out"
+      this.poly(white, ...pane)
+      this.ctx.restore()
+    }
+    this.poly(tint, ...pane)
+    // Smugi pozostają na tafli także podczas obrotu drzwi.
+    for (const [a, b] of [
+      [0.15, 0.24],
+      [0.28, 0.31],
+    ])
+      this.poly("#ffffff69", point(a, 0), point(b, 0), point(b + 0.4, 1), point(a + 0.4, 1))
+  }
+  private door({ cell, panel, face: facing }: Door) {
+    const x = xOf(cell),
+      z = yOf(cell),
+      entry = x === 0
+    const { x: pivot, z: depth } = panel.position
+    const sin = Math.sin(panel.rotation.y),
+      cos = Math.cos(panel.rotation.y)
+    const half = doorWidth / 2,
+      centerDepth = (facing * doorThickness) / 2,
+      height = entry ? 2.17 : 0.9
+    // Rzut obu końców skrzydła względem tej samej osi zawiasu co w 3D.
+    // Lokalna oś X biegnie wzdłuż ściany, w wejściu w stronę malejącego Z.
+    const point = (u: number, y: number, offset: number) => {
+      const localZ = centerDepth + offset
+      const along = pivot + (u - pivot) * cos + localZ * sin
+      const across = depth - (u - pivot) * sin + localZ * cos
+      return entry ? this.point(across, z - along, y) : this.point(x + along, z + across, y)
+    }
+    // Kiedy skrzydło ustawia się bokiem do kamery, widać jego wąską krawędź.
+    const side = entry ? -1 : 1
+    const face = cos + side * sin >= 0 ? doorThickness / 2 : -doorThickness / 2
+    const end = side * cos - sin >= 0 ? half : -half
+    const front = (u: number, y: number) => point(u, y, face)
+    this.poly(ink, front(end, 0), point(end, 0, -face), point(end, height, -face), front(end, height))
+    const pane = half - 0.14,
+      bottom = entry ? 1.11 : 0.12,
+      top = height - 0.12
+    const rail = (left: number, right: number, low: number, high: number) =>
+      this.poly(green, front(left, low), front(right, low), front(right, high), front(left, high))
+    rail(-half, half, 0, bottom)
+    rail(-half, half, top, height)
+    rail(-half, -pane, bottom, top)
+    rail(pane, half, bottom, top)
+    this.poly(
+      light,
+      front(-half, height),
+      front(half, height),
+      point(half, height, -face),
+      point(-half, height, -face),
+    )
+    this.glass((u, v) => front((2 * u - 1) * pane, bottom + v * (top - bottom)), "#83cfd942")
+    const direction = -Math.sign(pivot)
+    const latch = direction * (half - (entry ? 0.19 : 0.1))
+    const grip = latch - direction * 0.16
+    const y = entry ? 0.96 : 0.47
+    this.poly("#ffbd50", front(latch, y), front(grip, y), front(grip, y + 0.07), front(latch, y + 0.07))
+    this.disc(...front(latch, y + 0.035), 0.055 * this.u, 0.057 * this.u, "#ffbd50")
+  }
+  private floor(g: Game, guide: boolean, doors: Door[]) {
     const ch = g.chapter,
       o = offices[ch]
     const [w, d] = o.size
     this.box(
       (w - 1) / 2,
       (d - 1) / 2,
-      w - 0.73,
-      d - 0.67,
-      -0.51,
-      0.49,
+      w - 1,
+      d - 1,
+      -0.065,
+      0.045,
       ch ? "#378273" : "#8bb44b",
-      green,
-      ink,
+      "#45794b",
+      "#356548",
     )
     const shades =
       ch === 0 ? ["#edd8b5", "#e9ceaa"] : ch === 1 ? ["#fec279", "#f8b86f"] : ["#9cd4c2", "#95cbb9"]
-    o.rooms.forEach(([x, z, width, depth], index) => {
+    o.rooms.forEach((room, index) => {
       const colors =
         index === 0
           ? shades
@@ -196,43 +252,56 @@ export class Plan {
             : index === o.rooms.length - 1
               ? ["#fff0c8", "#fff6d8"]
               : ["#9db8c0", "#accacf"]
-      const cx = x + (width - 1) / 2,
-        cz = z + (depth - 1) / 2
-      this.box(cx, cz, width, depth, 0, 0, guide ? "#46737a" : colors[0])
-      for (const cell of rect([x, z, width, depth])) {
-        const a = xOf(cell),
-          b = yOf(cell)
-        this.box(a, b, guide ? 0.941 : 1.04, guide ? 0.941 : 1.04, 0, 0, colors[(a + b) % 2])
+      const { x, z, w, d } = roomFloor(room)
+      const cx = x + w / 2,
+        cz = z + d / 2
+      this.box(cx, cz, w, d, 0, 0, colors[0])
+      if (guide) this.box(cx, cz, w - 1, d - 1, 0, 0, "#46737a")
+      // Na skraju rysujemy połówki kafelków, bez oznaczania ich jako pól gry.
+      for (let b = z; b <= z + d; b++) {
+        for (let a = x; a <= x + w; a++) {
+          const shade = (a + b) % 2
+          const field = guide && a > x && a < x + w && b > z && b < z + d
+          if (!field && !shade) continue
+          const r = field ? 0.4705 : 0.5
+          const left = Math.max(x, a - r),
+            right = Math.min(x + w, a + r)
+          const top = Math.max(z, b - r),
+            bottom = Math.min(z + d, b + r)
+          this.box((left + right) / 2, (top + bottom) / 2, right - left, bottom - top, 0, 0, colors[shade])
+        }
       }
     })
-    for (const [x, z, width, depth] of o.outdoor) {
-      this.box(x + (width - 1) / 2, z + (depth - 1) / 2, width, depth, -0.47, 0.47, wood, "#785039")
-      for (let i = 0; i < width; i++)
-        this.box(x + i, z + (depth - 1) / 2, 0.93, depth, 0, 0, i % 2 ? "#de9561" : "#d5905e")
+    for (const { x, z, w, d } of ch ? terraceFloor(ch) : []) {
+      this.box(x + w / 2, z + d / 2, w, d, -0.065, 0.065, wood, "#785039")
+      for (let i = 0; i < w; i++) {
+        const width = Math.min(1, w - i)
+        this.box(x + i + width / 2, z + d / 2, width - 0.07, d, 0, 0, i % 2 ? "#de9561" : "#d5905e")
+      }
     }
     if ("ashtray" in o) {
       const [x, z] = o.ashtray
       this.box(x, z, 0.52, 0.52, 0, 0.92, "#8d9da2", ink, ink)
       this.box(2.5, z + 0.43, 9.9, 0.13, 0.43, 0.09, light)
     }
+    const [entrance, ...interior] = doors
+    const half = doorWidth / 2
     const back = ch ? "#ffebc1" : "#e08356"
-    this.box((w - 1) / 2, 0.04, w - 1, 0.24, 0, 2.77, ink, back)
-    const entry = o.doors[0][1]
-    for (const [a, b] of [
-      [0, entry - 0.5],
-      [entry + 0.5, d - 1],
-    ])
-      this.box(0.04, (a + b) / 2, 0.24, b - a, 0, 2.77, ink, green, ch ? "#63b4ad" : "#d9724a")
+    const wallFace = 0.16,
+      westHalf = 0.09,
+      west = ch ? "#63b4ad" : "#d9724a"
+    this.box((w - 1 - westHalf) / 2, 0.04, w - 1 + westHalf, 0.24, 0, 2.77, ink, back)
+    const entry = yOf(entrance.cell)
+    if (!ch) this.box(-0.31, entry, 0.62, doorWidth, 0, 0, "#d0b7a6")
+    const section = (a: number, b: number) =>
+      this.box(0, (a + b) / 2, 2 * westHalf, b - a, 0, 2.77, ink, green, west)
+    section(wallFace, entry - half)
     for (const { x, w: width } of northWindows[ch]) {
-      this.box(x, 0.188, width, 0.1, 0.84, 1.47, ink, ink)
+      this.box(x, 0.24, width, 0.1, 0.84, 1.47, ink, ink)
       for (let i = -1; i <= 1; i++) {
-        const pane = [x + (width * i) / 3, 0.264, width / 3 - 0.08, 0.051, 0.937, 1.27] as const
-        // Wytnij otwór w narysowanej już ścianie i pokaż to samo niebo co nad dachem.
-        this.ctx.save()
-        this.ctx.globalCompositeOperation = "destination-out"
-        this.box(...pane, white)
-        this.ctx.restore()
-        this.box(...pane, white, "#90d6dc11")
+        const center = x + (width * i) / 3
+        const pane = width / 3 - 0.08
+        this.glass((u, v) => this.point(center + (u - 0.5) * pane, 0.29, 0.937 + v * 1.27), "#90d6dc11", true)
       }
       this.box(x, 0.315, width + 0.1, 0.32, 0.8, 0.123, white)
     }
@@ -241,15 +310,23 @@ export class Plan {
       for (let j = 0; j < 4; j++)
         this.box(1.2 + j * 0.39, 0.315, 0.3, 0.28, 2.13, 0.37, white, j % 2 ? green : ink)
       for (let j = 0; j < 4; j++)
-        this.box(0.205, 1.07 + j * 0.58, 0.065, 0.244, 1.37, 0.68, ink, ink, j % 2 ? light : ink)
+        this.box(0.205, 1.02 + j * 0.54, 0.065, 0.244, 1.37, 0.68, ink, ink, j % 2 ? light : ink)
     } else {
-      const cut = ch === 1 ? 5 : 6
-      for (let x = 1; x < w - 1; x++) {
-        if (!o.doors.some(([a]) => a === x)) this.box(x, cut, 1, 0.21, 0, 0.9, ink, "#528994")
-      }
+      const cut = yOf(interior[0].cell)
       for (const [x, ,] of o.rooms.slice(2))
-        this.box(x - 1, cut / 2, 0.27, cut - 0.34, 0, 1.2, ink, "#367878", "#7bb3b4")
-      const z = o.doors[0][1] - 2.24
+        this.box(x - 1, (cut + wallFace) / 2, 0.27, cut - wallFace, 0, 1.2, ink, "#367878", "#7bb3b4")
+      const partition = (a: number, b: number) =>
+        this.box((a + b) / 2, cut, b - a, doorThickness, 0, 0.9, ink, "#528994")
+      for (const door of interior) if (door.face > 0) this.door(door)
+      let start = westHalf
+      for (const door of interior) {
+        const x = xOf(door.cell)
+        partition(start, x - half)
+        start = x + half
+      }
+      partition(start, w - 1)
+      for (const door of interior) if (door.face < 0) this.door(door)
+      const z = entry - 2.24
       this.box(0.247, z, 0.15, 2.41, 1.03, 1.48, light, wood, "#c77d45")
       for (let i = 0; i < 8; i++)
         this.box(
@@ -265,16 +342,17 @@ export class Plan {
         )
       for (let i = 1; i <= 3; i++) this.plant(w - 1.1, 1 + i * 3.1, 0.86)
     }
-    for (const [x, z] of o.doors) {
-      const open = g.staff.some(
-        (e) => e.cell !== null && (distance(e.cell, at(x, z)) < 2 || e.next === at(x, z)),
-      )
-      this.box(x, z, 1.012, 1.012, 0, 0, wood)
-      if (!x) this.box(0.04, z, 0.24, 1, 2.19, 0.58, ink, green, ch ? "#63b4ad" : "#d9724a")
-      if (!open)
-        this.box(x || 0.075, z, x ? 1 : 0.11, x ? 0.09 : 0.925, 0, x ? 0.711 : 2.18, light, green, ink)
-      if (!x && !open) this.box(0.15, z, 0.05, 0.622, 1.08, 0.7, ink, green, "#a4d7de")
-    }
+    // Ościeżnica sięga od zewnętrznej powierzchni ściany do lica skrzydła.
+    // Bliższy słupek i nadproże zasłaniają drzwi otwierające się na zewnątrz.
+    const reveal = westHalf + entrance.panel.position.z + doorThickness + 0.024
+    const middle = reveal / 2 - westHalf
+    const jamb = (z: number) => this.box(middle, z, reveal, 0.08, 0, 2.19, ink, green, ink)
+    jamb(entry - half - 0.04)
+    this.door(entrance)
+    section(entry + half, d - 1)
+    this.box(0, entry, 2 * westHalf, doorWidth, 2.19, 0.58, ink, green, west)
+    jamb(entry + half + 0.04)
+    this.box(middle, entry, reveal, doorWidth + 0.16, 2.19, 0.1, ink, green, ink)
     for (let i = 0; i < 3; i++) this.plant(w - 1.87 - i * 1.14, d - 1.259, 0.65)
   }
   private prop(f: Furniture) {
@@ -455,7 +533,7 @@ export class Plan {
     }
     c.restore()
   }
-  paint(g: Game, ui: SceneUI, time: number) {
+  paint(g: Game, ui: SceneUI, time: number, doors: Door[]) {
     const c = this.ctx,
       v = this.camera
     c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
@@ -467,7 +545,7 @@ export class Plan {
     this.vy = right.y - this.origin.y
     this.vz = this.origin.y - v.project(new T.Vector3(0, 1, 0)).y
     this.u = v.scale
-    this.floor(g, !!ui.placement)
+    this.floor(g, !!ui.placement, doors)
     if (ui.floor !== null) this.box(xOf(ui.floor), yOf(ui.floor), 0.98, 0.98, 0.035, 0, "#079880")
     const list: { depth: number; draw: () => void }[] = []
     for (const f of g.furniture) {

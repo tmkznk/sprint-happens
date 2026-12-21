@@ -122,7 +122,14 @@ function field(map: Grid, to: Cell) {
   fields.set(to, result)
   return result
 }
-function route(map: Grid, from: Cell, to: Cell, blocked: (c: Cell) => boolean) {
+function route(
+  map: Grid,
+  from: Cell,
+  to: Cell,
+  blocked: (c: Cell) => boolean,
+  avoidDoors = true,
+): Cell | undefined {
+  let detour = false
   if (blocked(to)) return
   // Nie skracaj trasy przez wnękę, którą ktoś może zamknąć siadając
   // w fotelu. Na jawne polecenie gracza nadal można do niej wejść.
@@ -135,12 +142,19 @@ function route(map: Grid, from: Cell, to: Cell, blocked: (c: Cell) => boolean) {
       if (seen.has(n) || blocked(n)) continue
       if (n !== to && map.chairs.has(n)) continue
       if (protectedRoute && !map.lanes.has(n) && !map.seats.has(n)) continue
+      // Omijamy otwarte skrzydła, jeśli przejście pozwala na obejście.
+      // W ciasnym układzie zachowujemy dojście do każdego stanowiska.
+      if (avoidDoors && n !== to && map.swings.has(n)) {
+        detour = true
+        continue
+      }
       const step = first.get(c) ?? n
       if (n === to) return step
       first.set(n, step)
       seen.add(n)
     }
   }
+  if (detour) return route(map, from, to, blocked, false)
 }
 
 function stationary(e: Employee) {
@@ -192,6 +206,7 @@ function makeRoom(
     }
     if (!free.length) continue
     const avoid = (c: Cell) =>
+      Number(map.swings.has(c)) * 16 +
       Number(dist.get(c)! < dist.get(from)!) * 8 +
       Number(map.doors.includes(c)) * 4 +
       Number(map.seats.has(c)) * 2 +

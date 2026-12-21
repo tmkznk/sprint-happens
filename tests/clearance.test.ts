@@ -18,7 +18,7 @@ import {
 } from "../src/engine/grid"
 import { aim, home, motion } from "../src/engine/motion"
 import type { Cell, Employee, Furniture, Game, Session } from "../src/engine/types"
-import { updateDoors } from "../src/scene/architecture"
+import { createDoors, updateDoors } from "../src/scene/doors"
 import { character, poseAt } from "../src/scene/character"
 import { halfCell } from "../src/scene/clearance"
 import { blossoms, leafy, vine } from "../src/scene/garden"
@@ -93,6 +93,195 @@ function roundTrip(
   }
 }
 
+// Obrys zamkniętego skrzydła z szybą w układzie zawiasu.
+function doorBounds(panel: T.Group) {
+  panel.updateWorldMatrix(true, true)
+  const inverse = panel.matrixWorld.clone().invert()
+  const leaf = new T.Box3().setFromObject(panel, true).applyMatrix4(inverse)
+  return { inverse, leaf }
+}
+
+describe("Drzwi i narożniki", () => {
+  it.each([0, 1, 2] as const)("posadzki dochodzą do ścian i łączą się bez progu w lokacji %i", (chapter) => {
+    const { root } = buildLocation(chapter)
+    root.updateMatrixWorld(true)
+    const { rooms, doors } = offices[chapter]
+    const floors = root.getObjectsByProperty("name", "room-floor")
+    expect(floors).toHaveLength(rooms.length)
+    rooms.forEach(([x, z, width, depth], i) => {
+      const { min, max } = new T.Box3().setFromObject(floors[i], true)
+      expect(min.x).toBeCloseTo(x - 1)
+      expect(min.z).toBeCloseTo(z - 1)
+      expect(max.x).toBeCloseTo(x + width)
+      expect(max.z).toBeCloseTo(z + depth)
+    })
+    // Poniżej skrzydła, na całej szerokości otworu, widoczna jest
+    // tylko posadzka odpowiedniej strony. Druga bryła powodowałaby migotanie.
+    const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.018)
+    const surface = (x: number, z: number) => {
+      ray.ray.origin.set(x, 0.02, z)
+      const hits = new Set(ray.intersectObject(root).map((hit) => hit.object))
+      expect(hits.size).toBe(1)
+      return [...hits][0]
+    }
+    const landing = root.getObjectByName("terrace-floor")
+    doors.forEach(([x, z], i) => {
+      for (const offset of [-0.69, 0, 0.69]) {
+        if (i === 0) {
+          expect(surface(x + 0.08, z + offset)).toBe(floors[0])
+          if (chapter) expect(surface(x - 0.08, z + offset)).toBe(landing)
+        } else {
+          expect(surface(x + offset, z - 0.08)).toBe(floors[i])
+          expect(surface(x + offset, z + 0.08)).toBe(floors[0])
+        }
+      }
+    })
+  })
+
+  it.each([0, 1, 2] as const)(
+    "skrzydła w lokacji %i mają po 1,5 pola i obracają się na krawędzi",
+    (chapter) => {
+      const { doors, root, updateView } = buildLocation(chapter)
+      const corners = root.children.filter((node) => node.name === "corner-post")
+      expect(corners).toHaveLength(4)
+      for (const azimuth of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+        const walls = updateView!(azimuth, 0.7)
+        expect(corners.filter((c) => c.layers.isEnabled(walls[0].layer))).toHaveLength(2)
+      }
+      expect(doors.map((d) => d.cell)).toEqual(offices[chapter].doors.map(([x, z]) => at(x, z)))
+      for (const door of doors) {
+        const { cell, panel, entry } = door
+        const axis = entry ? "z" : "x"
+        const center = entry ? yOf(cell) : xOf(cell)
+        root.updateMatrixWorld(true)
+        const bounds = new T.Box3().setFromObject(panel, true)
+        expect(bounds.min[axis]).toBeCloseTo(center - 0.75)
+        expect(bounds.max[axis]).toBeCloseTo(center + 0.75)
+        expect(bounds.getSize(new T.Vector3())[entry ? "x" : "z"]).toBeGreaterThan(0.11)
+        const glass = panel.getObjectByName("door-glass") as T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
+        expect(glass.material).toMatchObject({ map: null, depthWrite: false, transparent: true })
+        expect(glass.material.opacity).toBeGreaterThan(0.15)
+        expect(glass.material.opacity).toBeLessThan(0.4)
+        const hinge = panel.getWorldPosition(new T.Vector3())
+        expect(Math.abs(hinge[axis] - center)).toBeCloseTo(0.75)
+        const person = { ...scenes[0].game.staff[0], cell, next: null }
+        updateDoors([door], [person], 0)
+        expect(Math.abs(panel.rotation.y)).toBeCloseTo(Math.PI / 2)
+        expect(panel.getWorldPosition(new T.Vector3()).distanceTo(hinge)).toBeCloseTo(0)
+      }
+    },
+  )
+
+  it.each([1, 2] as const)("zamknięte drzwi licują ze ścianką w biurze %i", (chapter) => {
+    const { doors, root } = buildLocation(chapter)
+    root.updateMatrixWorld(true)
+    const panes = root
+      .getObjectsByProperty("name", "partition-glass")
+      .map((pane) => new T.Box3().setFromObject(pane, true))
+      .filter((bounds) => bounds.max.z - bounds.min.z < 1e-6)
+    for (const { panel, cell } of doors.slice(1)) {
+      const glass = new T.Box3().setFromObject(panel.getObjectByName("door-glass")!, true)
+      const sides = panes.filter(
+        (p) => Math.abs(p.min.x - xOf(cell)) < 1 || Math.abs(p.max.x - xOf(cell)) < 1,
+      )
+      expect(sides).toHaveLength(2)
+      for (const side of sides) {
+        expect(glass.min.z).toBeCloseTo(side.min.z, 6)
+        expect(glass.max.z).toBeCloseTo(side.max.z, 6)
+        expect(glass.min.y).toBeCloseTo(side.min.y, 6)
+        expect(glass.max.y).toBeCloseTo(side.max.y, 6)
+      }
+    }
+  })
+
+  it("otwiera się przed przejściem, stoi na pauzie i domyka po odejściu ostatniej osoby", () => {
+    const door = createDoors(1)[1]
+    const staff = [{ ...scenes[0].game.staff[0], cell: at(3, 7), next: at(3, 6), target: at(4, 6) }]
+    const step = (time: number) => {
+      updateDoors([door], staff, time)
+      return door.panel.rotation.y
+    }
+    expect(step(0)).toBe(0)
+    expect(step(0.3)).toBe(0)
+    staff[0].target = at(3, 3)
+    const half = step(0.44)
+    expect(half).toBeCloseTo(door.angle / 2)
+    expect(step(0.44)).toBe(half)
+    expect(step(0.7)).toBeCloseTo(door.angle)
+    staff[0].cell = at(3, 4)
+    staff[0].next = at(3, 3)
+    expect(step(1.7)).toBeCloseTo(door.angle)
+    staff.length = 0
+    expect(step(1.8)).toBeCloseTo(door.angle)
+    expect(step(2.24)).toBeCloseTo(door.angle / 2)
+    expect(step(2.6)).toBe(0)
+  })
+
+  it("w podglądach skrzydła omijają wyposażenie i zieleń na całym łuku", () => {
+    for (const { game } of scenes) {
+      const { doors } = buildLocation(game.chapter)
+      const garden = new T.Group()
+      const [w, d] = offices[game.chapter].size
+      landscaping(garden, game.chapter, w, d)
+      const items = game.furniture.map((f) => model(f))
+      for (const { panel, angle, entry } of doors) {
+        const { inverse, leaf } = doorBounds(panel)
+        const hinge = panel.getWorldPosition(new T.Vector3())
+        const nearby: T.Vector3[] = []
+        for (const item of entry ? [garden] : items)
+          vertices(item, (v) => {
+            if (v.y >= hinge.y && Math.hypot(v.x - hinge.x, v.z - hinge.z) < 1.52) nearby.push(v.clone())
+          })
+        const local = new T.Vector3()
+        for (let i = 0; i <= 90; i++) {
+          panel.rotation.y = (angle * i) / 90
+          panel.updateWorldMatrix(true, false)
+          inverse.copy(panel.matrixWorld).invert()
+          expect(nearby.some((v) => leaf.containsPoint(local.copy(v).applyMatrix4(inverse)))).toBe(false)
+        }
+      }
+    }
+  })
+
+  it.each([1, 2, 4])("skrzydło mija pracownika w drodze z gabinetu i z powrotem przy %i×", (speed) => {
+    const g = newGame(21, 1).game
+    const desk = g.furniture[1]
+    const chair = seats(desk)[0]
+    const person = { ...scenes[0].game.staff[0], cell: chair, desk: desk.id }
+    g.staff = [person]
+    home(g, person)
+    const actor = character(people[person.id])
+    const door = buildLocation(1).doors[1]
+    const panel = door.panel
+    const { inverse, leaf } = doorBounds(panel)
+    updateDoors([door], g.staff, 0)
+    actor.pose(g, person, 0, 0, false)
+    let frame = 0,
+      tick = -1
+    for (const goal of [at(4, 6), chair]) {
+      if (goal === chair) home(g, person)
+      else aim(person, "floor", goal)
+      for (let i = 0; i < 156; i += speed, frame += speed) {
+        const time = frame / 60
+        const step = (time * 1000) / B.stepMs
+        while (tick < Math.floor(step)) {
+          motion(g)
+          tick++
+        }
+        actor.pose(g, person, step - tick, time, false)
+        updateDoors([door], g.staff, time)
+        panel.updateWorldMatrix(true, false)
+        inverse.copy(panel.matrixWorld).invert()
+        vertices(actor.root, (v) => {
+          if (leaf.containsPoint(v.applyMatrix4(inverse))) throw Error(`Kolizja skrzydła w klatce ${frame}`)
+        })
+      }
+      expect(person.cell).toBe(goal)
+      expect(door.amount).toBe(0)
+    }
+  })
+})
+
 describe("Odstępy między bryłami w biurze", () => {
   it.each(["coffee", "plant", "couch", "desk", "table"] as const)(
     "%s mieści się na zarezerwowanych polach po każdym obrocie",
@@ -141,7 +330,7 @@ describe("Odstępy między bryłami w biurze", () => {
       const x = xOf(door.cell),
         z = yOf(door.cell)
       const e = { ...scenes[0].game.staff[0], cell: x ? at(x, z + 1) : at(1, z), next: door.cell }
-      updateDoors(doors, [e], true)
+      updateDoors(doors, [e], 0)
       const opening = new T.Box3(
         new T.Vector3(x - halfCell, 0.04, z - halfCell),
         new T.Vector3(x + halfCell, 2.5, z + halfCell),
@@ -154,7 +343,7 @@ describe("Odstępy między bryłami w biurze", () => {
     const { root, doors } = buildLocation(chapter)
     const { walk } = grid({ chapter, furniture: [] })
     const staff = doors.map(({ cell }) => ({ ...scenes[0].game.staff[0], cell, next: null }))
-    updateDoors(doors, staff, false)
+    updateDoors(doors, staff, 0)
     // Sprawdzamy całe przejście, łącznie z ościeżnicami i narożnikami
     // balustrady. Podłoga kończy się tuż pod podeszwami (y = 0,004).
     vertices(root, ({ x, y, z }) => {
@@ -352,6 +541,9 @@ describe("Odstępy między bryłami w biurze", () => {
       scenes.find(({ game }) => game.staff.some((e) => e.activity === "meeting"))!.game,
     )
     expect(g.staff.filter((e) => e.activity === "meeting")).toHaveLength(8)
+    const doors = buildLocation(g.chapter).doors
+    const panel = doors[2].panel
+    const { inverse, leaf } = doorBounds(panel)
     const team = g.staff.map((e) => ({
       e,
       actor: character(people[e.id]),
@@ -372,10 +564,18 @@ describe("Odstępy między bryłami w biurze", () => {
       for (let i = 0; i < 300 && settled < 5; i++) {
         motion(g)
         tick++
+        const time = (tick * B.stepMs) / 1000
+        updateDoors(doors, g.staff, time)
+        panel.updateWorldMatrix(true, false)
+        inverse.copy(panel.matrixWorld).invert()
         for (const [j, { e, actor, bands }] of team.entries()) {
-          actor.pose(g, e, 0, (tick * B.stepMs) / 1000, false)
+          actor.pose(g, e, 0, time, false)
           for (const box of bands) box.makeEmpty()
-          vertices(actor.root, (v) => bands[Math.floor(v.y * 4)].expandByPoint(v))
+          vertices(actor.root, (v) => {
+            bands[Math.floor(v.y * 4)].expandByPoint(v)
+            if (leaf.containsPoint(v.applyMatrix4(inverse)))
+              throw Error(`Kolizja z drzwiami sali w kroku ${tick}`)
+          })
           for (let k = 0; k < j; k++)
             if (bands.some((box, level) => box.intersectsBox(team[k].bands[level])))
               throw Error(`Kolizja osób ${e.id} i ${team[k].e.id} w kroku ${tick}`)

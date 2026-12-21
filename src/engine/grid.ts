@@ -16,9 +16,18 @@ export function rect([x, y, w, h]: readonly number[]) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) cells.push(at(x + i, y + j))
   return cells
 }
+// Wejście otwiera się na zewnątrz, gabinet do środka. W kuchni
+// i sali spotkań skrzydło wychodzi na korytarz, z dala od mebli.
+export function doorSwing(cell: Cell, index: number) {
+  const side = index === 1 ? -1 : 1
+  const front = cell + (index === 0 ? -1 : side * stride)
+  const leaf = front + (index === 0 ? -stride : side)
+  return { side, front, leaf }
+}
 export interface Grid {
   floor: Set<Cell>
   doors: Cell[]
+  swings: Set<Cell>
   entry: Cell
   outdoor: Set<Cell>
   smoke: Cell[]
@@ -35,7 +44,8 @@ const base = offices.map((o) => {
   const doors = o.doors.map(([x, y]) => at(x, y))
   const outdoor = new Set(o.outdoor.flatMap(rect))
   if ("ashtray" in o) outdoor.delete(at(o.ashtray[0], o.ashtray[1]))
-  return { floor, doors, entry: doors[0], outdoor, smoke: o.smoke.flatMap(rect) }
+  const swings = new Set(doors.map((cell, i) => doorSwing(cell, i).leaf))
+  return { floor, doors, swings, entry: doors[0], outdoor, smoke: o.smoke.flatMap(rect) }
 })
 export const dimensions = (f: Pick<Furniture, "rotation" | "kind">) => {
   const { w, h } = furnitureSpec[f.kind]

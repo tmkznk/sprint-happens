@@ -17,7 +17,7 @@ import { model, alignModel, updateChairs } from "./props"
 import type { ChairStep } from "./seat"
 import { Plan, simpleModel, simpleRoom } from "./plan"
 import { buildLocation, type Location } from "./rooms"
-import { updateDoors } from "./architecture"
+import { updateDoors } from "./doors"
 
 export type Hit = { person: number } | { item: number } | { cell: number } | { board: true } | null
 export interface FrameInfo {
@@ -561,7 +561,7 @@ export class Office {
       } else if (ui.selected === null || g.phase === "exit" || g.phase === "closed") this.release()
       else this.portrait = null
     }
-    updateDoors(this.room.doors, g.staff, playing)
+    updateDoors(this.room.doors, g.staff, time, this.reduced.matches || g.phase === "closed")
     const dayFraction = Math.min(1, (g.tick + fraction) / DAY)
     const hours = B.fromHour + (B.toHour - B.fromHour) * dayFraction
     for (const clock of this.room.clocks) {
@@ -577,7 +577,7 @@ export class Office {
     this.ambience()
     this.labels()
     this.finish?.render(this.scene, this.view, walls, !!ui.photo && !ui.placement)
-    this.plan?.paint(g, ui, this.reduced.matches ? 0 : time)
+    this.plan?.paint(g, ui, this.reduced.matches ? 0 : time, this.room.doors)
     this.current = g
     this.currentUI = ui
     this.dirty = false

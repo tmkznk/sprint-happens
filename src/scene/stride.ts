@@ -102,7 +102,10 @@ export type Walk = {
 function blocked(g: Game, cell: Cell) {
   const map = grid(g)
   return (
-    !map.walk.has(cell) || map.chairs.has(cell) || g.staff.some((a) => a.cell === cell || a.next === cell)
+    !map.walk.has(cell) ||
+    map.swings.has(cell) ||
+    map.chairs.has(cell) ||
+    g.staff.some((a) => a.cell === cell || a.next === cell)
   )
 }
 

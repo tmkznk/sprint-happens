@@ -331,7 +331,7 @@ export function garageDoor(p: T.Group, x: number) {
           box(g, x + sign * 0.523, y, 0.12, 0.099, 0.321, 0.123, seam, 0.012)
           box(g, x, y + sign * 0.137, 0.12, 0.985, 0.054, 0.123, seam, 0.009)
         }
-        glass(g, x, y, 0.096, 0.982, 0.235, 0.085).name = "window-glass"
+        glass(g, x, y, 0.096, 0.982, 0.235, 0.29).name = "window-glass"
         continue
       }
       box(g, x, y, 0.126, 1.138, 0.334, 0.028, 0x5a9390, 0.01)
