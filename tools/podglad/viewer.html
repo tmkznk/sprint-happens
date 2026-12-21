@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#123546" />
+    <title>Sprint Happens! • Wycieczka po biurach 3D</title>
+    <link rel="icon" href="ICON_URI" />
+    <style>
+      /*FONT*/
+      :root {
+        --ink: #13394d;
+        --pine: #086356;
+        --paper: #fffdf6;
+        --yellow: #ffd35b;
+        --sky: #a5d9f3;
+        --horizon: #c9ecef;
+        --grass: #d4ede0;
+        --mist: #fff4c581;
+        --shadow: 0 2px 0 #396b722e, 0 6px 22px -10px #0e4b5870;
+        --gap: clamp(12px, 2.1vw, 36px);
+        --st: max(14px, env(safe-area-inset-top));
+        --sb: max(14px, env(safe-area-inset-bottom));
+        --sl: max(var(--gap), env(safe-area-inset-left));
+        --sr: max(var(--gap), env(safe-area-inset-right));
+        font-family: "nunito", system-ui, sans-serif;
+        font-weight: 800;
+        color: var(--ink);
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        background:
+          radial-gradient(ellipse at 38% 49%, var(--mist), transparent 66%),
+          linear-gradient(180deg, var(--sky), var(--horizon) 43%, var(--grass) 93%);
+        overflow: hidden;
+      }
+      body:before {
+        content: "";
+        position: absolute;
+        left: 8%;
+        top: 51%;
+        width: 84%;
+        height: 55%;
+        background: radial-gradient(ellipse, #16374b4d 0%, #2c62722d 35%, transparent 69%);
+        filter: blur(20px);
+        pointer-events: none;
+      }
+      #host {
+        position: absolute;
+        inset: 0;
+        isolation: isolate;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        outline: 0;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      canvas:focus-visible {
+        outline: 2px solid #027563;
+        outline-offset: -3px;
+      }
+      button,
+      a {
+        color: inherit;
+        text-decoration: none;
+        background: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        cursor: pointer;
+        min-height: 42px;
+        border: 0;
+        border-radius: 13px;
+        font: inherit;
+        font-size: 15px;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        white-space: nowrap;
+        line-height: 1;
+        padding: 8px 13px;
+      }
+      button:active,
+      a:active {
+        transform: translateY(1px);
+      }
+      :focus-visible {
+        outline: 3px solid #067b6c;
+        outline-offset: 3px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex-shrink: 0;
+      }
+      .floater {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        border-radius: 19px;
+        padding: 5px;
+        background: #fffdf6f5;
+        box-shadow: var(--shadow);
+      }
+      header,
+      footer {
+        position: absolute;
+        left: var(--sl);
+        right: var(--sr);
+        display: grid;
+        align-items: center;
+        gap: 20px;
+        grid-template-columns: 1fr auto 1fr;
+        pointer-events: none;
+      }
+      header {
+        top: calc(var(--st) + 7px);
+      }
+      footer {
+        bottom: calc(var(--sb) + 7px);
+        grid-template-columns: 1fr auto 1fr;
+      }
+      footer > *,
+      header > * {
+        pointer-events: all;
+      }
+      .brand {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        justify-self: start;
+        border-radius: 17px;
+        padding-right: 15px;
+        background: #fffdf6f5;
+        box-shadow: var(--shadow);
+      }
+      span[data-icon] {
+        display: inline-flex;
+        align-items: center;
+      }
+      .brand img {
+        width: 53px;
+        height: 53px;
+        border-radius: 14px;
+      }
+      .brand strong {
+        font:
+          800 25px/0.79 "baloo-2",
+          sans-serif;
+        letter-spacing: -0.7px;
+        transform: skew(-6deg);
+      }
+      .brand span {
+        display: block;
+        color: #12695d;
+      }
+      nav {
+        grid-column: 2;
+        justify-self: center;
+      }
+      nav button {
+        padding-inline: 19px;
+        font-weight: 900;
+      }
+      nav button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fffdf6;
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        justify-self: end;
+        gap: 10px;
+        grid-column: 3;
+      }
+      .start {
+        font-weight: 900;
+        background: var(--yellow);
+        padding-inline: 19px;
+        box-shadow:
+          0 3px #cf872d,
+          0 7px 12px -8px #12475760;
+        min-height: 44px;
+      }
+      .icon {
+        width: 42px;
+        padding: 0;
+      }
+      .tools .icon {
+        background: #fffdf6f2;
+        box-shadow: var(--shadow);
+        width: 45px;
+        height: 45px;
+      }
+      #view {
+        display: flex;
+        position: absolute;
+        right: var(--sr);
+        top: 50%;
+        transform: translateY(-50%);
+        flex-direction: column;
+      }
+      .rule {
+        width: 25px;
+        height: 1px;
+        background: #d7e5df;
+        display: block;
+        margin: 0 auto;
+      }
+      .control[aria-pressed="true"] {
+        background: var(--yellow);
+        color: var(--ink);
+      }
+      #poses {
+        grid-column: 2;
+        justify-self: center;
+      }
+      #poses button {
+        font-weight: 870;
+      }
+      #poses button[aria-pressed="true"] {
+        background: var(--pine);
+        color: white;
+      }
+      #motion {
+        gap: 4px;
+        justify-self: end;
+        grid-column: 3;
+      }
+      .daylight {
+        justify-self: start;
+        grid-column: 1;
+        gap: 10px;
+        padding: 0 15px;
+        color: var(--pine);
+        height: 52px;
+      }
+      .daylight output {
+        font: 800 18px/1 "baloo-2";
+        letter-spacing: -0.4px;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        min-width: 3em;
+        text-align: center;
+      }
+      .daylight svg {
+        color: #c97a00;
+        width: 22px;
+        height: 22px;
+      }
+      input[type="range"] {
+        appearance: none;
+        display: block;
+        cursor: ew-resize;
+        height: 34px;
+        background: transparent;
+        width: clamp(110px, 11vw, 172px);
+        margin: 0;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 7px;
+        border-radius: 10px;
+        background: linear-gradient(to right, #e69b39, #ffdb65 28%, #fbc165 62%, #dd744e 79%, #5f74a3);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        height: 21px;
+        width: 21px;
+        appearance: none;
+        border: 3px solid #fffdf6;
+        box-shadow: 0 1px 5px #14354072;
+        background: var(--ink);
+        border-radius: 50%;
+        margin-top: -7px;
+      }
+      input[type="range"]::-moz-range-track {
+        height: 7px;
+        border-radius: 10px;
+        background: linear-gradient(to right, #e69b39, #ffdb65 28%, #fbc165 62%, #dd744e 79%, #5f74a3);
+      }
+      input[type="range"]::-moz-range-thumb {
+        height: 16px;
+        width: 16px;
+        background: var(--ink);
+        border-radius: 50%;
+        border: 3px solid #fffdf6;
+      }
+      .hint {
+        position: absolute;
+        left: var(--sl);
+        top: 50%;
+        transform: translateY(-50%);
+        width: 172px;
+        font-size: 14px;
+        line-height: 1.43;
+        color: #345e6c;
+        pointer-events: none;
+        transition: opacity 0.32s ease;
+      }
+      .hint strong {
+        font: 800 22px/1.05 "baloo-2";
+        letter-spacing: -0.4px;
+        color: var(--ink);
+      }
+      .hint p {
+        margin: 5px 0 0;
+      }
+      #status {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        background: #d3eff0;
+        z-index: 5;
+        text-align: center;
+        padding: 20px;
+      }
+      #status h1 {
+        font: 800 27px "baloo-2";
+        margin: 0;
+      }
+      #status p {
+        max-width: 29em;
+        margin: 8px auto;
+      }
+      #status img {
+        width: 76px;
+        margin: 0 auto 13px;
+      }
+      #status a {
+        background: var(--yellow);
+        width: max-content;
+        margin: 12px auto;
+      }
+      body[data-quiet] .hud,
+      [hidden] {
+        display: none !important;
+      }
+      body[data-quiet] canvas:focus-visible {
+        outline: none;
+      }
+      @media (hover: hover) {
+        button:hover {
+          background: #e2f2eb;
+        }
+        .tools .icon:hover,
+        .start:hover,
+        .control[aria-pressed="true"]:hover {
+          background: #ffe18a;
+        }
+        nav button[aria-pressed="true"]:hover,
+        #poses button[aria-pressed="true"]:hover {
+          filter: brightness(1.13);
+        }
+      }
+      @media (max-aspect-ratio: 16/9) {
+        .hint {
+          display: none;
+        }
+      }
+      @media (min-width: 1500px) {
+        header {
+          top: calc(var(--st) + 15px);
+        }
+        footer {
+          bottom: calc(var(--sb) + 15px);
+        }
+      }
+      @media (max-width: 1020px) {
+        header,
+        footer {
+          gap: 8px;
+        }
+        .hint {
+          display: none;
+        }
+        .daylight {
+          gap: 5px;
+          padding-inline: 11px;
+        }
+        .daylight input[type="range"] {
+          width: 100px;
+        }
+        nav button {
+          padding-inline: 14px;
+        }
+        .brand strong {
+          font-size: 21px;
+        }
+        .brand img {
+          width: 46px;
+          height: 46px;
+        }
+        .tools {
+          gap: 8px;
+        }
+        .start {
+          padding-inline: 15px;
+        }
+        #poses button {
+          padding-inline: 11px;
+        }
+      }
+      @media (max-width: 850px) and (min-height: 501px) {
+        header {
+          grid-template-columns: 1fr 1fr;
+          row-gap: 16px;
+          top: var(--st);
+        }
+        nav {
+          grid-row: 2;
+          grid-column: 1/-1;
+        }
+        .tools {
+          grid-column: 2;
+        }
+        .start {
+          padding-inline: 14px;
+        }
+        footer {
+          grid-template-columns: 1fr auto;
+          row-gap: 12px;
+          bottom: var(--sb);
+        }
+        #poses {
+          grid-column: 1/-1;
+          grid-row: 1;
+        }
+        #motion {
+          grid-row: 2;
+          grid-column: 2;
+        }
+        .daylight {
+          grid-column: 1;
+          grid-row: 2;
+        }
+        .daylight input[type="range"] {
+          width: min(27vw, 178px);
+        }
+        .brand {
+          gap: 7px;
+          padding-right: 11px;
+          border-radius: 14px;
+        }
+        .brand img {
+          width: 41px;
+          height: 41px;
+        }
+        .brand strong {
+          font-size: 19px;
+        }
+        .tools .icon {
+          width: 40px;
+          height: 40px;
+        }
+        #view {
+          top: auto;
+          bottom: calc(var(--sb) + 129px);
+          transform: none;
+        }
+        #view .icon {
+          width: 36px;
+          min-height: 38px;
+        }
+        #view svg {
+          width: 18px;
+          height: 18px;
+        }
+      }
+      @media (max-width: 490px) and (min-height: 501px) {
+        nav,
+        #poses {
+          width: 100%;
+          justify-content: space-between;
+        }
+        nav button,
+        #poses button {
+          flex: 1;
+          padding: 8px;
+          font-size: 14px;
+        }
+        .icon {
+          min-height: 38px;
+          width: 38px;
+        }
+        #poses button svg {
+          width: 17px;
+          height: 17px;
+        }
+        #poses button {
+          gap: 5px;
+        }
+        .daylight {
+          height: 48px;
+        }
+      }
+      @media (max-width: 379px) and (min-height: 501px) {
+        header {
+          row-gap: 9px;
+        }
+        .tools .start {
+          font-size: 14px;
+          min-height: 40px;
+          padding-inline: 10px;
+        }
+        .brand strong {
+          font-size: 17px;
+        }
+        .brand img {
+          width: 38px;
+          height: 38px;
+        }
+        nav button,
+        #poses button {
+          min-height: 36px;
+          font-size: 12px;
+          padding: 6px;
+        }
+        #poses button svg {
+          display: none;
+        }
+        #view {
+          bottom: calc(var(--sb) + 112px);
+        }
+        #view .icon {
+          min-height: 33px;
+          width: 31px;
+        }
+        .daylight input[type="range"] {
+          width: calc(26vw - 10px);
+        }
+        .daylight {
+          height: 43px;
+          gap: 5px;
+        }
+        .daylight output {
+          font-size: 16px;
+        }
+        .daylight svg {
+          width: 17px;
+          height: 17px;
+        }
+        #motion .icon {
+          min-height: 33px;
+          width: 33px;
+        }
+        footer {
+          row-gap: 9px;
+        }
+      }
+      @media (max-height: 500px) {
+        :root {
+          --gap: 10px;
+          --st: 7px;
+          --sb: 8px;
+        }
+        header {
+          top: max(env(safe-area-inset-top), 8px);
+          gap: 4px;
+        }
+        footer {
+          bottom: max(env(safe-area-inset-bottom), 9px);
+          gap: 4px;
+        }
+        .brand {
+          gap: 5px;
+          padding-right: 9px;
+          border-radius: 12px;
+        }
+        .brand strong {
+          font-size: 16px;
+        }
+        .brand img {
+          width: 32px;
+          height: 32px;
+        }
+        .floater {
+          padding: 3px;
+          border-radius: 14px;
+          gap: 1px;
+        }
+        nav button,
+        #poses button {
+          font-size: 12px;
+          padding: 6px 10px;
+        }
+        button,
+        .icon,
+        .tools .icon,
+        .start {
+          min-height: 32px;
+          height: 32px;
+          border-radius: 10px;
+        }
+        .icon,
+        .tools .icon {
+          width: 33px;
+        }
+        svg {
+          width: 16px;
+          height: 16px;
+        }
+        .tools {
+          gap: 6px;
+        }
+        .start {
+          font-size: 13px;
+          padding: 5px 10px;
+        }
+        .daylight {
+          height: 38px;
+          gap: 6px;
+          padding: 3px 8px;
+        }
+        .daylight svg {
+          width: 17px;
+          height: 17px;
+        }
+        .daylight output {
+          font-size: 14px;
+        }
+        .daylight input[type="range"] {
+          width: 9vw;
+        }
+        #view {
+          right: var(--sr);
+        }
+        .hint {
+          display: none;
+        }
+      }
+      @media (max-height: 500px) and (max-width: 720px) {
+        .brand {
+          padding-right: 0;
+        }
+        .brand strong,
+        #poses button svg,
+        .daylight svg,
+        .start svg {
+          display: none;
+        }
+        nav button,
+        #poses button {
+          padding: 5px 7px;
+        }
+        .start {
+          font-size: 12px;
+          padding: 4px 8px;
+        }
+      }
+      @media (max-width: 500px) and (max-height: 500px) {
+        .brand,
+        .start,
+        .daylight output {
+          display: none;
+        }
+        nav button,
+        #poses button {
+          font-size: 11px;
+          padding: 3px 4px;
+        }
+        .icon,
+        .tools .icon {
+          width: 28px;
+        }
+        .floater {
+          gap: 0;
+        }
+        .daylight input[type="range"] {
+          width: 8vw;
+        }
+      }
+      @media (max-width: 540px) and (min-height: 748px) and (max-aspect-ratio: 1/2) {
+        .hint {
+          display: block;
+          width: 100%;
+          text-align: center;
+          left: 0;
+          top: calc(var(--st) + 133px);
+          transform: none;
+        }
+        .hint strong {
+          font-size: 20px;
+        }
+        .hint p {
+          max-width: 31ch;
+          margin: 3px auto;
+          font-size: 13px;
+          text-wrap: balance;
+        }
+      }
+      #lens:disabled {
+        opacity: 0.55;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="host" aria-label="Interaktywna makieta biura"></main>
+    <header class="hud">
+      <div class="brand">
+        <img src="ICON_URI" alt="" /><strong>Sprint<span>Happens!</span></strong>
+      </div>
+      <nav class="floater" aria-label="Lokacje">
+        <button data-room="0" aria-pressed="true">Garaż</button>
+        <button data-room="1" aria-pressed="false">Małe biuro</button>
+        <button data-room="2" aria-pressed="false">Duże biuro</button>
+      </nav>
+      <div class="tools">
+        <button
+          id="hide"
+          class="icon"
+          title="Ukryj sterowanie. Dotknij widoku lub użyj Esc, aby wrócić"
+          aria-label="Ukryj sterowanie"
+          data-icon="hide"
+        ></button>
+        <a class="start" href="../Sprint%20Happens!.html">Zagraj <span data-icon="arrow"></span></a>
+      </div>
+    </header>
+    <div id="view" class="floater hud" aria-label="Ustawienie kamery">
+      <button class="icon" id="plus" data-icon="plus" aria-label="Przybliż" title="Przybliż"></button>
+      <button class="icon" id="minus" data-icon="minus" aria-label="Oddal" title="Oddal"></button>
+      <i class="rule"></i>
+      <button
+        class="icon control"
+        id="hand"
+        data-icon="hand"
+        title="Przesuwaj widok"
+        aria-label="Przesuwaj widok"
+        aria-pressed="false"
+      ></button>
+      <button
+        class="icon control"
+        id="top"
+        data-icon="grid"
+        title="Widok z góry · T"
+        aria-label="Widok z góry"
+        aria-pressed="false"
+      ></button>
+      <button
+        class="icon"
+        id="reset"
+        data-icon="focus"
+        title="Pokaż całe biuro · Home"
+        aria-label="Pokaż całe biuro"
+      ></button>
+    </div>
+    <aside class="hint hud">
+      <strong>Rozejrzyj się</strong>
+      <p>Przeciągnij, żeby obracać. Wybierz osobę lub mebel, żeby podejść bliżej.</p>
+    </aside>
+    <footer class="hud">
+      <label class="floater daylight" title="Położenie słońca">
+        <span data-icon="sun"></span>
+        <input id="hour" aria-label="Pora dnia" type="range" min="0" max="480" step="1" value="160" />
+        <output for="hour" id="clock">11:40</output>
+      </label>
+      <div class="floater" id="poses" aria-label="Ujęcia">
+        <button data-look="0" aria-pressed="true"><span data-icon="home"></span>Całość</button>
+        <button data-look="1" aria-pressed="false">
+          <span data-icon="team"></span><span id="middle">Zespół</span>
+        </button>
+        <button data-look="2" aria-pressed="false">
+          <span data-icon="coffee"></span><span id="last">Warsztat</span>
+        </button>
+      </div>
+      <div class="floater" id="motion">
+        <button
+          class="icon control"
+          data-icon="aperture"
+          id="lens"
+          title="Pokaż całą scenę ostro"
+          aria-label="Głębia ostrości"
+          aria-pressed="true"
+        ></button>
+        <button
+          class="icon control"
+          data-icon="spin"
+          id="spin"
+          title="Automatyczny obrót"
+          aria-label="Automatyczny obrót"
+          aria-pressed="false"
+        ></button>
+        <button
+          class="icon control"
+          data-icon="pause"
+          id="pause"
+          title="Wstrzymaj animacje"
+          aria-label="Wstrzymaj animacje"
+        ></button>
+      </div>
+    </footer>
+    <div id="status">
+      <img src="ICON_URI" alt="" />
+      <h1>Otwieram garaż…</h1>
+    </div>
+    <!--APP-->
+  </body>
+</html>

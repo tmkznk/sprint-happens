@@ -1,0 +1,124 @@
+import { describe, it, expect } from "vitest"
+import { advance, newGame, relocate } from "../src/engine"
+import { people } from "../src/data/copy"
+import { today } from "../src/engine/economy"
+import { findPlacement, seats } from "../src/engine/grid"
+import { complete } from "../src/engine/projects"
+import { janusz, pawel } from "../src/engine/staff"
+import { PP } from "../src/engine/util"
+import { decode, encode } from "../src/platform/schema"
+import { denied, go, run } from "./helpers"
+
+describe("Garaż — Na swoim", () => {
+  it("odblokowuje polecenia w silniku, tylko Paweł i zlecenia Mirka", () => {
+    const s = newGame(1, 0),
+      g = s.game
+    expect(g).toMatchObject({
+      cash: 3000,
+      chapter: 0,
+      day: 1,
+      phase: "work",
+      tick: 0,
+      tutorial: 1,
+      board: [19],
+      market: [pawel],
+    })
+    expect(g.furniture.map((f) => f.kind)).toEqual(["desk", "coffee"])
+    expect(g.staff[0]).toMatchObject({
+      id: janusz,
+      desk: 1,
+      cell: seats(g.furniture[0])[0],
+      activity: "desk",
+    })
+    expect(people[janusz]).toMatchObject({ level: "mid", role: "fe" })
+    expect(people[pawel]).toMatchObject({ level: "mid", role: "be" })
+    expect(today(g)).toMatchObject({ salary: 500, rent: 0 })
+    expect(relocate(s)).toBeNull()
+    denied(s, { type: "hire", id: pawel }, "prologueLocked")
+    denied(s, { type: "speed", speed: 4 }, "prologueLocked")
+    denied(s, { type: "assign", id: janusz, project: null }, "prologueLocked")
+    denied(s, { type: "sell", id: 1 }, "prologueLocked")
+    denied(s, { type: "fire", id: janusz }, "prologueLocked")
+    denied(s, { type: "place", placement: findPlacement(g, { kind: "desk" }) }, "prologueLocked")
+    denied(s, { type: "place", placement: findPlacement(g, { kind: "desk", move: 1 }) }, "prologueLocked")
+    denied(s, { type: "accept", id: 20 }, "unknownOffer")
+    expect(go(s, { type: "speed", speed: 0 }).speed).toBe(0)
+    const next = go(s, { type: "accept", id: 19 })
+    expect(next.game.tutorial).toBe(2)
+    denied(next, { type: "speed", speed: 1 }, "prologueLocked")
+    expect(next.game.cash).toBe(4800)
+    expect(next.game.projects[0]).toMatchObject({ pay: 6000, due: 4, tech: { fe: { need: 60 * PP } } })
+  })
+  it("nie pozwala zamknąć jedynego zlecenia przed wspólnym przydziałem obu osób", () => {
+    let s = go(newGame(11, 0), { type: "accept", id: 19 }, { type: "assign", id: janusz, project: 1 })
+    s = go(run(s, 5500), { type: "deliver", id: 1 }, { type: "speed", speed: 0 })
+    s = go(
+      s,
+      { type: "place", placement: findPlacement(s.game, { kind: "desk" }) },
+      { type: "hire", id: pawel },
+      { type: "accept", id: 20 },
+      { type: "assign", id: janusz, project: 2 },
+    )
+    s = go(run(s), { type: "settle" }, { type: "nextDay" })
+    s = run(s, 5700)
+    expect(s.game.projects[0].tech.fe.done).toBe(60 * PP)
+    s = go(s, { type: "assign", id: janusz, project: null }, { type: "assign", id: pawel, project: 2 })
+    s = go(run(s), { type: "settle" }, { type: "nextDay" })
+    s = run(s, 5700)
+    expect(complete(s.game.projects[0])).toBe(true)
+    expect(s.game.tutorial).toBe(7)
+    denied(s, { type: "deliver", id: 2 }, "prologueLocked")
+    s = go(s, { type: "assign", id: janusz, project: 2 }, { type: "deliver", id: 2 })
+    expect(s.game.result).toBe("tutorial")
+  })
+  it("da się ukończyć 8 kroków bez modyfikowania stanu, z nocą, zapisem i udziałem Pawła", () => {
+    let s = newGame(597, 0)
+    s = go(s, { type: "accept", id: 19 }, { type: "assign", id: janusz, project: 1 })
+    expect(s.game.tutorial).toBe(3)
+    s = run(s, 5720)
+    expect(complete(s.game.projects[0])).toBe(true)
+    s = go(s, { type: "deliver", id: 1 }, { type: "speed", speed: 0 })
+    expect(s.game.tutorial).toBe(4)
+    denied(s, { type: "hire", id: pawel }, "prologueLocked")
+    denied(s, { type: "place", placement: findPlacement(s.game, { kind: "plant" }) }, "prologueLocked")
+    s = go(s, { type: "place", placement: findPlacement(s.game, { kind: "desk" }) })
+    expect(s.game.tutorial).toBe(5)
+    expect(s.game.cash).toBe(7000)
+    s = go(s, { type: "hire", id: pawel })
+    expect(s.game.market).toEqual([])
+    expect(s.game.board).toEqual([20])
+    expect(s.game.tutorial).toBe(6)
+    expect(s.game.staff[1].desk).toBe(3)
+    s = go(s, { type: "accept", id: 20 }, { type: "assign", id: janusz, project: 2 })
+    expect(s.game.tutorial).toBe(7)
+    denied(s, { type: "fire", id: pawel }, "prologueLocked")
+    denied(s, { type: "sell", id: 3 }, "prologueLocked")
+    denied(s, { type: "deliver", id: 2 }, "projectIncomplete")
+    expect(s.game.projects[0]).toMatchObject({
+      pay: 10000,
+      due: 4,
+      tech: { fe: { need: 60 * PP }, be: { need: 60 * PP } },
+    })
+    s = go(s, { type: "assign", id: pawel, project: 2 })
+    expect(s.game.tutorial).toBe(8)
+    s = go(run(s), { type: "settle" })
+    expect(s.game.report).toMatchObject({ salary: 1000, rent: 0, balance: 9000 })
+    s = go(s, { type: "nextDay" })
+    expect(s.speed).toBe(0)
+    expect(s.game.eventTick).toBeNull()
+    expect(s.game.board).toEqual([])
+    const restored = decode(encode({ session: s, story: null, delivery: null }))
+    expect(restored?.session).toEqual(s)
+    s = run(restored!.session, 5800)
+    expect(s.game.projects[0].tech.be.done).toBe(60 * PP)
+    s = go(s, { type: "deliver", id: 2 })
+    expect(s.game).toMatchObject({ result: "tutorial", tutorial: 9, delivered: 2, day: 2 })
+    expect(s.speed).toBe(0)
+    expect(advance(s, 6000)).toBe(s)
+    denied(s, { type: "hire", id: 1 }, "missionEnded")
+    expect(decode(encode({ session: s, story: null, delivery: 2 }))?.session).toEqual(s)
+    const next = newGame(597)
+    expect(next.game).toMatchObject({ day: 1, staff: [], cash: 15000, delivered: 0, archive: [], chapter: 1 })
+    expect(next.game.market).not.toContain(janusz)
+  })
+})

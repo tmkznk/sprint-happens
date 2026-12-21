@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 260" width="1000" height="260">
+<defs>
+<pattern id="a" width="17" height="22" patternUnits="userSpaceOnUse"><path fill="#d2e7df" d="M3 0h8v12H3z"/></pattern>
+<path id="b" d="M0 104h31V81h15v-7h9v7h16v16h8v69h20v-48h39v-25l21-14 21 14v48h19V62h10V50h13V10h3v40h21v70h20v-11h44v26h8V87h40v42h15V73h26V61h13V26h2v35h16v109h19v-37h30v-23h24V92h8v18h27v50h8v-45h37v25h25V57h9V43h41v56h22v24h17v24h20V92h13V79h20v13h9v37h33V64h12V51h10v13h19v55h20V94h35v35h10v-24h15V95h7v10h17v31h28v-25h47v-7h61v156H0Z"/>
+</defs>
+<use href="#b" fill="#86b9c1"/><use href="#b" fill="url(#a)" opacity=".55"/>
+<path fill="#62a797" d="M0 176q14-27 53 5 18-21 31-3 3-28 34-21t29 26q14-38 49-16 17-28 49 1t30 4q49-42 73 15 43-76 92-10 32-16 46 7 35-38 61 0t45 0q32-56 74-8 9-23 32 0 19-16 50 0 1-49 57-23 39-2 47 28 11-33 42-16 30-42 80 9 26-21 56 2v84H0Z"/>
+</svg>

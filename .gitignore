@@ -4,6 +4,11 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 .vite/
+portable/
+playwright-report/
+test-results/
+test-results-*/
+*.local
 
 # Dokumentacja lokalna — nie trafia do repozytorium
 spec/

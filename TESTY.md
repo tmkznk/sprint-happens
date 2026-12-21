@@ -1,0 +1,149 @@
+# Sprawdzenie wydania 1.4.0
+
+## Jak odtworzyć sprawdzenia
+
+Projekt był budowany na macOS, z Node.js 24.23.0, npm 11 i Playwright 1.66.1. Uruchom polecenia w katalogu źródłowym.
+
+```sh
+npm ci
+npm run format:check
+npm run typecheck
+npm test
+npm run portable
+npm run test:e2e
+```
+
+`npm run portable` buduje też `dist/`. Testy przeglądarkowe uruchamiają własny serwer na interfejsie lokalnym, na porcie 5184 w Chrome i 5185 w WebKit. Używają pustych, izolowanych profili. Domyślnie potrzebny jest zainstalowany Google Chrome. W środowisku bez Chrome można zainstalować Chromium i wskazać je zmienną `PW_CHANNEL`. Dla WebKit dostępny jest osobny wariant mobilny.
+
+```sh
+npx playwright install chromium
+PW_CHANNEL=chromium npm run test:e2e
+
+npx playwright install webkit
+PW_BROWSER=webkit npm run test:e2e
+```
+
+### Wybrane sprawdzenia
+
+```sh
+npm test -- replay foundation
+npm test -- office needs scrum
+PW_SCREEN=pocket npm run test:e2e -- layout.spec.ts office.spec.ts quality.spec.ts
+BOARD_ONLY=1 BOT_LOG=1 npm run test:e2e -- route.spec.ts
+BOARD_ONLY=0 CAMPAIGN_3D=1 PW_SCREEN=desktop npm run test:e2e -- route.spec.ts
+BOARD_ONLY=1 PW_BROWSER=webkit PW_SCREEN=pocket npm run test:e2e -- route.spec.ts
+PW_OFFLINE=1 BOARD_ONLY=1 PW_SCREEN=pocket BOT_LOG=1 npm run test:e2e -- route.spec.ts
+PW_OFFLINE=1 BOARD_ONLY=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run test:e2e -- route.spec.ts
+PW_PORTABLE=1 PW_SCREEN=pocket BOT_LOG=1 npm run test:e2e -- route.spec.ts
+PW_PORTABLE=1 PW_SCREEN=desktop BOT_LOG=1 npm run test:e2e -- route.spec.ts
+PW_PORTABLE=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run test:e2e -- route.spec.ts
+npm test -- desk animation acting gestures viewport
+SHOTS=1 npm run test:e2e -- locations.spec.ts orbit.spec.ts viewport.spec.ts tutorial.spec.ts
+SERIES=72 npm run balance
+```
+
+`BOARD_ONLY=1` wybiera kampanię z poziomu biura, `BOARD_ONLY=0` ścieżkę przez zakładki. Domyślnie sprawdzane są obie. `BOT_LOG=1` wypisuje zgodność po każdym rozliczeniu. `SHOTS=1` zapisuje obrazy pod `test-results/views` lub `test-results-webkit/views`. Kolejne uruchomienie dla tej samej przeglądarki i rozmiaru czyści jej katalog wyników. Dodatkowe rozmiary kampanii, `PW_SCREEN=pocket` (320 × 568) i `PW_SCREEN=desktop` (1280 × 720), dodają do numeru portu 2 i mają osobne katalogi wyników.
+
+## Wyniki
+
+| Sprawdzenie | Wynik |
+| --- | --- |
+| TypeScript w trybie ścisłym | Bez błędów |
+| Vitest | 130 zaliczonych testów w 19 plikach |
+| Playwright w Chrome | 66 z 66 scenariuszy |
+| Playwright w mobilnym WebKit | 66 z 66 scenariuszy |
+| Seria symulacji | 71 zwycięstw i 1 bankructwo. Wczytano 5 492 zapisy. |
+| Pakiet | Wersja HTML działa bez sieci. W rozpakowanej PWA działają także adres w podkatalogu i odczyt 23 plików offline. |
+
+### Przejście z gałęzi classic na main
+
+Poza scenariuszami Playwright z tabeli powyżej sprawdzono zmianę wydania w Chrome i mobilnym WebKit. W obu przeglądarkach przeszły dwa warianty aktualizacji. Do powtórzenia tej próby potrzebne są produkcyjne pakiety z obu gałęzi i jeden adres serwera lokalnego.
+
+1. Udostępnij pod `/` zawartość `dist/` z gałęzi [classic](https://github.com/tmkznk/sprint-happens/tree/classic) i zaczekaj, aż gra będzie gotowa offline.
+2. Bez zmiany adresu, portu ani profilu przeglądarki podmień udostępniany pakiet na `dist/` z `main`. Odśwież kartę, aby przeglądarka wykryła aktualizację.
+3. W pierwszej próbie wybierz **Zapisz i zaktualizuj**. W drugiej, zaczynając od czystego profilu, wybierz **Później**, zamknij wszystkie karty gry, a potem otwórz ją ponownie.
+4. W obu próbach pojawia się prolog nowej gry 3D. Przyjmij pierwsze zlecenie, zapisz grę i po komunikacie **Gra gotowa offline** odłącz sieć. Po odświeżeniu widoczny jest krok 2/8. Nowa gra używa 23 plików offline i własnej bazy zapisów.
+
+### Widok biura i samouczek
+
+- [tutorial.spec.ts](tests/browser/tutorial.spec.ts) rozwija i zwija opis pierwszej umowy w zakładce „Projekty” i na tablicy w biurze, a następnie otwiera opis Janusza. Na ekranach 320 × 568, 390 × 844 i 1280 × 800 porównuje położenie czterech krawędzi ramki z przyciskiem, także po przewinięciu. Porównuje też piksele tego samego fragmentu tekstu przed rozjaśnieniem sceny i po nim.
+- [locations.spec.ts](tests/browser/locations.spec.ts) sprawdza widoczność zegara, brak banera w trzech lokacjach oraz nazwę spotkania nad stołem. [office.spec.ts](tests/browser/office.spec.ts) weryfikuje powiadomienie o odejściu, termin spłaty i przejście z salda do finansów. [quality.spec.ts](tests/browser/quality.spec.ts) sprawdza opis napraw i dostęp do odpowiedniej roli.
+
+### Co sprawdzono w 3D
+
+- [no-webgl.spec.ts](tests/browser/no-webgl.spec.ts) mierzy przezroczystość w środku szyby na płótnie 2D w każdej z trzech lokacji.
+- [viewport.test.ts](tests/viewport.test.ts) sprawdza promieniami prześwit przez każdą kwaterę okna biurowego, garażowego oraz cztery szybki w bramie. Za szybami nie może być żadnej płyty ani ilustracji. Test śledzi cztery ściany i ich okna co 5° podczas pełnego obrotu. Sprawdza stałą wysokość, kolejność rysowania, zerowe krycie ścian od strony kamery, płynne odsłonięcie ścian w tle, przejście przez 0° oraz rzut z góry. Sprawdza też położenie zawiasów drzwi wewnętrznych, trafianie w pola poza środkowym kadrem i zachowanie wybranego zbliżenia przy zmianie orientacji telefonu.
+- [viewport.spec.ts](tests/browser/viewport.spec.ts) przesuwa ekspres poza dawną krawędź widoku i otwiera go dotykiem. Sprawdza wymiary płótna pod interfejsem, dostęp do przycisków po zbliżeniu, ułożenie karty projektu i zegara oraz dostęp do oferty w poziomie na ekranach 844 × 390, 667 × 375 i 568 × 320.
+- Test tła renderuje [clouds.svg](public/clouds.svg) i sprawdza, czy wszystkie widoczne piksele mają co najmniej osiem pikseli odstępu od granic ilustracji. W przeglądarce testuję też wyłączenie powielania tła.
+- [desk.test.ts](tests/desk.test.ts) buduje model stanowiska i mierzy skrajne wierzchołki jego blatu, położenie klawiatury oraz kierunek fotela, pracownika i monitora. Sprawdza wspólną oś, prostokątny obrys wraz z drobną fazą krawędzi i styk klawiatury z blatem dla 0°, 90°, 180° i 270°. Osobny test sprawdza pięć rzędów klawiszy.
+- [acting.test.ts](tests/acting.test.ts) sprawdza kontakt podeszew z podłogą w 240 kolejnych pozach modelu. Mierzy maksymalny ruch głowy, wysokość uniesienia buta i czas podparcia obiema stopami. Obejmuje start, zatrzymanie, zmianę kierunku oraz pauzę przy tempach 1×, 2× i 4×. Osobno kontroluje trajektorię i położenie kubka oraz papierosa względem ust.
+- [animation.test.ts](tests/animation.test.ts) mierzy położenie stóp i stawów, sprawdza zmianę pozycji przy siadaniu i wstawaniu oraz ekrany dla różnych zadań. Obejmuje także wybór miejsca na znaczniki i ograniczenie rozdzielczości na dużych ekranach.
+- [gestures.test.ts](tests/gestures.test.ts) i [orbit.spec.ts](tests/browser/orbit.spec.ts) sprawdzają obrót o pełne koło, pochylenie i rzut pionowy, gesty dwoma palcami, wybór postaci i mebli, oddzielenie przeciągania od dotknięcia oraz powrót do poprzedniego widoku. W trybie „Tylko biuro” sprawdzają przełączanie głębi ostrości, chowanie przycisków i odtwarzanie kamery na ekranach 320 × 568, 390 × 844, 844 × 390 i 1420 × 875.
+- W oddzielnej próbie na komputerze z Apple M6 widok dużego biura w Chrome przy 1120 × 735 i skali 1× wyświetlił średnio około 60 klatek/s w dwóch seriach po 80 odrysowań (60,3 i 60,1 klatek/s). To pomiar wymuszonego odrysowania z aktywnym efektem głębi ostrości. Na ekranie 60 Hz gra może odświeżać animację marszu przy każdym odświeżeniu ekranu. Gdy wszyscy stoją lub siedzą, odrysowuje zwykle co drugą klatkę. Przy ograniczonym ruchu stosuje odstęp 95 ms. Pomija zbędne odrysowania na pauzie. Pomiar nie obejmuje telefonów.
+- Do sprawdzenia aktualizacji użyłem też oryginalnego pakietu 1.3.0 i nowego pakietu 1.4.0 pod jednym adresem lokalnym. W obu przeglądarkach po odświeżeniu strony pojawiła się opcja aktualizacji w Ustawieniach. Gra zachowała zapis z planowania w 20. dniu (52 900 zł, 8 pracowników i 3 projekty) oraz kopię z przeprowadzki. W obu przeglądarkach sprawdziłem rozmiar sceny po aktualizacji, a po odłączeniu sieci otworzyłem „Tylko biuro” i widok z góry.
+
+### Odtwarzanie paczki i podgląd lokacji
+
+Z rozpakowanego archiwum projektu wykonałem czystą instalację pakietów z lokalnej pamięci npm, następnie `npm run portable` i `npm test`. Porównałem bajt po bajcie cały katalog `dist` i oba pliki `portable`. PWA z osobnego archiwum działała w lokalnym podkatalogu `/gry/sprint/`. Test obu przeglądarek po odłączeniu sieci sprawdził rozmiar i kod odpowiedzi dla każdego z 23 plików zapisanych w pamięci, wczytał zapis i przeszedł do następnego kroku samouczka.
+
+Po wykonaniu `npm run portable` otworzyłem plik `portable/Biura-3D.html` w odizolowanych profilach bez dostępu do sieci. Sprawdziłem przełączanie lokacji i zbliżeń, obrót, pauzę, ukrycie i powrót sterowania, przysłonę, suwak pory dnia i kadr stanowiska (`Biura-3D.html#biurko`) po zmianie orientacji. Sprawdzane rozmiary obejmują 320 × 568, 568 × 320, 390 × 844 i 1396 × 890.
+
+### Filmy w dokumentacji wizualnej
+
+W sekcji „Prosto z biura” dostępne jest nagranie z prologu, `Prolog.mp4` (18 s, 450 klatek, 780 × 1688). Pokazuje rozwijanie i zwijanie zlecenia, przejście do karty Janusza i przydzielenie go do projektu. Jasny krąg oznacza dotknięcie ekranu.
+
+W sekcji „Zespół w ruchu” odtworzyłem cały film i cztery ujęcia do wyboru. W Chrome i WebKit sprawdziłem rozmiar 1920 × 1080, czas trwania, zatrzymanie pozostałych nagrań, zapętlanie i przejście do samodzielnego pliku MP4. Dekoder H.264 sprawdził czasy i kolejność wszystkich 3120 klatek w pięciu plikach z animacjami. Nagrania pochodzą z silnika gry, ze sterowaną kamerą i kontrolowanym zegarem. Zbliżenie stóp od 3,5 do 7 s wykorzystuje połowę tempa symulacji.
+
+| Nagranie | Czas | Klatki przy 60 kl./s |
+| --- | ---: | ---: |
+| `Animacje.mp4` | 26 s | 1560 |
+| `Chod.mp4` | 7 s | 420 |
+| `Kawa.mp4` | 6 s | 360 |
+| `Praca.mp4` | 7 s | 420 |
+| `Papieros.mp4` | 6 s | 360 |
+
+### Czy biuro wystarcza do wygranej?
+
+Test [route.spec.ts](tests/browser/route.spec.ts) wykonuje całą drogę od pierwszego włączenia po epilog. Powtarza decyzje testowego gracza przez przyciski i dotyk. Przeglądarka korzysta z kontrolowanego zegara, który pozwala szybko rozegrać 64 dni, przestrzegając ograniczenia 250 ms na klatkę. Test ustala powtarzalne ziarno 123. Nie wstawia zapisu do gry i nie zmienia stanu firmy. Po każdym rozliczeniu sprawdza w IndexedDB wszystkie pola świata, pauzę i zapamiętane tempo.
+
+**Przy sterowaniu z biura obserwator DOM nie wykrył ani jednego otwarcia zakładki zarządzania.** Trasa prowadzi przez kopertę ze zleceniami, role na pasku projektu, „Skład”, „Dobierz”, ustawianie mebli po dotknięciu podłogi, rozpakowanie magazynu i oddawanie z paska. Po drodze pojawiają się krótkie karty wyboru, potwierdzenia, decyzje w zdarzeniach i Scrumie, podsumowania oraz przerywniki.
+
+| Etap | Dzień | Saldo po kosztach | Reputacja | Projekty w tym etapie |
+| --- | ---: | ---: | ---: | ---: |
+| Garaż | 2 | — | — | 2 |
+| Małe biuro | 18 | 55 600 zł | 81 | 6 |
+| Duże biuro | 64 | 132 300 zł | 78 | 13 |
+
+Po garażu licznik dni rusza od początku. W przeglądarce porównano 65 rozliczeń, w tym pierwszy dzień w garażu. Drugi dzień w garażu kończy się oddaniem projektu, bez kolejnego rozliczenia. Zwycięstwo w dużym biurze nastąpiło po 13 projektach, bo wcześniej gracz nie spełniał wszystkich warunków jednocześnie. Osobny test [garage.spec.ts](tests/browser/garage.spec.ts) gra w tempie 4× w czasie rzeczywistym, od pierwszej umowy przez drugie biurko aż do przejścia do małego biura.
+
+### Pełna kampania offline
+
+Wariant `PW_OFFLINE=1` dotyczy ścieżki z widoku biura. Test czeka na instalację pakietu PWA, odłącza sieć dla testowej przeglądarki jeszcze przed naciśnięciem „Do garażu” i ponownie otwiera stronę. Powtarza wczytanie przy przejściu do małego biura, przy przeprowadzce i po wybraniu epilogu. Przy każdym otwarciu sprawdza tytuł właściwej karty fabularnej i odczyt ilustracji. Przed każdym odświeżeniem sprawdza również liczbę otwartych paneli. Dla tej samej partii nadal obowiązuje porównanie wszystkich 65 rozliczeń z silnikiem.
+
+Przy ekranie 320 × 568 Chrome i mobilny WebKit dotarły do epilogu bez sieci. W każdym silniku wczytano cztery karty fabularne i potwierdzono zgodność wszystkich rozliczeń. Wariant `PW_PORTABLE=1` otwiera plik HTML bez serwera i powtarza tę samą trasę bez dostępu do sieci. Podczas tej partii liczba żądań HTTP i HTTPS wyniosła zero w obu przeglądarkach. W dodatkowej próbie w Chrome na ekranie 1280 × 720 gra z pliku HTML również dotarła do epilogu bez sieci. Całą kampanię rozegrano z widoku biura, z kartą projektu obok zegara.
+
+### Zakres sprawdzeń
+
+| Obszar | Szczegóły |
+| --- | --- |
+| Czas i zapis | [foundation](tests/foundation.test.ts), [replay](tests/replay.test.ts) i [runtime](tests/runtime.test.ts) porównują wyniki przy 1×, 2× i 4×, wczytanie o 13:00, spotkanie, wybór karty, pauzę w tle i powrót bez naliczania czasu. |
+| Ruch | [office](tests/office.test.ts) kontroluje współrzędne, obrót, wolne miejsca, dostęp i rezerwacje pól źródłowych oraz docelowych w każdym kroku całego dnia w zatłoczonym biurze. Są też próby mijania się w drzwiach, ustępowania kilku osób i omijania siedzących. |
+| Ludzie i produkcja | [needs](tests/needs.test.ts) i [production](tests/production.test.ts) sprawdzają stawki, wydajność, ważenie ryzyka, testy, naprawy, premię PM, progi energii, kolejki, palenie, zmiany nastroju i odejścia. |
+| Ekonomia | [foundation](tests/foundation.test.ts), [bot](tests/bot.test.ts) i [campaign](tests/campaign.test.ts) sprawdzają m.in. stawki, kary, reputację, rozliczenia, próg D+3, zachowanie firmy przy przeprowadzce i ponowienie rozdziału. Bot bez oddań bankrutuje. |
+| Zdarzenia, samouczek i Scrum | [events](tests/events.test.ts), [garage](tests/garage.test.ts) i [scrum](tests/scrum.test.ts) obejmują 15 zdarzeń i 31 odpowiedzi, blokady, wszystkie kroki, miejsca przy stole, czas dojścia, cele sprintu, premie i 11 kart. |
+| Treści | [content](tests/content.test.ts) sprawdza m.in. kompletność grup postaci, ofert i FAQ. Osobno porównano z oryginalnym dokumentem 864 wartości tekstowe z danych dodatków A–H, z pominięciem wewnętrznych identyfikatorów ról. Wszystkie znaleziono w oryginale. |
+| Odtwarzanie i aktualizacja | [vault](tests/vault.test.ts), [save](tests/browser/save.spec.ts) i [update](tests/browser/update.spec.ts) sprawdzają błąd bazy, odzyskanie kopii, przejęcie drugiej karty, uruchomienie offline oraz przełączenie pakietu po zgodzie i udanym zapisie. |
+| Dotyk, grafika, układ | [gestures](tests/gestures.test.ts) oraz scenariusze w [tests/browser](tests/browser/) sprawdzają gesty, wybór obiektów, widok 2D, utratę WebGL i rozmiary od 320 × 568 do 1920 × 1080. Na ekranie 320 × 568 sprawdzono położenie znaczników, dostępność przycisku ustawień przy reputacji 100 i siedmiu saldach od −1 330 000 do 1 018 000 zł, przyjmowanie wszystkich 19 ofert bez przewijania oraz pojedyncze dotknięcie ekspresu, gdy karta otwiera się pod palcem. |
+
+[quality.spec.ts](tests/browser/quality.spec.ts) ustawia osobną sytuację testową z czterema rolami technicznymi. Każda ma jeden błąd wykryty i jeden nadal ukryty. Dotknięcie licznika błędów pokazuje pracownika przy stanowisku i umożliwia uzupełnienie brakującej roli. Po usunięciu ostatniego znanego błędu znika oznaczenie, również po wczytaniu. Wskaźnik napraw uwzględnia wcześniej ukończone poprawki. [layout.spec.ts](tests/browser/layout.spec.ts) sprawdza przeniesienie podświetlenia z zakładki na przycisk skrótu w biurze, a następnie odzyskanie miejsca na grę po włączeniu zegara.
+
+## Jak czytać wyniki balansu
+
+[Wyniki 72 partii w CSV](BALANS.csv) są zapisem działania jednego algorytmu dla kolejnych ziaren od 1 do 72, zaczynając od małego biura. Gracz testowy zatrudnia specjalistów dla przyjętych ról, przenosi ich między umowami według terminów, korzysta z QA, unika zbyt wielu równoległych projektów i uruchamia Scrum. Nie widzi ukrytych błędów. Szczegóły zawierają [player.ts](tests/player.ts) i [series.test.ts](tests/series.test.ts).
+
+- Zaliczył małe biuro 72 razy, w dniach 9–38. Mediana wyniosła 14 dni.
+- Zakończył całą kampanię zwycięstwem w 71 z 72 partii. W wygranych partiach dzień zakończenia mieścił się w przedziale 39–73, z medianą 52 dni.
+- W partii 54 firma zbankrutowała w dniu 37 z saldem −23 500 zł. Trzy projekty były nadal w toku. W tym sprawdzeniu bankructwo jest dozwolonym wynikiem ekonomicznym.
+- Łącznie rozegrano 3 723 dni. Stan był sprawdzany po kolejnych dniach, w chwilach decyzji i podczas wybranych spotkań. Najdłuższy obserwowany odcinek drogi do jednego celu trwał 371 kroków, czyli 37,1 s. Próbkowanie co około 100 kroków daje dolną granicę czasu dojścia.
+
+**Ograniczenia.** Wynik bota zależy od jednej strategii i nie przewiduje szans początkującego gracza. Testy dotyku i małych ekranów wykonano w przeglądarkach na komputerze. Pozostaje sprawdzenie na fizycznych telefonach, w tym wydajności i instalacji z właściwego docelowego adresu HTTPS. Testy PWA działały na lokalnych serwerach. Gra nie była publikowana w domenie produkcyjnej.

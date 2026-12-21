@@ -1,23 +1,19 @@
 {
-  "name": "Sprint Happens!",
-  "short_name": "Sprint Happens",
-  "description": "Rekrutuj zespół, przyjmuj zlecenia i łataj bugi, zanim skończy się budżet. Gra o prowadzeniu software house’u. U nas działa!",
+  "id": "./",
+  "name": "Sprint Happens! — JanuszSoft",
+  "short_name": "Sprint Happens!",
+  "description": "Małe biuro. Wielkie ambicje! Poprowadź JanuszSoft od garażu do Scruma.",
   "lang": "pl",
-  "categories": ["games", "entertainment"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f3ed",
-  "theme_color": "#fcfbf6",
+  "background_color": "#e6f4f3",
+  "theme_color": "#123548",
+  "categories": ["games", "simulation"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    {
-      "src": "icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

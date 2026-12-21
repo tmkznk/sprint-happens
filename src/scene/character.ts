@@ -1,0 +1,569 @@
+import * as T from "three"
+import { shirt } from "../data/labels"
+import type { Employee, Game, Person } from "../engine/types"
+import { seats, xOf, yOf } from "../engine/grid"
+import { ready, TILE } from "../engine/util"
+import { jobFor } from "../engine/work"
+import { bake, bar, box, cream, cylinder, gold, group, ink, navy, oval, ring, shadow, white } from "./kit"
+import { breakMotion, breakProps } from "./breaks"
+import { portrait, shade, skin, studioPhones } from "./portrait"
+import { cord, loft } from "./sculpt"
+import { denim, metal, rubber, skinTone, textile } from "./surfaces"
+import { femur, shin, gait, legPose, posture, sole, walkCycle, weightShift } from "./stride"
+import { deskPose, station } from "./seat"
+
+/** Punkt logiczny pozostaje na polu dostępu. Dopiero po dotarciu pracownik siada. */
+export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
+  if (e.cell === null) throw Error("Pracownik jest poza biurem")
+  const walking = e.next !== null
+  const arrival = ready(e)
+  const desk = arrival && e.activity === "desk",
+    sofa = arrival && e.activity === "couch"
+  const drink = arrival && e.activity === "coffee",
+    smoking = arrival && e.activity === "smoke"
+  const meeting = arrival && e.activity === "meeting"
+  const f = arrival ? g.furniture.find((f) => f.id === e.item) : undefined
+  const chair = meeting && f && seats(f).includes(e.cell)
+  const sitting = !!(desk || sofa || chair)
+  let rot = (-e.facing * Math.PI) / 180
+  let x = xOf(e.cell),
+    z = yOf(e.cell)
+  if (e.next !== null) {
+    const f = Math.min(1, (e.moving + fraction) / TILE)
+    x += (xOf(e.next) - x) * f
+    z += (yOf(e.next) - z) * f
+  }
+  if (desk && f && !flat) {
+    const seated = deskPose(f)
+    x = seated.x
+    z = seated.z
+    rot = seated.rot
+  } else if (desk || sofa) {
+    const shift = desk ? 0.431 : flat ? 1.393 : 1.5
+    x += Math.sin(rot) * shift
+    z += Math.cos(rot) * shift
+    if (sofa && f) {
+      x += (f.x + (f.rotation % 180 ? 0.5 : 1) - x) * 0.28
+      z += (f.y + (f.rotation % 180 ? 1 : 0.5) - z) * 0.28
+    }
+  }
+  return { x, z, rot, walking, desk, sofa, drink, smoking, sitting, meeting }
+}
+
+function outfit(pivot: T.Group, p: Person) {
+  const torso = group(pivot)
+  const color =
+    p.id === 0 ? 0x0b897b : p.id === 14 ? 0x3866a1 : shade(shirt[p.role], 0.86 + (p.id % 5) * 0.064)
+  const seam = shade(color, 0.62),
+    rib = shade(color, 0.82)
+  const wool = textile(color),
+    trim = textile(seam),
+    ribbed = textile(rib)
+  const hoodie = p.id === 0 || (p.id !== 14 && p.id % 3 !== 1)
+  const skinColor = skinTone(skin(p))
+  loft(
+    torso,
+    0,
+    0,
+    0,
+    [
+      [-0.033, 0.08, 0.063],
+      [0, 0.228, 0.155, 0.001],
+      [0.06, 0.237, 0.18, 0.013],
+      [0.111, 0.264, 0.204, 0.014],
+      [0.204, 0.253, 0.202, 0.012],
+      [0.306, 0.252, 0.175],
+      [0.407, 0.272, 0.179],
+      [0.47, 0.257, 0.16],
+      [0.502, 0.205, 0.135],
+      [0.544, 0.122, 0.103],
+      [0.545, 0.092, 0.08],
+    ],
+    wool,
+  )
+  loft(
+    torso,
+    0,
+    0,
+    0.009,
+    [
+      [0.011, 0.233, 0.181],
+      [0.017, 0.242, 0.192],
+      [0.068, 0.249, 0.195],
+      [0.084, 0.241, 0.179],
+    ],
+    ribbed,
+  )
+  cylinder(torso, 0, 0.554, 0.018, 0.12, 0.171, skinColor, 0.12, 18)
+  if (hoodie) {
+    loft(
+      torso,
+      0,
+      0,
+      -0.077,
+      [
+        [0.291, 0.08, 0.028, -0.08],
+        [0.359, 0.208, 0.088, -0.086],
+        [0.436, 0.285, 0.155, -0.056],
+        [0.518, 0.287, 0.179, -0.026],
+        [0.548, 0.236, 0.186, -0.014],
+        [0.579, 0.168, 0.135],
+      ],
+      ribbed,
+    )
+    for (const s of [-1, 1]) {
+      cord(
+        torso,
+        [
+          [s * 0.108, 0.526, -0.221],
+          [s * 0.222, 0.512, -0.119],
+          [s * 0.202, 0.511, 0.083],
+          [s * 0.073, 0.471, 0.162],
+          [0, 0.426, 0.181],
+        ],
+        [0.05, 0.072, 0.054, 0.03, 0.004],
+        wool,
+        12,
+      )
+      oval(torso, s * 0.077, 0.465, 0.17, 0.019, 0.017, 0.012, metal(ink))
+      cord(
+        torso,
+        [
+          [s * 0.076, 0.465, 0.176],
+          [s * 0.083, 0.398, 0.188],
+          [s * 0.061, 0.318, 0.188],
+          [s * 0.08, 0.266, 0.214],
+        ],
+        0.009,
+        cream,
+        8,
+      )
+      cylinder(torso, s * 0.08, 0.254, 0.215, 0.012, 0.033, metal(0xffcc79), 0.012, 8)
+    }
+    loft(
+      torso,
+      0,
+      0.119,
+      0.149,
+      [
+        [0, 0.163, 0.047],
+        [0.016, 0.179, 0.048],
+        [0.068, 0.142, 0.066],
+        [0.114, 0.114, 0.05],
+        [0.117, 0.106, 0.043],
+      ],
+      ribbed,
+      13,
+    )
+    for (const s of [-1, 1]) bar(torso, [s * 0.102, 0.222, 0.212], [s * 0.152, 0.161, 0.184], 0.009, trim)
+  } else {
+    const collar = ring(torso, 0, 0.515, 0, 0.149, 0.032, trim)
+    collar.rotation.x = Math.PI / 2
+    collar.scale.y = 0.812
+    if (p.role === "pm" || p.role === "sm") {
+      for (const s of [-1, 1])
+        box(torso, s * 0.086, 0.458, 0.133, 0.107, 0.116, 0.032, cream, 0.014).rotation.z = s * 0.67
+      for (let j = 0; j < 3; j++) oval(torso, 0, 0.418 - j * 0.057, 0.179, 0.011, 0.011, 0.01, cream)
+    } else {
+      const front = group(torso, 0.126, 0.373, 0.154, 0.359)
+      box(front, 0, 0, 0, 0.092, 0.073, 0.018, trim, 0.007)
+      box(front, 0, 0.029, 0.009, 0.089, 0.009, 0.01, ribbed)
+    }
+  }
+  if (!studioPhones(p) && (p.role === "qa" || p.role === "design" || (p.id > 1 && p.id % 9 === 2))) {
+    const headset = group(torso, 0, 0.536, 0.012)
+    const hcolor = p.role === "design" ? 0xe99876 : 0x295a67
+    cord(
+      headset,
+      [
+        [-0.237, -0.006, 0.095],
+        [-0.25, 0.04, -0.051],
+        [0, 0.069, -0.218],
+        [0.25, 0.04, -0.051],
+        [0.237, -0.006, 0.095],
+      ],
+      0.029,
+      rubber(ink),
+    )
+    for (const s of [-1, 1]) {
+      const pad = group(headset, s * 0.227, -0.042, 0.118, s * 0.6)
+      oval(pad, 0, 0, 0, 0.074, 0.093, 0.069, rubber(navy))
+      oval(pad, s * 0.033, 0.005, 0.033, 0.062, 0.074, 0.047, hcolor)
+    }
+  }
+  bake(torso)
+  return { wool, trim, ribbed, skinColor }
+}
+
+function arm(pivot: T.Group, s: number, clothing: ReturnType<typeof outfit>) {
+  const { wool, ribbed, skinColor } = clothing
+  const shoulder = group(pivot, s * 0.262, 0.426, 0.012)
+  const forearm = group(pivot)
+  const hand = group(pivot)
+  hand.name = s > 0 ? "wrist.L" : "wrist.R"
+  loft(
+    shoulder,
+    0,
+    0,
+    0,
+    [
+      [-0.351, 0],
+      [-0.319, 0.072],
+      [-0.288, 0.097],
+      [-0.219, 0.096],
+      [-0.118, 0.103],
+      [-0.066, 0.101],
+      [0.004, 0.103],
+      [0.057, 0.083],
+      [0.081, 0.056],
+      [0.087, 0.012],
+    ],
+    wool,
+    13,
+  )
+  loft(
+    forearm,
+    0,
+    0,
+    0,
+    [
+      [-0.27, 0.063],
+      [-0.25, 0.079],
+      [-0.237, 0.088],
+      [-0.214, 0.091],
+      [-0.194, 0.087],
+      [-0.116, 0.096],
+      [-0.085, 0.102],
+      [-0.062, 0.096],
+      [-0.016, 0.103],
+      [0.029, 0.085],
+      [0.056, 0.058],
+      [0.068, 0],
+    ],
+    wool,
+    13,
+  )
+  loft(
+    forearm,
+    0,
+    0,
+    0,
+    [
+      [-0.307, 0],
+      [-0.306, 0.067],
+      [-0.298, 0.073],
+      [-0.237, 0.083],
+      [-0.229, 0.077],
+    ],
+    ribbed,
+    14,
+  )
+  oval(hand, 0, -0.012, 0, 0.078, 0.056, 0.087, skinColor)
+  oval(hand, -s * 0.058, -0.014, 0.02, 0.034, 0.033, 0.064, skinColor).rotation.y = -s * 0.69
+  bake(hand)
+  const fingers = [group(hand, 0, -0.011, 0.03), group(hand, 0, -0.011, 0.03)]
+  for (let j = 0; j < 4; j++) {
+    const k = (j - 1.5) * 0.033
+    oval(
+      fingers[j < 2 ? 0 : 1],
+      s * k,
+      0,
+      0.039 - Math.abs(k) * 0.29,
+      0.019,
+      0.03,
+      0.058 - (j === 3 ? 0.013 : 0),
+      skinColor,
+    ).rotation.x = 0.223
+  }
+  bake(shoulder)
+  bake(forearm)
+  for (const pair of fingers) bake(pair)
+  const down = new T.Vector3(0, -1, 0),
+    delta = new T.Vector3(),
+    hint = new T.Vector3(),
+    axis = new T.Vector3()
+  // Układ dwuczłonowy. Dłonie pozostają przy klawiszach, kubku albo na stole.
+  function reach(x: number, y: number, z: number, roll: number, first = -1, second = -1) {
+    const wrist = hand.position.set(x, y, z),
+      start = shoulder.position
+    delta.subVectors(wrist, start)
+    const d = Math.min(0.631, Math.max(0.15, delta.length()))
+    delta.normalize()
+    hint.set(s * 0.41, -1, -0.38)
+    hint.addScaledVector(delta, -hint.dot(delta)).normalize()
+    const upper = 0.307,
+      lower = 0.331
+    const along = (upper * upper - lower * lower + d * d) / (2 * d)
+    forearm.position
+      .copy(start)
+      .addScaledVector(delta, along)
+      .addScaledVector(hint, Math.sqrt(Math.max(0.001, upper * upper - along * along)))
+    axis.subVectors(forearm.position, start)
+    shoulder.scale.y = axis.length() / upper
+    shoulder.quaternion.setFromUnitVectors(down, axis.normalize())
+    axis.subVectors(wrist, forearm.position)
+    forearm.scale.y = axis.length() / lower
+    forearm.quaternion.setFromUnitVectors(down, axis.normalize())
+    const keys = first >= 0
+    hand.rotation.set(keys ? 0.018 : Math.max(-0.55, Math.min(1.34, -axis.y * 1.49)), s * -0.122, roll)
+    fingers[0].rotation.x = keys ? 0.026 + 0.342 * first : 0
+    fingers[1].rotation.x = keys ? 0.026 + 0.342 * second : 0
+  }
+  return { s, reach }
+}
+function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
+  const hip = group(pivot, s * 0.132, 0.003, 0),
+    thigh = group(hip)
+  const knee = group(hip, 0, -femur, 0)
+  const lower = group(knee)
+  thigh.scale.y = femur / 0.338
+  lower.scale.y = shin / 0.372
+  const blue = p.id % 5 === 1 ? 0x5e7182 : p.id % 3 === 0 ? 0x2d4661 : 0x3c5175
+  const trouser = denim(blue)
+  loft(
+    thigh,
+    0,
+    0,
+    0,
+    [
+      [-0.409, 0.012],
+      [-0.39, 0.071, 0.077],
+      [-0.342, 0.104, 0.103],
+      [-0.278, 0.113, 0.121],
+      [-0.137, 0.117, 0.138],
+      [-0.049, 0.127, 0.148],
+      [0.045, 0.122, 0.122],
+      [0.089, 0.088, 0.08],
+      [0.098, 0.013, 0.012],
+    ],
+    trouser,
+    14,
+  )
+  loft(
+    lower,
+    0,
+    0,
+    0,
+    [
+      [-0.33, 0.078, 0.086],
+      [-0.29, 0.096, 0.09],
+      [-0.271, 0.105, 0.111],
+      [-0.243, 0.091, 0.092],
+      [-0.135, 0.098, 0.107],
+      [-0.074, 0.095, 0.104],
+      [-0.026, 0.108, 0.103],
+      [0.005, 0.101, 0.102],
+      [0.039, 0.089, 0.087],
+      [0.061, 0.012],
+    ],
+    trouser,
+    13,
+  )
+  cylinder(lower, 0, -0.304, 0.001, 0.097, 0.046, denim(shade(blue, 0.67)), 0.097)
+  bar(lower, [s * 0.095, -0.057, 0], [s * 0.091, -0.282, 0], 0.006, denim(shade(blue, 1.35)))
+  const ankle = group(knee, 0, -shin, 0)
+  ankle.name = s > 0 ? "ankle.L" : "ankle.R"
+  const contact = shadow(root, s * 0.138, 0, 0.401, 0.65, 0.27, 0.01)
+  const shoe = group(ankle, 0, 0, 0.062, s * 0.054)
+  const top = p.id % 3 === 1 ? 0xc87441 : 0x243b51
+  loft(
+    shoe,
+    0,
+    0,
+    0,
+    [
+      [-0.056, 0.006],
+      [-0.054, 0.111, 0.197],
+      [-0.033, 0.118, 0.206],
+      [-0.002, 0.117, 0.205],
+      [0.006, 0.11, 0.197],
+    ],
+    rubber(cream),
+    16,
+  )
+  loft(
+    shoe,
+    0,
+    0,
+    0,
+    [
+      [0.002, 0.114, 0.196],
+      [0.046, 0.108, 0.184],
+      [0.071, 0.103, 0.155, -0.019],
+      [0.095, 0.099, 0.113, -0.059],
+      [0.122, 0.094, 0.1, -0.069],
+      [0.125, 0.081, 0.09, -0.068],
+    ],
+    textile(top),
+    16,
+  )
+  for (let j = 0; j < 3; j++)
+    bar(
+      shoe,
+      [-0.061, 0.08 - j * 0.008, 0.055 + j * 0.027],
+      [0.061, 0.08 - j * 0.008, 0.055 + j * 0.027],
+      0.008,
+      white,
+    )
+  bake(thigh)
+  bake(lower)
+  bake(ankle)
+  function move(
+    seated: number,
+    rest: boolean,
+    phase: number,
+    strength: number,
+    load: ReturnType<typeof weightShift>,
+  ) {
+    const step = gait(phase, s, strength)
+    const forward = step.front
+    const foot = T.MathUtils.lerp(forward, (rest ? 0.418 : 0.524) + 0.029 * s, seated)
+    hip.position.x = s * 0.132 + load.shift
+    hip.position.z = s * load.hipLead
+    const down = pivot.position.y + hip.position.y - sole - 0.004 - step.lift
+    contact.visible = seated < 1
+    contact.position.z = forward + 0.062
+    contact.material.opacity = 0.33 * (1 - seated) * (1 - T.MathUtils.smoothstep(step.lift, 0.001, 0.17))
+    const sideways = (0.006 + 0.009 * seated) * s - load.shift
+    const tilt = Math.atan2(sideways, down)
+    const angles = legPose(foot - hip.position.z, Math.hypot(down, sideways))
+    hip.rotation.set(angles.hip, 0, tilt, "ZXY")
+    knee.rotation.x = angles.knee
+    // Cofnięcie obrotu uda i podudzia utrzymuje podeszwę poziomo,
+    // a ruch samej kostki odpowiada za przetoczenie buta.
+    ankle.rotation.set(-angles.hip - angles.knee, 0, -tilt, "XYZ")
+    ankle.rotateX(step.toe)
+  }
+  return move
+}
+export function character(p: Person) {
+  const root = new T.Group(),
+    pelvis = group(root),
+    pivot = group(pelvis)
+  pelvis.name = "pelvis"
+  pivot.name = "torso"
+  const outfitData = outfit(pivot, p)
+  const { head, eyes, phones } = portrait(pivot, p)
+  head.name = "head"
+  const arms = [-1, 1].map((s) => arm(pivot, s, outfitData))
+  const legs = [-1, 1].map((s) => leg(root, pelvis, s, p))
+  const props = breakProps(pivot)
+  const floorShadow = shadow(root, 0, 0.02, 1.32, 1.19, 0.47)
+  const marker = ring(root, 0, 0.055, 0, 0.537, 0.052, gold)
+  marker.rotation.x = -Math.PI / 2
+  const halo = ring(root, 0, 0.056, 0, 0.469, 0.021, white)
+  halo.rotation.x = -Math.PI / 2
+  const label = new T.Vector3()
+  const transfer = posture(root)
+  const cycle = walkCycle()
+  function pose(g: Game, e: Employee, fraction: number, seconds: number, selected: boolean, reduced = false) {
+    root.visible = e.cell !== null
+    if (e.cell === null) {
+      transfer.clear()
+      cycle.clear()
+      return
+    }
+    const anchor = poseAt(g, e, fraction)
+    const time = reduced ? 0 : seconds
+    const walk = cycle.advance(e, fraction, seconds)
+    const { x, z } = walk ?? anchor
+    const { rot } = anchor
+    const desk = !walk && anchor.desk,
+      sofa = !walk && anchor.sofa
+    const drink = !walk && anchor.drink,
+      smoking = !walk && anchor.smoking
+    const sitting = !walk && anchor.sitting,
+      meeting = !walk && anchor.meeting
+    const job = jobFor(
+      g,
+      e,
+      g.projects.find((v) => v.id === e.project),
+    )
+    if (phones) phones.visible = desk
+    const typing = desk && ["code", "test", "repair", "coordinate", "design"].includes(job)
+    const t = time + e.id * 0.357
+    const pause = drink || smoking ? breakMotion(drink ? "coffee" : "smoke", time, e.id) : null
+    const reading = typing ? T.MathUtils.smoothstep(Math.sin(t * 1.55), 0.55, 0.941) : 0
+    const explain = meeting ? Math.max(0, Math.sin(1.61 * t + e.id * 0.62)) ** 3 : 0
+    const heading = walk?.heading ?? (sofa ? rot + Math.PI : drink ? rot + 0.96 : smoking ? 0.65 : rot)
+    const seated = transfer.blend(x, z, heading, time, sitting)
+    const phase = walk?.phase ?? 0
+    const strength = reduced ? 0 : (walk?.strength ?? 0) * (1 - seated)
+    const load = weightShift(phase, strength)
+    floorShadow.visible = !sitting
+    marker.visible = halo.visible = selected
+    pelvis.position.y = T.MathUtils.lerp(load.height, sofa ? 0.67 : 0.648, seated)
+    pivot.position.set(load.shift, 0.004 * Math.sin(t * 2.64) + 0.012 * (pause?.inhale ?? 0), 0)
+    pivot.rotation.x =
+      T.MathUtils.lerp(0.047 * strength, sofa ? -0.15 : typing ? 0.067 - 0.033 * reading : 0, seated) +
+      0.137 * Math.sin(seated * Math.PI)
+    pivot.rotation.z = 0.354 * load.shift
+    pivot.rotation.y = load.shoulder
+    head.rotation.x =
+      (typing ? 0.08 - 0.126 * reading : pause ? pause.nod : meeting ? -0.08 : -0.053) +
+      Math.sin(t * (typing ? 5.41 : 2)) * (typing ? 0.023 : 0.034)
+    head.rotation.y =
+      (desk && !typing ? 0.164 * Math.sin(t * 0.88) : meeting ? Math.sin(t * 0.88) * 0.437 : 0) +
+      Math.sin(t * 1.72) * (typing ? 0.041 : 0.081) -
+      0.85 * load.shoulder -
+      0.163 * (pause?.exhale ?? 0)
+    head.rotation.z = meeting ? Math.sin(1.23 * t) * 0.056 : -0.5 * pivot.rotation.z
+    const blink = (time + e.id * 0.429 + 0.73) % 3.86
+    eyes.scale.y = time && blink < 0.115 ? 0.09 + (0.91 * Math.abs(blink - 0.0575)) / 0.0575 : 1
+    const wrist = props.animate(pause, time, head, reduced)
+    for (const { s, reach } of arms) {
+      if (typing && seated > 0.62) {
+        const tempo = t * 17.28 + s * 1.88
+        const first = Math.max(0, Math.sin(tempo)) ** 2 * (1 - reading)
+        const second = Math.max(0, Math.sin(tempo * 0.89 + 1.45)) ** 3 * (1 - reading)
+        const mouse =
+          s === -1
+            ? job === "design" || job === "coordinate"
+              ? 1
+              : job === "test"
+                ? T.MathUtils.smoothstep(Math.sin(t * 1.6), 0.21, 0.77)
+                : 0
+            : 0
+        const x = T.MathUtils.lerp(
+          0.178 + 0.036 * Math.sin(t * 3.64 + s * 2.6),
+          station.padX + 0.016 * Math.sin(t * 2.34),
+          mouse,
+        )
+        const z = T.MathUtils.lerp(
+          station.chairZ - station.keyboardZ - 0.09 + 0.036 * Math.sin(t * 6.28 + s),
+          station.chairZ - station.padZ - 0.062 + 0.016 * Math.cos(t * 2.01),
+          mouse,
+        )
+        // Wysokość dłoni wynika z położenia klawiszy i bieżącego pochylenia tułowia.
+        const level = station.top + 0.15 + 0.017 * (1 - Math.max(first, second)) + 0.02 * mouse
+        const localY =
+          (level - pelvis.position.y - pivot.position.y + z * Math.sin(pivot.rotation.x)) /
+          Math.cos(pivot.rotation.x)
+        reach(s * x, localY, z, s * 0.036, first * (1 - mouse), second * (1 - mouse))
+      } else if (s === 1 && pause) reach(wrist.x, wrist.y, wrist.z, drink ? 1.18 : 0.98)
+      else if (meeting) {
+        const wave = s === (e.id % 2 === 0 ? 1 : -1) ? explain : 0
+        const side = s * (0.203 + 0.029 * Math.cos(e.id + s) + wave * 0.137)
+        if (sitting)
+          reach(
+            side,
+            0.351 + wave * 0.28,
+            0.638 - 0.034 * Math.sin(e.id * 0.56 + s) - wave * 0.173,
+            s * wave * 1.171,
+          )
+        else reach(side, 0.224 + wave * 0.316, 0.395 + 0.075 * Math.sin(t + s), s * (0.451 + wave * 0.586))
+      } else if (sitting)
+        reach(s * (sofa ? 0.197 : 0.179), sofa ? 0.024 : 0.105, sofa ? 0.291 : 0.336, s * 0.27)
+      else
+        reach(
+          s * 0.327,
+          -0.167 + 0.061 * load.arm ** 2 - 0.019 * s * load.arm,
+          0.087 - s * load.arm * 0.214,
+          s * 1.197,
+        )
+    }
+    for (const move of legs) move(seated, sofa, phase, strength, load)
+    label.set(root.position.x, pelvis.position.y + pivot.position.y + 1.414, root.position.z)
+  }
+  return { root, pose, label }
+}

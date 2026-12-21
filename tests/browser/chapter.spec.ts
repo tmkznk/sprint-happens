@@ -1,0 +1,100 @@
+import { test, expect } from "@playwright/test"
+import { Player } from "../player"
+import { firstWin, larger, lastDay, moveIn, planning, savedGame, victory } from "./fixtures"
+import { assertFits, button, shot } from "./play"
+
+test("Nowa siedziba i ustawienie kolejnych mebli prosto z biura", async ({ page }) => {
+  await savedGame(page, firstWin())
+  await button(page, "Dalej: rozdział 2").click()
+  await shot(page, "move-story")
+  await button(page, "Przeprowadzka").click()
+  await expect(page.locator(".unpack")).toBeVisible()
+  await shot(page, "move")
+  await assertFits(page)
+  await button(page, "Rozstaw").click()
+  for (let i = 0; i < firstWin().game.furniture.length; i++) {
+    await expect(button(page, "Ustaw")).toBeEnabled()
+    if (i === 2) await shot(page, "unpack")
+    await button(page, "Ustaw").click()
+  }
+  await expect(page.locator(".rail")).toBeVisible()
+  await expect(page.locator(".storage-alert")).toHaveCount(0)
+  await shot(page, "furnished")
+  await page.reload()
+  await expect(page.locator(".rail")).toBeVisible()
+  await expect(page.locator(".unpack")).toHaveCount(0)
+  await button(page, "Cel misji").click()
+  await expect(page.getByText("Ustaw stół konferencyjny")).toBeAttached()
+})
+test("Wybór celu czytelny po wczytaniu i możliwy tylko raz", async ({ page }) => {
+  const session = larger()
+  await savedGame(page, session, moveIn())
+  await expect(page.getByRole("dialog", { name: "Wybierz cel sprintu" })).toBeVisible()
+  await shot(page, "choose")
+  await page.locator(".choice").first().click()
+  await button(page, "Pauza").click()
+  await page.reload()
+  await expect(page.locator("canvas")).toBeVisible()
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+})
+test("Wczytuje spotkanie na pauzie, pokazuje stół oraz archiwum", async ({ page }) => {
+  await savedGame(page, planning(), moveIn())
+  await expect(button(page, "Pauza")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator(".meeting-pin")).toBeVisible()
+  await assertFits(page)
+  await shot(page, "planning")
+  await page.locator(".meeting-pin").click()
+  await shot(page, "meeting")
+  await button(page, "Pokaż całe biuro").click()
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await assertFits(page)
+  await shot(page, "scrum-desktop")
+  await button(page, "Projekty").click()
+  await button(page, "Archiwum").click()
+  await page.locator(".history").first().click()
+  await expect(page.getByText("Ukryte błędy")).toBeVisible()
+  await button(page, "Dalej").click()
+  await button(page, "Zamknij panel").click()
+})
+test("Retrospektywa daje trzy karty i po wyborze zapisuje usprawnienie", async ({ page }) => {
+  await savedGame(page, lastDay(), moveIn())
+  await expect(page.locator(".retro-card")).toHaveCount(3)
+  await shot(page, "retro")
+  await page.locator(".choice").first().click()
+  await button(page, "Pauza").click()
+  await page.reload()
+  await button(page, "Cel misji").click()
+  await expect(page.locator(".sprint-status")).toContainText("Usprawnienia · 1/3")
+  await expect(page.locator(".storage-alert")).toHaveCount(0)
+})
+test("Bankructwo i ponowienie ostatniej misji z niezmienionym magazynem", async ({ page }) => {
+  const b = new Player(moveIn())
+  while (!b.g.result && b.g.day < 170) {
+    while (b.g.phase !== "closed") {
+      b.decide()
+      b.play(6600)
+    }
+    b.act({ type: "settle" })
+    if (!b.g.result) b.act({ type: "nextDay" })
+  }
+  await savedGame(page, b.s, moveIn())
+  await button(page, "Ponów rozdział 2").click()
+  await expect(page.locator(".unpack")).toContainText("Do ustawienia · " + moveIn().game.storage.length)
+  await expect(page.locator(".day-number")).toHaveText("Dzień " + moveIn().game.day)
+  await expect(page.locator(".time-face strong")).toHaveText("9:00")
+})
+test("Kampania wygrana zgodnie z regułami, epilog i trwały finał", async ({ page }) => {
+  await savedGame(page, victory(), moveIn())
+  await expect(
+    page.getByText("JanuszSoft przeszedł drogę od garażu do Scruma w " + victory().game.day + " dni."),
+  ).toBeVisible()
+  await button(page, "Epilog").click()
+  await shot(page, "epilogue")
+  await button(page, "Zakończ").click()
+  await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
+  await page.reload()
+  await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
+  await button(page, "Nowa gra").click()
+  await button(page, "Anuluj").click()
+  await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
+})

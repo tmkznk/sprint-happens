@@ -1,62 +1,20 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
-import react from '@vitejs/plugin-react';
-import type { Plugin } from 'vite';
-import { defineConfig } from 'vitest/config';
-import { buildVersion, precacheUrls } from './src/pwa/precache.ts';
-
-const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
-
-// F:PWA-01, T:PWA-T01, PWA-T04: service worker jako osobne wejście buildu pod stałą nazwą `sw.js`.
-// Po złożeniu paczki wstrzykujemy do niego komplet zasobów wydania (pliki z buildu i `public/`)
-// oraz wersję wyliczoną z ich nazw — każde wydanie ma własny, spójny cache.
-function precacheManifest(): Plugin {
-  let publicDir = '';
-  return {
-    name: 'sprint-happens-precache',
-    apply: 'build',
-    configResolved(config) {
-      publicDir = config.publicDir;
-    },
-    generateBundle(_options, bundle) {
-      const urls = precacheUrls([...Object.keys(bundle), ...publicFiles(publicDir)]);
-      const release = buildVersion(version, urls);
-      const worker = bundle['sw.js'];
-      if (worker?.type !== 'chunk') throw new Error('Brak sw.js w paczce');
-      worker.code = worker.code
-        .replace('__PRECACHE_URLS__', JSON.stringify(urls))
-        .replace('__PRECACHE_VERSION__', JSON.stringify(release));
-    },
-  };
-}
-
-function publicFiles(dir: string): string[] {
-  if (!dir) return [];
-  return readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'));
-}
+import { defineConfig } from "vitest/config"
+import react from "@vitejs/plugin-react"
 
 export default defineConfig({
-  // Gra działa w katalogu głównym domeny; BASE_PATH tylko do buildu pod podkatalogiem.
-  base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), precacheManifest()],
-  // Wersja buildu w kopercie zapisu (T:SAVE-T06).
-  define: { __APP_VERSION__: JSON.stringify(version) },
-  // Stały port; zajęty port to błąd zamiast cichego przejścia na inny (pomyłki z innymi
-  // projektami na domyślnym 5173).
-  server: { port: 1234, strictPort: true },
-  preview: { port: 1234, strictPort: true },
+  base: "./",
+  plugins: [react()],
   build: {
-    rolldownOptions: {
-      input: { main: 'index.html', sw: 'src/pwa/serviceWorker.ts' },
+    target: "es2022",
+    rollupOptions: {
       output: {
-        entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
+        manualChunks: {
+          three: ["three"],
+          react: ["react", "react-dom", "react-dom/client"],
+          validation: ["zod"],
+        },
       },
     },
   },
-  test: {
-    include: ['src/**/*.test.ts'],
-    environment: 'node',
-  },
-});
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 45_000 },
+})

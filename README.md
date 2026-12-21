@@ -1,61 +1,138 @@
 # Sprint Happens!
 
-Mobilna gra przeglądarkowa (PWA) o prowadzeniu software house'u. Zatrudniasz zespół, przyjmujesz kontrakty, pilnujesz terminów, błędów i budżetu — a wszystko z przymrużeniem oka wobec branży IT. Inspiracja: Theme Hospital. Izometryczny widok biura (sprite'y pre-renderowane z modeli 3D low poly), projektowany przede wszystkim na telefon w pionie; działa też na desktopie.
+**Małe biuro. Wielkie ambicje!** Prowadzisz JanuszSoft od pierwszego zlecenia w garażu do przeprowadzki i pierwszego sprintu w nowej siedzibie. Gra jest po polsku, działa w przeglądarce i zapisuje kampanię na urządzeniu.
 
-**Zagraj:** https://sprint-happens.fun/ — działa w przeglądarce, można zainstalować jako aplikację i grać offline.
+[Zagraj na sprint-happens.fun](https://sprint-happens.fun/)
 
-> **Status:** wersja 2.0.0 — kampania: prolog-samouczek, rozdział 1 (pierwsze biuro) i rozdział 2 „Agile, czyli szybciej” — większe biuro z salką konferencyjną, Scrum Master, sprinty z celem, daily, retrospektywa z kartami usprawnień. Pełna pętla rozgrywki (zlecenia, zespół, błędy i testy, oddania, reputacja, zdarzenia, zwycięstwo/bankructwo). Interfejs po polsku, bez dźwięku. Zapis lokalny w przeglądarce, bez kont.
+Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gałąź `classic`](https://github.com/tmkznk/sprint-happens/tree/classic) zachowuje ostatnie wydanie w Phaserze wraz z historią projektu do [commitu `6895028`](https://github.com/tmkznk/sprint-happens/commit/68950282736d7daf443e0b22e50bfaac7c3ac29c). Obie wersje mają osobne zapisy. Po przejściu na wersję 3D gracz zaczyna nową kampanię.
 
-## Wymagania
+## Zacznij grać
 
-- Node.js 24 (wersja zapisana w [.nvmrc](.nvmrc))
-- npm
+- **Na komputerze** otwórz [stronę gry](https://sprint-happens.fun/) lub zbuduj samodzielny plik poleceniem `npm run portable` i otwórz `portable/Sprint Happens!.html` w Chrome. Wszystkie modele, czcionki, ilustracje fabularne i kod mieszczą się w jednym pliku. Zależnie od przeglądarki dostęp do IndexedDB z pliku lokalnego może być ograniczony.
+- **Do dłuższej kampanii** uruchom produkcyjną wersję z katalogu `dist` pod stałym adresem. Po pierwszym pobraniu w Ustawieniach znajdziesz informację „Gra gotowa offline”.
+- **Na telefonie** otwórz stronę gry przez HTTPS i dodaj ją do ekranu głównego. W obsługiwanej przeglądarce pomoże przycisk „Zainstaluj grę”. Na iPhonie użyj w Safari polecenia „Udostępnij” i „Do ekranu początkowego”. Rozpocznij właściwą kampanię w tym samym trybie, w którym chcesz do niej wracać.
+- **Zapis jest lokalny.** Plik, różne porty serwera, profile i urządzenia mogą korzystać z osobnych zapisów. Usunięcie danych witryny usuwa lokalną grę. Serwer uruchomiony na `127.0.0.1` działa na tym samym komputerze.
 
-## Uruchomienie
+## Kamera 3D
 
-```bash
-nvm use        # przełącza na Node 24
-npm install
-npm run dev    # serwer deweloperski Vite: http://localhost:1234/
+Po `npm run portable` otwórz `portable/Biura-3D.html`, aby od razu obejrzeć garaż, małe i duże biuro. To osobny plik z tą samą sceną 3D i przykładowymi sytuacjami z gry. Nie otwiera bazy zapisów. Suwak pozwala wypróbować światło od 9.00 do 17.00. Przyciski pod sceną prowadzą do zespołu, warsztatu, ekspresu i sali spotkań. Możesz też otworzyć stanowisko Janusza w rzucie z góry (`Biura-3D.html#biurko`) i użyć przycisku z kratką lub klawisza `T`, aby spojrzeć na nie z boku.
+
+W osobno dystrybuowanej dokumentacji wizualnej otwórz **Animacje pracowników → Zespół w ruchu**. Możesz obejrzeć cały film (26 s) lub osobno chód, picie kawy, pracę przy biurku i palenie papierosa. Włącz „Powtarzaj”, żeby obejrzeć ruch kilka razy. Pierwsze ujęcie chodu jest w zwykłym tempie, a zbliżenie na stopy jest dwukrotnie spowolnione. Materiały są w osobnym katalogu `Podglad`, poza pakietem aplikacji.
+
+W kampanii dotknięcie osoby przybliża do niej kamerę. Zamknięcie wyboru przywraca poprzedni kadr, chyba że w międzyczasie samodzielnie przesuniesz widok.
+
+| Czynność | Telefon | Mysz i klawiatura |
+| --- | --- | --- |
+| Przesuwanie | Przeciągnij palcem po biurze. | Przytrzymaj lewy przycisk i przeciągnij. |
+| Obrót o 360° i pochylenie | Włącz „Obracaj biuro” i przeciągnij w bok lub w pionie. Dwoma palcami możesz też obrócić obraz w zwykłym trybie. | Przeciągnij prawym przyciskiem lub z wciśniętym Shift. Działają też strzałki i Shift z kółkiem myszy. |
+| Zbliżenie | Rozsuń palce lub użyj przycisków + i −. | Użyj kółka myszy albo + i −. |
+| Rzut pionowy | W „Tylko biuro” lub przy ustawianiu mebli dotknij „Widok z góry”. Powtórz, by wrócić. | Naciśnij `T`. |
+| Kadr początkowy | Dotknij celownika „Pokaż całe biuro”. | Naciśnij `Home`. |
+
+Skróty kamery działają, gdy aktywne jest płótno 3D. Już w zwykłej grze obraz wypełnia okno przeglądarki. Po zbliżeniu biuro rozciąga się pod interfejsem aż do brzegów ekranu. „Tylko biuro” chowa panele i od razu włącza obrót jednym palcem. Czas nadal biegnie, jeśli był włączony. Ikoną przysłony zmienisz głębię ostrości. W rzucie z góry i podczas urządzania wszystkie stanowiska pozostają ostre. Użyj „Ukryj sterowanie”, żeby zobaczyć samą scenę. Dotknij ekranu lub naciśnij `Esc`, aby odzyskać przyciski. „Wróć do gry” odtwarza poprzedni kadr.
+
+## Gra z widoku biura
+
+Zegar w garażu i obu biurach pokazuje etap dnia. Gdy firma wejdzie w okres ratunkowy, termin spłaty pojawi się przy kwocie w górnym pasku. Dotknij budżetu, aby zobaczyć finanse. Nazwę trwającego spotkania, frekwencję i pozostały czas widać nad stołem. Krótkie scenki z życia zespołu znajdziesz w zakładce „Cel misji”.
+
+W samouczku po chwili bezczynności biuro lekko ciemnieje. Opisy i przyciski pozostają jasne. Złota ramka przesuwa się wraz z przyciskiem, także podczas rozwijania szczegółów i przewijania. Dotknięcie lub naciśnięcie klawisza rozjaśnia scenę.
+
+Całą kampanię można przejść z poziomu biura. Na starcie używaj przycisków samouczka. W kolejnych biurach najważniejsze są koperta ze zleceniami, dotknięcie postaci lub podłogi i pasek projektu nad zegarem. Pełne listy i historie czekają w zakładkach.
+
+1. **W garażu** wybierz „Do garażu”, potem „Zobacz zlecenie”. Przyjmij pracę dla Mirka. „Otwórz zespół” przybliży Janusza. Przydziel go do projektu, wybierz tempo i obserwuj postęp. Projekt z ukończonym zakresem technicznym możesz od razu oddać.
+2. **Po pierwszej wypłacie** użyj „Urządź biuro”. Gra zaproponuje miejsce na drugie biurko. Potwierdź zakup, poznaj Pawła i zatrudnij go. Po przyjęciu kolejnego zlecenia przydziel obu. Przejdź do następnego dnia przyciskiem „Rozlicz dzień”. W garażu rano trzeba jeszcze włączyć tempo. Pulsująca ramka najpierw wskazuje zakładkę. Po chwili bezczynności przenosi się na przycisk wykonujący zadanie z biura. W krokach 3 i 8 podpowiedź na pasku projektu chowa się po uruchomieniu zegara.
+3. **Przy tablicy z kopertą** sprawdzisz pełne warunki bez wychodzenia z biura. Przesuwaj oferty palcem w bok. Dłuższy opis rozwiniesz na życzenie. Przyjęcie umowy od razu zasila konto zaliczką.
+4. **Na pasku projektu** dotknij brakującej roli. Porównaj kandydata na każdym poziomie, w razie potrzeby dotknij portretu i zatrudnij osobę od razu do tego projektu. Możesz też wybrać kogoś z firmy. Ikona przy wolnym stanowisku otwiera rekrutację do konkretnego biurka. Dołączenie pracownika oznacza pełną dniówkę za dziś.
+5. **Skład** pokazuje nad postaciami role i paski energii. Zielone etykiety wyróżniają osoby w projekcie widocznym u dołu. Obok „Składu” pojawi się „Dobierz”. Tutaj wybierzesz dowolną rolę i osobę z firmy albo z rynku, nawet jeśli kogoś o tej specjalizacji już masz. Przełącz projekt strzałkami lub przesuń jego pasek w bok. Skrót „Do oddania” pokaże gotowy projekt o najbliższym terminie. W tłumie przybliż obraz, by rozdzielić nakładające się etykiety. Dotknij innej osoby i użyj „Przenieś do”, gdy jej specjalizacja pasuje do projektu.
+6. **Dotknij czerwonego licznika błędów** podczas pracy. Zobaczysz tylko wykryte problemy. Etykiety nad zespołem wskażą właściwe osoby, klucz oznacza trwającą naprawę. Wybierz rolę na pasku, żeby sprawdzić pracownika lub uzupełnić brakującą obsadę. Programiści kończą najpierw swój kod, potem naprawiają błędy. Procent napraw obejmuje wszystkie wykryte błędy tej roli, w tym już usunięte. Po ostatniej naprawie wraca zwykły pasek projektu.
+7. **Dotknij pracownika** lub jego etykiety. Wybierz wolne pole, biurko, ekspres lub kanapę. Ręczne polecenie włącza crunch do rozpoczęcia odpoczynku lub końca dnia. Rozwiń imię, by zmienić projekt, sprawdzić zadowolenie lub wybrać stanowisko. Zwolnienie zawsze wymaga potwierdzenia.
+8. **Dotknij wolnej podłogi** w małym lub dużym biurze, żeby wybrać mebel w tym miejscu. Po przeprowadzce najpierw proponowany jest egzemplarz z magazynu. Dotknij istniejącego mebla bez zaznaczonej osoby, by go przenieść lub sprzedać. W trybie ustawiania stuknij miejsce, przeciągnij podgląd lub użyj strzałek. Czerwone pola oznaczają problem. „Znajdź miejsce” wyszuka dozwolone ustawienie nowego mebla i przesunie kamerę nad propozycję. Zielony podgląd nadal czeka na potwierdzenie. Przy przeprowadzce „Rozstaw” prowadzi przez rzeczy z magazynu, po jednym ustawieniu. Po przerwaniu rozpakowywania wrócisz do niego z wolnego pola lub z magazynu.
+9. **Przesuwaj widok** jednym palcem albo myszą, zbliżaj dwoma palcami lub kółkiem. Celownik przywraca pełny kadr. Dotknięcie znacznika spotkania prowadzi do stołu. Gdy urządzenie działa wolno, wybierz w Ustawieniach widok 2D.
+10. **Sprawdź finanse** dotknięciem salda i otwórz cele dotknięciem gwiazdki reputacji. Po 17:00 nadal można oddać skończoną pracę, aż do rozliczenia. Przy rozliczeniu zwycięstwo wymaga jednoczesnego osiągnięcia wszystkich trzech progów.
+
+| Miejsce | Warunek przejścia | Co się zmienia |
+| --- | --- | --- |
+| Garaż | 8 kroków i 5 celów, dwa projekty Mirka | Pierwsze prawdziwe biuro zaczyna od zera. |
+| Małe biuro | 6 oddanych projektów, 50 000 zł, 65 reputacji | Zostają pieniądze, ludzie, nastrój, przydziały, umowy, historia i numer dnia. Meble jadą do magazynu. |
+| Duże biuro | 10 oddanych projektów w tym rozdziale, 120 000 zł, 75 reputacji | Stół i Scrum Master z biurkiem włączają 5-dniowe sprinty od kolejnego poranka. Po wygranej czeka epilog. |
+
+## Uruchomienie ze źródeł
+
+Wymagany Node.js zgodny z polem `engines` w `package.json`. Projekt sprawdzono na Node.js 24 i npm 11. Wszystkie polecenia uruchamiaj w katalogu zawierającym `package-lock.json`.
+
+```sh
+npm ci
+npm run dev
 ```
 
-Sceny pomocnicze:
+Serwer deweloperski wypisze adres w terminalu. Service worker jest zarezerwowany dla wersji produkcyjnej.
 
-- `http://localhost:1234/?scene=occlusion` — zasłanianie (postać na stałej trasie, punkty interakcji),
-- `http://localhost:1234/?scene=movement` — scenariusze ruchu postaci bez przenikania.
-
-## Skrypty
-
-| Komenda                                       | Opis                                                |
-| --------------------------------------------- | --------------------------------------------------- |
-| `npm run dev`                                 | Serwer deweloperski (port 1234)                     |
-| `npm run build`                               | Sprawdzenie typów i build produkcyjny               |
-| `npm run preview`                             | Podgląd buildu produkcyjnego                        |
-| `npm run typecheck`                           | Sprawdzenie typów (aplikacja, silnik, konfiguracja) |
-| `npm run lint`                                | ESLint                                              |
-| `npm run format` / `npm run format:check`     | Formatowanie Prettier / samo sprawdzenie            |
-| `npm test` / `npm run test:watch`             | Testy Vitest jednorazowo / w trybie obserwacji      |
-| `npx vitest run <ścieżka>` lub `-t "<nazwa>"` | Pojedynczy plik lub test                            |
-
-## Technologie
-
-TypeScript 6.0, React 19, Phaser 4, Vite 8, Vitest 5, ESLint 10, Prettier 3.
-
-## Architektura w skrócie
-
-- **Silnik symulacji** (`src/domain`, `src/simulation`, `src/world`) — czysty TypeScript, jedyne źródło prawdy o stanie gry. Nie zależy od React, Phasera ani przeglądarki; pilnują tego osobny `tsconfig.engine.json` i reguła ESLint.
-- **Scena Phaser** (`src/rendering`) — wyłącznie przedstawia biuro i postacie.
-- **Interfejs React** (`src/ui`) — panele zarządcze.
-- Interfejs i scena zmieniają stan wyłącznie przez polecenia wysyłane do silnika, który je waliduje.
-
-## Konwencje
-
-Commity w stylu [Conventional Commits](https://www.conventionalcommits.org/), np. `feat(simulation): add fixed-step clock`.
-
-## Publikacja
-
-Każdy push na `main` uruchamia [workflow](.github/workflows/deploy.yml): lint, testy i build, a potem publikację katalogu `dist/` na GitHub Pages, pod domeną `sprint-happens.fun`. Gra działa w katalogu głównym domeny. Build produkcyjny można sprawdzić lokalnie:
-
-```bash
-npm run build && npm run preview
+```sh
+npm run portable
+npm run preview -- --port 5183 --strictPort
 ```
+
+Jeśli pod tym portem już działa gra, użyj istniejącego podglądu albo wybierz inny port dla osobnej partii. Pełny pakiet produkcyjny powstaje w `dist/`. Katalog `portable/` zawiera samodzielną grę `Sprint Happens!.html` i osobny podgląd `Biura-3D.html`. Zachowaj oba obok siebie, aby działał przycisk przejścia z podglądu do gry. Samo `npm run build` tworzy pakiet PWA, ikony, licencje i listę zasobów offline. Po tym kroku `npm run tour` odbudowuje sam podgląd.
+
+### Publikacja
+
+Po zmianie `main` [GitHub Actions](.github/workflows/deploy.yml) instaluje zależności, sprawdza format i uruchamia testy. Polecenie `npm run build` sprawdza typy oraz buduje grę i pakiet offline. GitHub Pages publikuje zawartość `dist/` pod adresem [sprint-happens.fun](https://sprint-happens.fun/). Wersja z gałęzi `classic` jest dostępna w repozytorium i można ją uruchomić osobno według [jej instrukcji](https://github.com/tmkznk/sprint-happens/blob/classic/README.md).
+
+Przy pierwszej aktualizacji z poprzedniej gry można wybrać **Zapisz i zaktualizuj** lub zamknąć wszystkie karty gry i otworzyć ją ponownie po pobraniu aktualizacji.
+
+### Hosting statyczny
+
+Na własnym serwerze skopiuj zawartość `dist/` do jednego katalogu w witrynie HTTPS. Adres katalogu powinien kończyć się ukośnikiem i zwracać `index.html`. Ścieżki są względne. Serwer powinien zwracać prawidłowe typy MIME dla modułów JavaScript, manifestu, CSS i czcionek. Przy wymianie wydania opublikuj cały nowy pakiet razem, bez długotrwałego buforowania `sw.js` i `index.html`.
+
+Gra pobiera nową wersję w tle i czeka na zgodę gracza. Przy kolejnych wydaniach gry 3D odśwież kartę pod tym samym adresem. Po pobraniu pakietu wybierz **Ustawienia → Dostępna aktualizacja → Zaktualizuj**. Gra zatrzyma zegar i zapisze stan firmy. Przełączy wersję po udanym zapisie. Samodzielną wersję HTML aktualizujesz przez wymianę pliku.
+
+## Kod i modyfikacje
+
+| Miejsce | Zawartość |
+| --- | --- |
+| [src/data/balance.ts](src/data/balance.ts) | Wszystkie parametry rozgrywki, ceny, zasięgi, współrzędne, stawki, szablony umów, papierosy, skutki zdarzeń i kart. |
+| [src/data/copy.ts](src/data/copy.ts) | Teksty z dodatków A–H, w tym 67 postaci, 21 zleceń, 15 zdarzeń, 11 usprawnień, poradnik i FAQ. |
+| [src/data/labels.ts](src/data/labels.ts) | Skróty ról, opisy stanów, adres kawy, autor, wersja i obrazki. |
+| [src/engine/index.ts](src/engine/index.ts) | Sesja, polecenia, fazy, krok 100 ms i przeprowadzka. Logika ekonomii, ruchu i pracy jest podzielona na moduły w tym katalogu. |
+| [src/scene/](src/scene/) | Proceduralne modele lokacji i mebli, postacie, kamera, animacja, oświetlenie, gesty i tryb 2D. |
+| [src/ui/](src/ui/) | React, interakcje na planszy, samouczek, szczegóły i układy responsywne. |
+| [src/platform/](src/platform/) | Zegar prezentacji, kontrola sesji, walidacja, IndexedDB, ochrona przed dwiema kartami i PWA. |
+| [tools/podglad/](tools/podglad/) | Samodzielna prezentacja lokacji, cztery przykładowe stany gry, sterowanie porą dnia i ujęcia kamery. |
+| [scripts/](scripts/) | Budowanie ikon, licencji, pakietu offline i wersji jednoplikowej. |
+| [tests/](tests/) | Testy reguł, boty i scenariusze przeglądarkowe. Komendy i wyniki zebrano w [TESTY.md](TESTY.md). |
+
+Silnik udostępnia `newGame(seed, chapter)` (0 oznacza garaż, 1 małe biuro), `command(session, command)`, `advance(session, ticks)`, `frame(session, milliseconds, remainder)` oraz `relocate(session)`. Publiczna operacja zwraca nowy stan lub kod odmowy, a stan wejściowy pozostaje bez zmian. Moduły pomocnicze pracują na prywatnej kopii. W jednej serii kroków kopiowanie odbywa się raz. Obiekty Three.js, DOM, rekonstrukcja ścieżek i interpolacja ruchu pozostają poza zapisem.
+
+## Przyjęte decyzje
+
+### Sterowanie i oprawa
+
+- Scena korzysta z Three.js i WebGL 2. Kamera ortograficzna zachowuje równoległość linii. Zaczyna pod kątem 45° względem ścian. Można obracać ją bez ograniczeń w poziomie i pochylać od 17° do 90°. Ściany od strony kamery są w 100% przezroczyste wraz z obramowaniami, oknami i drzwiami. Podczas obrotu pojawiają się płynnie dopiero po przejściu na dalszą stronę biura. W rzucie z góry widzisz cały plan. Kierunek światła i cienie budynku pozostają niezależne od obrotu kamery. Wskazania na podłodze są przeliczane względem aktualnej kamery na całym ekranie. W widoku 2D kąt jest stały. Otwory w ścianach także w tym trybie przepuszczają kolor nieba. Interfejs React i oba widoki korzystają z jednej symulacji TypeScript.
+- Kształt każdego stanowiska określa [seat.ts](src/scene/seat.ts). Prostokątny blat, klawiatura, monitor i fotel mają wspólną oś. Po dotarciu do fotela pracownik siada frontem do ekranu. Do pokazania twarzy służy obrotowa kamera. Pracownik przy pisaniu porusza nadgarstkami i palcami. Na przerwie unosi kubek lub papierosa do ust. Widać też unoszącą się parę, żar i dym.
+- [stride.ts](src/scene/stride.ts) synchronizuje kroki z przebytą drogą. W trakcie marszu stopa przetacza się od pięty do palców, a część kroku przypada na podparcie obiema stopami. Pozycja butów wyznacza zgięcie kolan i bioder. Animacja startu, hamowania i siadania nie zmienia czasu dojścia do celu w symulacji.
+- Kierunek i barwa światła zależą od czasu w grze. Przez szyby w biurach i cztery okienka bramy widać niebo i roślinność z otoczenia budynku. Podłogi zachowują rysunek desek, fugi i cienie rzucane przez obiekty. Na światło w pokojach wpływają także lampy i monitory. Fasady, roślinność, meble i postacie powstają z geometrii opisanej w kodzie. Zasłanianie się powierzchni oraz głębia ostrości są obliczane z bufora głębokości. Liczba pikseli bufora jest ograniczona na ekranach o dużej gęstości.
+- Trzy misje to prolog w garażu, rozdział 1 w małym biurze i rozdział 2 w dużym biurze. Każde miejsce ma własny model, wystrój, oświetlenie i działającą siatkę. Cztery osobne ilustracje fabularne i ich polecenia opisano w [ILUSTRACJE.md](ILUSTRACJE.md).
+- Zakładki poniżej 900 px startują jako dolna karta, którą można rozwinąć strzałką lub pociągnięciem nagłówka. FAQ i informacje o grze otwierają się od razu szerzej. Przejście do innej zakładki zachowuje pracę zegara. Urządzanie i zmiana grafiki wstrzymują grę.
+- Od 900 px szczegóły otwierają się po prawej. Od 960 px postęp projektu i zegar mieszczą się obok siebie, kiedy nie ma otwartej zakładki ani instrukcji samouczka. Od 1200 px widać też plan dnia. Na węższych komputerach plan użycza miejsca otwartym szczegółom, a od 1640 px obie kolumny mieszczą się obok siebie. Przy dużym zagęszczeniu pierwszeństwo mają zaznaczona osoba, stół i najważniejsze ostrzeżenia. Zbliżenie odsłania dalsze znaczniki.
+- Przy braku WebGL 2 lub utracie kontekstu gra przechodzi na rysowany widok Canvas 2D i pauzuje. Wybór grafiki, kadr, podświetlenia i otwarte zakładki są ustawieniami bieżącej sesji. Zapis zachowuje fabułę, otwarty raport oddania i stan symulacji.
+- Przyjąłem podpis autora „tmkznk” na podstawie podanego adresu „Postaw mi kawę”. Można zmienić go w [src/data/labels.ts](src/data/labels.ts). Gra działa bez statystyk i nie wysyła rozgrywki na serwer. Link do kawy jest dobrowolny. Licencje użytych bibliotek, ikon i fontów są w [LICENCJE.txt](LICENCJE.txt) i w zakładce „O grze”.
+
+### Symulacja i rozliczenia
+
+- Tempo i ostatnie wybrane tempo są w sesji obok świata gry. Jedna sekunda symulacji to 10 kroków. Po wczytaniu i powrocie z tła trzeba ręcznie wznowić czas. Przy rozpatrywaniu zdarzenia, celu albo karty gra po wyborze przywraca zapamiętane tempo.
+- Generator Mulberry32 korzysta z jednego ziarna w stanie. Nową misję inicjuje czas rozpoczęcia. Modele, animacje i konfetti nie pobierają liczb z generatora rozgrywki.
+- Złotówki są całe. Jeden pp to 6 000 000 jednostek, punkt energii to 100 000 jednostek, punkt zadowolenia to 600 jednostek. Wydajność i ryzyko są zaokrąglane do jednostki obliczeniowej, a wkład w ryzyko do ukończenia fragmentu jest sumą ważoną wykonaną pracą. Zaokrąglenia do najbliższej liczby używają `Math.round`. Wskaźniki postępu obcinają część ułamkową, żeby pokazać 100% dopiero po ukończeniu.
+- Pokrycie oznacza w pełni przetestowane fragmenty × rozmiar fragmentu podzielone przez wykonaną pracę techniczną. Częściowy test jest zachowany. Nowa naprawa może zacząć się w kroku po wykryciu. Nadwyżka pracy QA przechodzi do następnego niezajętego fragmentu. Współczynnik „praca” kart działa też na QA, a osobny współczynnik testów się do niego dodaje. Prawdopodobieństwo błędu jest ograniczone do 0–100%.
+- Garaż zaczyna z reputacją 50, bez czynszu. Janusz i Paweł dostają dniówki. Samouczek wymaga wspólnego przydziału przed oddaniem drugiej umowy. Zawsze można wrócić do celów, a po utracie niezbędnej osoby można powtórzyć prolog. Podsumowanie kampanii liczy dni od początku pierwszego prawdziwego biura.
+- Kapitał początkowy jest wpisem księgi i nie podnosi dziennych przychodów. Koszty obciążają konto przy rozliczeniu. Po wykorzystaniu katalogu gra ponownie proponuje umowy w kolejności ich najdawniejszego ostatniego oddania. Nowe zlecenie dostaje własny identyfikator księgowy.
+- Przy zatrudnianiu szukamy miejsca w promieniu trzech pól od wejścia. Pracownicy bez stanowiska mogą stać w biurze. Po przerwie zwalniają miejsce dla kolejki. Przy rozstawianiu z magazynu każde ustawienie można zmienić przed zatwierdzeniem. Proponowane pierwsze miejsce zwykłego biurka jest w open space, kanapy i ekspresu w pokoju relaksu, stołu w salce, o ile pozwala na to układ.
+- Dojścia są sprawdzane przy założeniu, że wszystkie obowiązkowe miejsca korzystania są zajęte. Ruch omija wnęki, które mogłyby zamknąć się między zajętymi fotelami. W ścisku może ustąpić kolejno kilka osób, po jednej, bez przesuwania siedzących. Po 4 s zablokowania pojawia się ostrzeżenie. Czekanie w kolejce zachowuje kolejność zgłoszeń. Przy kilku równorzędnych miejscach decyduje odległość po siatce, a potem kolejność mebli.
+- Pory wyjść na papierosa wynikają z identyfikatora osoby i liczby przerw. Przyjście i wyjście nie zwiększają liczników warunków pracy. Liczniki zachowują ciągłość między dniami do chwili poprawy odpowiedniego warunku.
+- Rano losowane są szansa i czas zdarzenia. Kiedy nadchodzi wylosowana pora, silnik sprawdza aktualne warunki i losuje zdarzenie, a potem ewentualny projekt. Zmiany procentowe dotyczą bieżącego zakresu i bieżącej ceny. Awaria kawy wyłącza wszystkie ekspresy do końca dnia. Przestój blokuje pracę, a zegar i ruch pozostają aktywne.
+- Cel sprintu wybiera się o 9:00 przed porannym wejściem zespołu. Kolejność zaproszeń to Scrum Master, potem osoby z przydziałami w kolejności zatrudnienia. Zaproszeni na przerwie mogą wrócić do zarezerwowanego miejsca. Dodatkowe miejsca stojące są używane tylko w bezpiecznych przejściach. Z kilku stołów spotkanie wykorzystuje pierwszy dostępny. Utrata ostatniego stołu lub Scrum Mastera wyłącza karty, zachowując ich zestaw na przyszłość. Długość ceremonii jest zaokrąglana do kroku 0,1 s. Rozliczenie celu poprzedza sprawdzenie zwycięstwa po zamknięciu dnia.
+
+### Odporność zapisu
+
+- Baza IndexedDB `januszsoft-office-3d`, struktura bazy 2, format zapisu 1. Osobne klucze przechowują bieżącą grę, poprzedni różny zapis i początek dużego biura. Przeprowadzka zapisuje stan nowej siedziby i punkt wznowienia w jednej transakcji. Stara wersja gry pozostaje w swojej bazie.
+- Zapis następuje po ważnych poleceniach, decyzjach, zmianach faz, co 15 sekund rzeczywistych i po ukryciu karty. Sprawdzane są suma kontrolna, typy, limity liczbowe i spójność zależności. Przy uszkodzeniu gracz podejmuje decyzję o użyciu kopii lub zaczęciu od nowa.
+- Wyłączność zapisu kontroluje unikalny wpis właściciela w transakcji IndexedDB. Web Locks i BroadcastChannel pomagają przejąć sesję. Bez Web Locks znacznik aktywności jest ważny 60 sekund. W razie braku dostępu do bazy można świadomie wybrać grę w pamięci, z utratą postępu po zamknięciu.

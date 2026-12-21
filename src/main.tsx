@@ -1,31 +1,28 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { startAnalytics } from './application/analytics';
-import { installer } from './pwa/install';
-import { GameRoot } from './ui/GameRoot';
-import { MovementDemo } from './ui/MovementDemo';
-import { SCENARIOS } from './world/movement/scenarios';
-import './ui/app.css';
+import { createRoot } from "react-dom/client"
+import { useEffect, useSyncExternalStore } from "react"
+import { Campaign } from "./platform/campaign"
+import { Shell } from "./ui/Shell"
+import { StartScreen } from "./ui/System"
+import { Context, useInterface } from "./ui/state"
+import "./ui/theme.css"
+import "./ui/panels.css"
+import "./ui/responsive.css"
+import "./ui/story.css"
+import "./ui/quick.css"
 
-// Przed pierwszym renderem — przeglądarka zgłasza gotowość instalacji tylko raz.
-installer();
-
-// Kod witryny tylko w `.env.production` — dev i testy nie ładują statystyk.
-const analyticsSiteCode = import.meta.env.VITE_GOATCOUNTER_CODE;
-if (analyticsSiteCode) startAnalytics(analyticsSiteCode);
-
-const root = document.getElementById('root');
-if (!root) throw new Error('Brak elementu #root');
-
-// Pokaz prototypu ruchu (SH-003): ?scene=movement&scenario=<nazwa>
-const params = new URLSearchParams(window.location.search);
-const demoScenario =
-  params.get('scene') === 'movement'
-    ? (SCENARIOS.find((s) => s.name === params.get('scenario')) ?? SCENARIOS[0])
-    : undefined;
-
-createRoot(root).render(
-  <StrictMode>
-    {demoScenario ? <MovementDemo scenario={demoScenario} scenarios={SCENARIOS} /> : <GameRoot />}
-  </StrictMode>,
-);
+const campaign = new Campaign()
+function Game() {
+  const ui = useInterface(campaign)
+  return (
+    <Context.Provider value={ui}>
+      <Shell />
+    </Context.Provider>
+  )
+}
+function App() {
+  const status = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
+  useEffect(() => campaign.start(), [])
+  if (status.mode !== "playing") return <StartScreen campaign={campaign} />
+  return <Game key={status.generation} />
+}
+createRoot(document.getElementById("root")!).render(<App />)
