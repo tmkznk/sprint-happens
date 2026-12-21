@@ -33,11 +33,11 @@ export function gestures(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (e.button !== 0 && (!camera.orbitEnabled || e.button !== 2)) return
+      if (e.button !== 0 && e.button !== 2) return
       if (down.size >= 2) return
       const here = point(e)
       canvas.setPointerCapture(e.pointerId)
-      const orbit = camera.orbitEnabled && (e.button === 2 || e.shiftKey || !!handlers.orbitMode?.())
+      const orbit = e.button === 2 || e.shiftKey || !!handlers.orbitMode?.()
       down.set(e.pointerId, {
         start: here,
         last: here,
@@ -71,7 +71,7 @@ export function gestures(
         if (previous > 4 && current > 4) {
           const center = { x: (touch.last.x + other.last.x) / 2, y: (touch.last.y + other.last.y) / 2 }
           camera.magnify(current / previous, center)
-          if (camera.orbitEnabled && Math.min(previous, current) > 28) {
+          if (Math.min(previous, current) > 28) {
             const angle =
               Math.atan2(p.y - other.last.y, p.x - other.last.x) -
               Math.atan2(touch.last.y - other.last.y, touch.last.x - other.last.x)
@@ -127,54 +127,52 @@ export function gestures(
       { signal },
     )
   }
-  if (camera.orbitEnabled) {
-    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal })
-    canvas.addEventListener(
-      "keydown",
-      (e) => {
-        if (e.altKey || e.ctrlKey || e.metaKey) return
-        const step = Math.PI / (e.shiftKey ? 36 : 12)
-        switch (e.key) {
-          case "ArrowLeft":
-            camera.orbit(step, 0)
-            break
-          case "ArrowRight":
-            camera.orbit(-step, 0)
-            break
-          case "ArrowUp":
-            camera.orbit(0, step * 0.5)
-            break
-          case "ArrowDown":
-            camera.orbit(0, -step * 0.5)
-            break
-          case "+":
-          case "=":
-            camera.magnify(1.25)
-            break
-          case "-":
-            camera.magnify(1 / 1.25)
-            break
-          case "t":
-          case "T":
-            if (!e.repeat) camera.toggleTop()
-            break
-          case "Home":
-            handlers.reset?.()
-            break
-          default:
-            return
-        }
-        e.preventDefault()
-        handlers.change()
-      },
-      { signal },
-    )
-  }
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault(), { signal })
+  canvas.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const step = Math.PI / (e.shiftKey ? 36 : 12)
+      switch (e.key) {
+        case "ArrowLeft":
+          camera.orbit(step, 0)
+          break
+        case "ArrowRight":
+          camera.orbit(-step, 0)
+          break
+        case "ArrowUp":
+          camera.orbit(0, step * 0.5)
+          break
+        case "ArrowDown":
+          camera.orbit(0, -step * 0.5)
+          break
+        case "+":
+        case "=":
+          camera.magnify(1.25)
+          break
+        case "-":
+          camera.magnify(1 / 1.25)
+          break
+        case "t":
+        case "T":
+          if (!e.repeat) camera.toggleTop()
+          break
+        case "Home":
+          handlers.reset?.()
+          break
+        default:
+          return
+      }
+      e.preventDefault()
+      handlers.change()
+    },
+    { signal },
+  )
   canvas.addEventListener(
     "wheel",
     (e) => {
       e.preventDefault()
-      if (camera.orbitEnabled && e.shiftKey) camera.orbit((e.deltaY || e.deltaX) * 0.004, 0)
+      if (e.shiftKey) camera.orbit((e.deltaY || e.deltaX) * 0.004, 0)
       else
         camera.magnify(
           Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.045 : e.deltaMode === 2 ? 0.416 : 0.00155)),

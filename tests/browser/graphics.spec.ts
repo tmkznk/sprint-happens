@@ -1,26 +1,46 @@
 import { test, expect } from "@playwright/test"
-import { assertFits, button, shot, skipGarage } from "./play"
+import { assertFits, button, skipGarage } from "./play"
 
-test("W czasie zmiany 3D i 2D zachowuje przydziały i pauzuje. Utrata kontekstu nie wyłącza biura", async ({
-  page,
-}) => {
+test("Biuro działa wyłącznie w 3D, także po wczytaniu gry", async ({ page }) => {
+  await skipGarage(page)
+  await button(page, "Ustawienia").tap()
+  await expect(button(page, "Zapisz teraz")).toBeVisible()
+  await expect(page.locator(".sheet")).not.toContainText(/Grafika biura|2D|Włącz 3D/)
+  await button(page, "Zapisz teraz").tap()
+  await expect(page.getByText("Zapisano grę.")).toBeVisible()
+  await page.reload()
+  await expect(page.locator(".world canvas")).toHaveAttribute("data-mode", "3d")
+  await expect(button(page, "Obracaj biuro")).toBeVisible()
+})
+
+test("Po utracie WebGL gra pauzuje i odtwarza biuro 3D z przydziałami", async ({ page }) => {
   await skipGarage(page)
   const canvas = page.locator(".world canvas")
-  await expect(canvas).toHaveAttribute("data-mode", "3d")
   await page.locator(".offer-pin").tap()
   await button(page, "Przyjmij zlecenie").tap()
   await page.locator(".quick-hire").tap()
   await page.locator(".pick .button").nth(1).tap()
   await button(page, "Tempo 4×").tap()
   await expect(page.locator(".time-face strong")).not.toHaveText("9:00")
-  await button(page, "Ustawienia").tap()
-  await button(page, "Włącz widok 2D").tap()
+  await canvas.evaluate((el: HTMLCanvasElement) => {
+    const gl = el.getContext("webgl2")
+    const lose = gl?.getExtension("WEBGL_lose_context")
+    if (lose) lose.loseContext()
+    else el.dispatchEvent(new Event("webglcontextlost", { cancelable: true }))
+  })
+  await expect(page.locator(".webgl-error")).toBeVisible()
+  await expect(canvas).toHaveCount(0)
+  const time = await page.locator(".time-face strong").innerText()
+  await button(page, "Spróbuj ponownie").tap()
+  await expect(page.locator(".webgl-error")).toHaveCount(0)
+  await expect(canvas).toHaveAttribute("data-mode", "3d")
+  expect(await canvas.evaluate((el: HTMLCanvasElement) => el.getContext("webgl2")?.isContextLost())).toBe(
+    false,
+  )
   await expect(button(page, "Pauza")).toHaveAttribute("aria-pressed", "true")
-  await expect(canvas).toHaveAttribute("data-mode", "2d")
-  await button(page, "Zamknij panel").tap()
+  await expect(page.locator(".time-face strong")).toHaveText(time)
   await expect(page.locator(".scope-strip .role-fe")).not.toHaveClass(/hiring/)
   await expect(page.locator(".rail")).toContainText("R.I.P.")
-  await shot(page, "plan-office")
   await page.locator(".scope-strip .role-fe").tap()
   await expect(page.locator(".person-bar")).toBeVisible()
   await button(page, "Kawa").tap()
@@ -28,24 +48,7 @@ test("W czasie zmiany 3D i 2D zachowuje przydziały i pauzuje. Utrata kontekstu 
   await button(page, "Zamknij").tap()
   await button(page, "Urządź").tap()
   await page.locator(".shop-item button").first().tap()
-  await shot(page, "plan-desk")
   await page.locator(".placing .green").tap()
   await expect(page.locator(".wallet")).toHaveText(/23\s500/)
-  await button(page, "Ustawienia").tap()
-  await button(page, "Włącz 3D").tap()
-  await button(page, "Zamknij panel").tap()
-  await expect(canvas).toHaveAttribute("data-mode", "3d")
-  await expect(page.locator(".wallet")).toHaveText(/23\s500/)
-  await button(page, "Tempo 4×").tap()
-  await canvas.evaluate((el) => {
-    const gl = (el as HTMLCanvasElement).getContext("webgl2")
-    const lose = gl?.getExtension("WEBGL_lose_context")
-    if (lose) lose.loseContext()
-    else el.dispatchEvent(new Event("webglcontextlost", { cancelable: true }))
-  })
-  await expect(canvas).toHaveAttribute("data-mode", "2d")
-  await expect(button(page, "Pauza")).toHaveAttribute("aria-pressed", "true")
-  await expect(page.locator(".webgl-error")).toHaveCount(0)
-  await expect(page.locator(".rail")).toContainText("R.I.P.")
   await assertFits(page)
 })

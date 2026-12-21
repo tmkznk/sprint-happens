@@ -385,11 +385,10 @@ async function replay(page: Page, b: Recording, boardOnly: boolean) {
 
 for (const boardOnly of mode === "1" ? [true] : mode === "0" ? [false] : [false, true]) {
   const offline = localFile || (boardOnly && process.env.PW_OFFLINE === "1")
-  const three = boardOnly || process.env.CAMPAIGN_3D === "1"
   const name = boardOnly
     ? "3D · dotyk i skróty z biura bez otwierania zakładek" +
       (localFile ? " · samodzielny HTML" : offline ? " · offline" : "")
-    : (three ? "3D" : "2D") + " · zarządzanie w zakładkach"
+    : "3D · zarządzanie w zakładkach"
   test("Od pierwszego uruchomienia do epilogu, zgodność każdego dnia · " + name, async ({ page }) => {
     test.setTimeout(1_200_000)
     const errors: string[] = []
@@ -405,12 +404,7 @@ for (const boardOnly of mode === "1" ? [true] : mode === "0" ? [false] : [false,
     if (boardOnly) await installSheetCounter(page)
     if (offline) await reopenStory(page, 0)
     await button(page, "Do garażu").click()
-    if (!three) {
-      await button(page, "Ustawienia").click()
-      if (await button(page, "Włącz widok 2D").count()) await button(page, "Włącz widok 2D").click()
-      await button(page, "Zamknij panel").click()
-    }
-    await expect(page.locator("canvas")).toHaveAttribute("data-mode", three ? "3d" : "2d")
+    await expect(page.locator("canvas")).toHaveAttribute("data-mode", "3d")
     const prologue = new Recording(newGame(seed, 0))
     prologue.act({ type: "accept", id: 19 })
     prologue.act({ type: "assign", id: 0, project: 1 })
@@ -446,7 +440,7 @@ for (const boardOnly of mode === "1" ? [true] : mode === "0" ? [false] : [false,
     if (offline) await reopenStory(page, 3)
     await button(page, "Zakończ").click()
     await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
-    await expect(page.locator("canvas")).toHaveAttribute("data-mode", three ? "3d" : "2d")
+    await expect(page.locator("canvas")).toHaveAttribute("data-mode", "3d")
     if (boardOnly) await expect(page.locator("html")).toHaveAttribute("data-panels", "0")
     expect(errors).toEqual([])
   })

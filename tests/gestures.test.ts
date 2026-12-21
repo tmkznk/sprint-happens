@@ -3,12 +3,12 @@ import { Vector3 } from "three"
 import { OfficeCamera } from "../src/scene/camera"
 import { gestures } from "../src/scene/gestures"
 
-function surface(orbitEnabled = true, mode = false) {
+function surface(mode = false) {
   const target = Object.assign(new EventTarget(), {
     getBoundingClientRect: () => ({ left: 11, top: 69 }),
     setPointerCapture: vi.fn(),
   })
-  const camera = new OfficeCamera(1, orbitEnabled)
+  const camera = new OfficeCamera(1)
   camera.size(400, 448)
   camera.reset()
   const handlers = {
@@ -133,7 +133,7 @@ describe("Swobodna kamera 3D", () => {
       [0, true, false],
       [0, false, true],
     ] as const) {
-      const { camera, handlers, send } = surface(true, mode)
+      const { camera, handlers, send } = surface(mode)
       handlers.startMove.mockReturnValue(true)
       const start = camera.capture()
       send("pointerdown", 30, 61, 1, { button, shiftKey })
@@ -147,7 +147,7 @@ describe("Swobodna kamera 3D", () => {
     }
   })
   it("pojedyncze dotknięcie w trybie obrotu nadal trafia w postać", () => {
-    const { handlers, send } = surface(true, true)
+    const { handlers, send } = surface(true)
     send("pointerdown", 22, 40)
     send("pointerup", 24, 43)
     expect(handlers.tap).toHaveBeenCalledWith({ x: 24, y: 43 })
@@ -207,16 +207,6 @@ describe("Swobodna kamera 3D", () => {
     camera.toggleTop()
     expect(camera.azimuth).toBeCloseTo(prev.azimuth, 8)
     expect(camera.pitch).toBeCloseTo(prev.pitch, 8)
-  })
-  it("nie pozwala obrócić awaryjnego widoku 2D", () => {
-    const { camera, target, send } = surface(false, true)
-    const from = camera.capture()
-    send("pointerdown", 8, 0, 1, { button: 2 })
-    send("pointermove", 83, 150)
-    send("pointerup", 83, 150)
-    camera.orbit(2, 2)
-    target.dispatchEvent(Object.assign(new Event("keydown"), { key: "ArrowRight" }))
-    expect(camera.capture()).toEqual(from)
   })
   it("odtwarza poprzedni kadr po zbliżeniu, także po zmianie proporcji", () => {
     const { camera } = surface()

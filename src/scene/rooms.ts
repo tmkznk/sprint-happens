@@ -26,7 +26,7 @@ import { halfCell } from "./clearance"
 const wallScale = halfCell / 0.66
 const sillZ = 0.38
 const bossWindow = { x: 3.006, w: 4.015 }
-export const northWindows = [
+const northWindows = [
   [{ x: 4.277, w: 2.422 }],
   [bossWindow, { x: 10.312, w: 2.451 }],
   [bossWindow, { x: 17.535, w: 3.499 }],
@@ -38,7 +38,7 @@ export interface Location {
   clocks: Clock[]
   notice: T.Vector3
   entry: T.Vector3
-  updateView?: (azimuth: number, pitch: number) => WallStack
+  updateView: (azimuth: number, pitch: number) => WallStack
 }
 
 function vestibule(west: T.Group, chapter: Chapter, d: number, h: number, doors: Door[]) {

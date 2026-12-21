@@ -37,10 +37,7 @@ export class OfficeCamera {
   // Wymiary płótna i początek wolnego kadru w pikselach CSS.
   // Współrzędne gestów, etykiet i środka obrotu pozostają lokalne dla kadru.
   viewport = { width: 1, height: 1, x: 0, y: 0 }
-  constructor(
-    readonly chapter: Chapter,
-    readonly orbitEnabled = true,
-  ) {
+  constructor(readonly chapter: Chapter) {
     const [w, d] = offices[chapter].size
     this.initialPitch = this.pitch = (chapter ? 37 : 34.8) * rad
     this.target = new T.Vector3(
@@ -67,9 +64,8 @@ export class OfficeCamera {
       this.width === 1 || viewport.width !== this.viewport.width || viewport.height !== this.viewport.height
     if (this.autoFrame && reflow && w > 1 && h > 1) {
       this.zoom = 1
-      if (viewport.width < 540 && h > w * 0.85)
-        this.zoom = this.orbitEnabled ? [1.37, 1.335, 1.31][this.chapter] : 1.04
-      else if (this.orbitEnabled && viewport.height > h) this.zoom = this.chapter ? 1.075 : 1.05
+      if (viewport.width < 540 && h > w * 0.85) this.zoom = [1.37, 1.335, 1.31][this.chapter]
+      else if (viewport.height > h) this.zoom = this.chapter ? 1.075 : 1.05
     }
     if (this.width > 1 && this.height > 1) {
       const factor = this.fit(w, h) / this.fit(this.width, this.height)
@@ -103,7 +99,7 @@ export class OfficeCamera {
     this.apply()
   }
   orient(a: number, p: number, center: ScreenPoint = { x: this.width / 2, y: this.height / 2 }) {
-    if (!this.orbitEnabled || !Number.isFinite(a + p)) return
+    if (!Number.isFinite(a + p)) return
     const pivot = this.mapped(center, this.pivotHeight)
     this.azimuth = wrapAngle(a)
     this.pitch = T.MathUtils.clamp(p, 17 * rad, Math.PI / 2)
@@ -113,10 +109,9 @@ export class OfficeCamera {
     this.shift(center.x - after.x, center.y - after.y)
   }
   get overhead() {
-    return this.orbitEnabled && this.pitch >= Math.PI / 2 - 1e-6
+    return this.pitch >= Math.PI / 2 - 1e-6
   }
   toggleTop() {
-    if (!this.orbitEnabled) return
     const scale = this.scale
     if (this.overhead) {
       this.orient(this.beforeTop?.a ?? Math.PI / 4, this.beforeTop?.p ?? this.initialPitch)
@@ -142,8 +137,8 @@ export class OfficeCamera {
   compose(frame: Frame) {
     this.pivotHeight = frame.point.y
     this.pan = { x: 0, y: 0 }
-    this.azimuth = this.orbitEnabled ? wrapAngle(frame.azimuth) : Math.PI / 4
-    this.pitch = this.orbitEnabled ? T.MathUtils.clamp(frame.pitch, 17 * rad, Math.PI / 2) : this.initialPitch
+    this.azimuth = wrapAngle(frame.azimuth)
+    this.pitch = T.MathUtils.clamp(frame.pitch, 17 * rad, Math.PI / 2)
     this.zoom = T.MathUtils.clamp(frame.zoom, 0.65, this.chapter ? 8.5 : 4.8)
     this.updatePose()
     this.apply()

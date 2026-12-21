@@ -15,7 +15,6 @@ import { updateDisplay } from "./display"
 import { taskLighting } from "./practicals"
 import { model, alignModel, updateChairs } from "./props"
 import type { ChairStep } from "./seat"
-import { Plan, simpleModel, simpleRoom } from "./plan"
 import { buildLocation, type Location } from "./rooms"
 import { updateDoors } from "./doors"
 
@@ -37,7 +36,7 @@ export interface SceneUI {
   tap: (hit: Hit) => void
   setPosition: (x: number, y: number) => void
 }
-type Doll = ReturnType<typeof character> | ReturnType<Plan["createPerson"]>
+type Doll = ReturnType<typeof character>
 const flat = new T.PlaneGeometry(1, 1)
 function marker(p: T.Group, x: number, z: number, color: number, opacity: number, size = 0.954, h = 0.042) {
   const plane = new T.Mesh(
@@ -84,10 +83,9 @@ function gridLayer(g: Game) {
 export class Office {
   private scene = new T.Scene()
   private view: OfficeCamera
-  private renderer?: T.WebGLRenderer
-  private finish?: Finish
-  private plan?: Plan
-  private key?: T.DirectionalLight
+  private renderer: T.WebGLRenderer
+  private finish: Finish
+  private key: T.DirectionalLight
   private room: Location
   private actors = new Map<number, Doll>()
   private turns = new Map<Cell, ChairStep>()
@@ -126,19 +124,13 @@ export class Office {
     chapter: Chapter,
     private read: () => FrameInfo,
     private ui: () => SceneUI,
-    simple = false,
   ) {
-    this.view = new OfficeCamera(chapter, !simple)
-    if (simple) {
-      this.plan = new Plan(canvas, this.view)
-      this.room = simpleRoom(chapter)
-    } else {
-      this.renderer = rendererFor(canvas)
-      this.finish = new Finish(this.renderer)
-      this.room = buildLocation(chapter)
-      this.scene.add(this.room.root, this.cue)
-      this.key = illuminate(this.scene, chapter)
-    }
+    this.view = new OfficeCamera(chapter)
+    this.renderer = rendererFor(canvas)
+    this.finish = new Finish(this.renderer)
+    this.room = buildLocation(chapter)
+    this.scene.add(this.room.root, this.cue)
+    this.key = illuminate(this.scene, chapter)
     this.stop = gestures(canvas, this.view, {
       change: this.manual,
       orbitMode: () => !!this.ui().orbit,
@@ -163,10 +155,10 @@ export class Office {
     window.cancelAnimationFrame(this.frameId)
     this.stop()
     this.observer.disconnect()
-    this.key?.shadow.dispose()
+    this.key.shadow.dispose()
     disposeObject(this.scene)
-    this.finish?.dispose()
-    this.renderer?.dispose()
+    this.finish.dispose()
+    this.renderer.dispose()
   }
   private resize = () => {
     const w = this.canvas.clientWidth,
@@ -180,8 +172,7 @@ export class Office {
     const height = Math.max(1, box?.height ?? h)
     const prev = this.view.viewport
     const dpr = resolution(w, h, window.devicePixelRatio, navigator.maxTouchPoints > 0)
-    const bufferChanged =
-      w !== prev.width || h !== prev.height || (this.renderer && this.renderer.getPixelRatio() !== dpr)
+    const bufferChanged = w !== prev.width || h !== prev.height || this.renderer.getPixelRatio() !== dpr
     if (
       !bufferChanged &&
       x === prev.x &&
@@ -191,10 +182,7 @@ export class Office {
     )
       return
     this.view.size(width, height, { x, y, width: w, height: h })
-    if (bufferChanged) {
-      this.renderer?.setDrawingBufferSize(w, h, dpr)
-      this.plan?.resize(w, h)
-    }
+    if (bufferChanged) this.renderer.setDrawingBufferSize(w, h, dpr)
     this.dirty = true
     if (this.current) this.draw(performance.now())
   }
@@ -252,17 +240,15 @@ export class Office {
   focus(id: number) {
     this.tracking = id
     this.automatic = true
-    if (!this.plan) {
-      const actor = this.actors.get(id)?.root
-      const from = this.view.capture()
-      this.previous ??= from
-      const facing = actor?.rotation.y ?? from.azimuth
-      const difference = wrapAngle(from.azimuth - facing)
-      // Kierunek obserwacji zmienia jedynie kamera. Ciało jest wyrównane do mebla.
-      const yaw =
-        actor?.visible && Math.abs(difference) > 1.24 ? facing + Math.sign(difference) * 1.018 : from.azimuth
-      this.portrait = { from, yaw, start: performance.now() }
-    }
+    const actor = this.actors.get(id)?.root
+    const from = this.view.capture()
+    this.previous ??= from
+    const facing = actor?.rotation.y ?? from.azimuth
+    const difference = wrapAngle(from.azimuth - facing)
+    // Kierunek obserwacji zmienia jedynie kamera. Ciało jest wyrównane do mebla.
+    const yaw =
+      actor?.visible && Math.abs(difference) > 1.24 ? facing + Math.sign(difference) * 1.018 : from.azimuth
+    this.portrait = { from, yaw, start: performance.now() }
     this.dirty = true
   }
   showItem(f: Pick<Furniture, "x" | "y" | "kind" | "rotation">) {
@@ -289,10 +275,10 @@ export class Office {
   }
   private startMove = (point: ScreenPoint) => {
     const p = this.ui().placement
-    if (!p || (!this.ghost && !this.plan)) return false
+    if (!p || !this.ghost) return false
     const { w, h } = dimensions(p)
     const pos = this.view.cast(point)
-    const hit = this.ghost ? this.view.ray.intersectObject(this.ghost, true) : []
+    const hit = this.view.ray.intersectObject(this.ghost, true)
     if (
       !hit.length &&
       (pos.x < p.x - 0.6 || pos.x > p.x + w - 0.4 || pos.z < p.y - 0.6 || pos.z > p.y + h - 0.4)
@@ -358,12 +344,12 @@ export class Office {
       }
     for (const e of g.staff)
       if (!this.actors.has(e.id)) {
-        const doll = this.plan ? this.plan.createPerson() : character(people[e.id])
+        const doll = character(people[e.id])
         this.actors.set(e.id, doll)
         this.scene.add(doll.root)
       }
     if (g.furniture === this.current?.furniture) return
-    if (!this.plan) taskLighting(g.furniture)
+    taskLighting(g.furniture)
     for (const [id, f] of this.items)
       if (!g.furniture.includes(f.source)) {
         disposeObject(f.model)
@@ -371,7 +357,7 @@ export class Office {
       }
     for (const f of g.furniture)
       if (!this.items.has(f.id)) {
-        const object = this.plan ? simpleModel(f) : model(f)
+        const object = model(f)
         this.items.set(f.id, { model: object, source: f })
         this.scene.add(object)
       }
@@ -530,7 +516,7 @@ export class Office {
     }
     if (playing && g.staff.some((e) => e.next !== null)) this.walkingUntil = now + 150
     this.refresh(g)
-    if (!this.plan) this.updatePlacement(g, ui)
+    this.updatePlacement(g, ui)
     this.turns.clear()
     for (const e of g.staff) {
       const step = this.actors
@@ -538,11 +524,10 @@ export class Office {
         .pose(g, e, fraction, time, ui.selected === e.id, this.reduced.matches)
       if (step) this.turns.set(step.cell, step)
     }
-    if (!this.plan)
-      for (const [id, f] of this.items) {
-        updateChairs(f.model, this.turns)
-        if (f.source.kind === "desk") updateDisplay(f.model, id, g, this.reduced.matches ? 0 : time)
-      }
+    for (const [id, f] of this.items) {
+      updateChairs(f.model, this.turns)
+      if (f.source.kind === "desk") updateDisplay(f.model, id, g, this.reduced.matches ? 0 : time)
+    }
     if (this.tracking !== null) {
       const a = this.actors.get(this.tracking)?.root
       if (a?.visible) {
@@ -568,16 +553,15 @@ export class Office {
       clock.hour.rotation.z = (-Math.PI * 2 * hours) / 12
       clock.minute.rotation.z = -Math.PI * 2 * hours
     }
-    if (this.key) daylight(this.key, dayFraction)
+    daylight(this.key, dayFraction)
     if (this.topDown !== this.view.overhead) {
       this.topDown = this.view.overhead
       ui.overheadChanged?.(this.topDown)
     }
-    const walls = this.room.updateView?.(this.view.azimuth, this.view.pitch)
+    const walls = this.room.updateView(this.view.azimuth, this.view.pitch)
     this.ambience()
     this.labels()
-    this.finish?.render(this.scene, this.view, walls, !!ui.photo && !ui.placement)
-    this.plan?.paint(g, ui, this.reduced.matches ? 0 : time, this.room.doors)
+    this.finish.render(this.scene, this.view, walls, !!ui.photo && !ui.placement)
     this.current = g
     this.currentUI = ui
     this.dirty = false

@@ -942,16 +942,6 @@ main {
     display: none;
   }
 }
-.webgl-error {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  max-width: 380px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--paper);
-}
 @keyframes pop {
   from {
     opacity: 0;

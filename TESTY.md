@@ -30,7 +30,7 @@ npm test -- replay foundation
 npm test -- office needs scrum
 PW_SCREEN=pocket npm run test:e2e -- layout.spec.ts office.spec.ts quality.spec.ts
 BOARD_ONLY=1 BOT_LOG=1 npm run test:e2e -- route.spec.ts
-BOARD_ONLY=0 CAMPAIGN_3D=1 PW_SCREEN=desktop npm run test:e2e -- route.spec.ts
+BOARD_ONLY=0 PW_SCREEN=desktop npm run test:e2e -- route.spec.ts
 BOARD_ONLY=1 PW_BROWSER=webkit PW_SCREEN=pocket npm run test:e2e -- route.spec.ts
 PW_OFFLINE=1 BOARD_ONLY=1 PW_SCREEN=pocket BOT_LOG=1 npm run test:e2e -- route.spec.ts
 PW_OFFLINE=1 BOARD_ONLY=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run test:e2e -- route.spec.ts
@@ -83,7 +83,7 @@ Poza scenariuszami Playwright z tabeli powyżej sprawdzono zmianę wydania w Chr
 
 ### Co sprawdzono w 3D
 
-- [no-webgl.spec.ts](tests/browser/no-webgl.spec.ts) mierzy przezroczystość w środku szyby na płótnie 2D w każdej z trzech lokacji.
+- [no-webgl.spec.ts](tests/browser/no-webgl.spec.ts) sprawdza komunikat i ponowienie próby po uruchomieniu gry bez WebGL 2. [graphics.spec.ts](tests/browser/graphics.spec.ts) sprawdza wczytanie gry w 3D oraz pauzę i odtworzenie biura z zachowaniem przydziałów po utracie kontekstu WebGL.
 - [viewport.test.ts](tests/viewport.test.ts) sprawdza promieniami prześwit przez każdą kwaterę okna biurowego, garażowego oraz cztery szybki w bramie. Za szybami nie może być żadnej płyty ani ilustracji. Test śledzi cztery ściany i ich okna co 5° podczas pełnego obrotu. Sprawdza stałą wysokość, kolejność rysowania, zerowe krycie ścian od strony kamery, płynne odsłonięcie ścian w tle, przejście przez 0° oraz rzut z góry. Sprawdza też położenie zawiasów drzwi wewnętrznych, trafianie w pola poza środkowym kadrem i zachowanie wybranego zbliżenia przy zmianie orientacji telefonu.
 - [viewport.spec.ts](tests/browser/viewport.spec.ts) przesuwa ekspres poza dawną krawędź widoku i otwiera go dotykiem. Sprawdza wymiary płótna pod interfejsem, dostęp do przycisków po zbliżeniu, ułożenie karty projektu i zegara oraz dostęp do oferty w poziomie na ekranach 844 × 390, 667 × 375 i 568 × 320.
 - Test tła renderuje [clouds.svg](public/clouds.svg) i sprawdza, czy wszystkie widoczne piksele mają co najmniej osiem pikseli odstępu od granic ilustracji. W przeglądarce testuję też wyłączenie powielania tła.
@@ -145,7 +145,7 @@ Przy ekranie 320 × 568 Chrome i mobilny WebKit dotarły do epilogu bez sieci. W
 | Zdarzenia, samouczek i Scrum | [events](tests/events.test.ts), [garage](tests/garage.test.ts) i [scrum](tests/scrum.test.ts) obejmują 15 zdarzeń i 31 odpowiedzi, blokady, wszystkie kroki, miejsca przy stole, czas dojścia, cele sprintu, premie i 11 kart. |
 | Treści | [content](tests/content.test.ts) sprawdza m.in. kompletność grup postaci, ofert i FAQ. Osobno porównano z oryginalnym dokumentem 864 wartości tekstowe z danych dodatków A–H, z pominięciem wewnętrznych identyfikatorów ról. Wszystkie znaleziono w oryginale. |
 | Odtwarzanie i aktualizacja | [vault](tests/vault.test.ts), [save](tests/browser/save.spec.ts) i [update](tests/browser/update.spec.ts) sprawdzają błąd bazy, odzyskanie kopii, przejęcie drugiej karty, uruchomienie offline oraz przełączenie pakietu po zgodzie i udanym zapisie. |
-| Dotyk, grafika, układ | [gestures](tests/gestures.test.ts) oraz scenariusze w [tests/browser](tests/browser/) sprawdzają gesty, wybór obiektów, widok 2D, utratę WebGL i rozmiary od 320 × 568 do 1920 × 1080. Na ekranie 320 × 568 sprawdzono położenie znaczników, dostępność przycisku ustawień przy reputacji 100 i siedmiu saldach od −1 330 000 do 1 018 000 zł, przyjmowanie wszystkich 19 ofert bez przewijania oraz pojedyncze dotknięcie ekspresu, gdy karta otwiera się pod palcem. |
+| Dotyk, grafika, układ | [gestures](tests/gestures.test.ts) oraz scenariusze w [tests/browser](tests/browser/) sprawdzają gesty, wybór obiektów, odzyskanie widoku 3D po utracie WebGL i rozmiary od 320 × 568 do 1920 × 1080. Na ekranie 320 × 568 sprawdzono położenie znaczników, dostępność przycisku ustawień przy reputacji 100 i siedmiu saldach od −1 330 000 do 1 018 000 zł, przyjmowanie wszystkich 19 ofert bez przewijania oraz pojedyncze dotknięcie ekspresu, gdy karta otwiera się pod palcem. |
 
 [quality.spec.ts](tests/browser/quality.spec.ts) ustawia osobną sytuację testową z czterema rolami technicznymi. Każda ma jeden błąd wykryty i jeden nadal ukryty. Dotknięcie licznika błędów pokazuje pracownika przy stanowisku i umożliwia uzupełnienie brakującej roli. Po usunięciu ostatniego znanego błędu znika oznaczenie, również po wczytaniu. Wskaźnik napraw uwzględnia wcześniej ukończone poprawki. [layout.spec.ts](tests/browser/layout.spec.ts) sprawdza przeniesienie podświetlenia z zakładki na przycisk skrótu w biurze, a następnie odzyskanie miejsca na grę po włączeniu zegara.
 

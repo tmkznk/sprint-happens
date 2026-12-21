@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowRight,
   BookOpenCheck,
-  Box,
   Download,
   HardDrive,
   RefreshCw,
@@ -181,21 +180,6 @@ export function System() {
             Dostępna aktualizacja
           </button>
         )}
-      </div>
-      <div className="card system">
-        <div className="row">
-          <Box />
-          <b>Grafika biura · {app.simple ? "2D" : "3D"}</b>
-        </div>
-        <p className="subtle">
-          {app.simple
-            ? "Aktywny jest lżejszy widok. Grafika 3D wymaga WebGL 2."
-            : "Jeśli gra działa wolno, wybierz lżejszy widok."}{" "}
-          Zmiana wstrzyma grę i zachowa postępy.
-        </p>
-        <button className="button ghost" onClick={() => campaign.graphics(!app.simple)}>
-          {app.simple ? "Włącz 3D" : "Włącz widok 2D"}
-        </button>
       </div>
       <Jump icon={<RotateCcw />} onClick={() => restart(1)}>
         Nowa gra

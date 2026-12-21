@@ -13,7 +13,7 @@ import { femur, shin, gait, legPose, posture, sole, toeLift, walkCycle, weightSh
 import { chairStep, conferenceTop, deskPose, sofaPose, station } from "./seat"
 
 /** Punkt logiczny pozostaje na polu dostępu. Dopiero po dotarciu pracownik siada. */
-export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
+export function poseAt(g: Game, e: Employee, fraction: number) {
   if (e.cell === null) throw Error("Pracownik jest poza biurem")
   const walking = e.next !== null
   const arrival = ready(e)
@@ -36,7 +36,7 @@ export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
     x += (xOf(e.next) - x) * f
     z += (yOf(e.next) - z) * f
   }
-  if (f && ((chair && f.kind === "desk") || desk || sofa) && !flat) {
+  if (f && ((chair && f.kind === "desk") || desk || sofa)) {
     const seated = sofa ? sofaPose(f, e.cell) : deskPose(f)
     x = seated.x
     z = seated.z
@@ -45,10 +45,6 @@ export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
     const shift = desk ? 0.431 : 1.393
     x += Math.sin(rot) * shift
     z += Math.cos(rot) * shift
-    if (sofa && f) {
-      x += (f.x + (f.rotation % 180 ? 0.5 : 1) - x) * 0.28
-      z += (f.y + (f.rotation % 180 ? 1 : 0.5) - z) * 0.28
-    }
   }
   return { x, z, rot, walking, desk, sofa, drink, smoking, sitting, meeting }
 }

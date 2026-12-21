@@ -39,7 +39,7 @@ export function roomFloor([x, z, w, d]: readonly number[]) {
 }
 type FloorArea = ReturnType<typeof roomFloor>
 
-export function terraceFloor(chapter: 1 | 2): FloorArea[] {
+function terraceFloor(chapter: 1 | 2): FloorArea[] {
   const { outdoor, doors } = offices[chapter]
   const [landing, deck] = outdoor
   const x = landing[0] - 0.5

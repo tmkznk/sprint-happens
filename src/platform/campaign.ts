@@ -14,7 +14,6 @@ interface Status {
   saved: boolean
   error: boolean
   memory: boolean
-  simple: boolean
   backupDay: number | null
   canRetry: boolean
   generation: number
@@ -28,7 +27,6 @@ export class Campaign {
   readonly offline = new Offline()
   private state: Status = {
     mode: "loading",
-    simple: false,
     saved: false,
     error: false,
     memory: false,
@@ -239,12 +237,6 @@ export class Campaign {
   }
   story = (story: Story) => this.navigate(story, this.state.delivery)
   dismiss = () => this.navigate(this.state.story, null)
-  graphics = (simple: boolean) => {
-    if (this.state.simple === simple) return
-    this.runtime.pause()
-    this.set({ simple })
-    void this.save()
-  }
   update = () => {
     this.runtime.pause()
     return this.offline.apply(() => this.save())

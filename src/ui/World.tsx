@@ -42,6 +42,7 @@ import { Office, type SceneUI } from "../scene/office"
 import { IconButton, Gauge } from "./atoms"
 import { energy, firstName, movingIn, progress, status } from "./format"
 import { FurnitureDetails, Placing, FurnishHere } from "./Furniture"
+import { Modal } from "./Modal"
 import { QuickBoard, RoleMenu, Shortlist, ScopeStrip, useSwipe } from "./Quick"
 import { MeetingPin } from "./Scrum"
 import { GarageHelp, TutorialStep } from "./Tutorial"
@@ -148,6 +149,7 @@ function PersonTag({ e }: { e: Employee }) {
 export function World() {
   const {
     g,
+    campaign,
     runtime,
     scene,
     tap,
@@ -166,10 +168,6 @@ export function World() {
     toast,
     dismissTip,
   } = useUI()
-  const {
-    campaign,
-    app: { simple },
-  } = useUI()
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<SceneUI>(null!)
   const [crew, showCrew] = useState(false)
@@ -179,10 +177,9 @@ export function World() {
   const [hiddenControls, setHiddenControls] = useState(false)
   const [previewOrbit, setPreviewOrbit] = useState(true)
   const [photo, setPhoto] = useState(true)
-  const [unavailable, fail] = useState(false)
-  const [counter, retry] = useState(0)
+  const [unavailable, setUnavailable] = useState(false)
   const canPreview =
-    !simple &&
+    !unavailable &&
     !panel &&
     !placement &&
     !quick &&
@@ -195,7 +192,7 @@ export function World() {
   const wide = canPreview && preview
   const rotate = wide ? previewOrbit : orbit
   view.current = {
-    orbit: rotate && !simple && !placement,
+    orbit: rotate && !placement,
     photo: wide && photo,
     overheadChanged: setTopDown,
     tap: wide
@@ -218,27 +215,27 @@ export function World() {
     setPosition: (x, y) => setPlacement((prev) => (prev ? { ...prev, x, y } : null)),
   }
   useLayoutEffect(() => {
+    if (unavailable) return
     const surface = canvas.current!
-    const recover = (e: Event) => {
-      e.preventDefault()
-      campaign.graphics(true)
+    const fail = () => {
+      runtime.pause()
+      void campaign.save()
+      setUnavailable(true)
     }
     try {
-      const current = new Office(surface, g.chapter, runtime.read, () => view.current, simple)
-      if (!simple) surface.addEventListener("webglcontextlost", recover)
+      const current = new Office(surface, g.chapter, runtime.read, () => view.current)
+      surface.addEventListener("webglcontextlost", fail)
       setTopDown(false)
       scene.current = current
-      fail(false)
       return () => {
-        surface.removeEventListener("webglcontextlost", recover)
+        surface.removeEventListener("webglcontextlost", fail)
         current.dispose()
         scene.current = null
       }
     } catch {
-      if (!simple) campaign.graphics(true)
-      else fail(true)
+      fail()
     }
-  }, [g.chapter, counter, scene, runtime, campaign, simple])
+  }, [g.chapter, unavailable, scene, runtime, campaign])
   useLayoutEffect(() => {
     scene.current?.panorama(wide)
     if (!wide) {
@@ -300,33 +297,30 @@ export function World() {
       data-preview={wide || undefined}
       data-hidden-controls={(wide && hiddenControls) || undefined}
     >
-      <canvas
-        key={g.chapter + "-" + counter + "-" + simple}
-        data-orbit={view.current.orbit || undefined}
-        data-overhead={topDown || undefined}
-        data-photo={(wide && photo && !topDown) || undefined}
-        tabIndex={simple ? undefined : 0}
-        data-mode={simple ? "2d" : "3d"}
-        ref={canvas}
-        aria-label={
-          wide && hiddenControls ? "Dotknij, by przywrócić sterowanie" : "Izometryczne biuro JanuszSoft"
-        }
-        title={
-          simple
-            ? "Przeciągnij, aby przesunąć. Przybliż kółkiem lub dwoma palcami."
-            : "Obrót i pochylenie prawym przyciskiem, z Shift lub strzałkami. Przybliż kółkiem lub dwoma palcami. T przełącza rzut z góry. Home przywraca widok."
-        }
-      />
+      {!unavailable && (
+        <canvas
+          key={g.chapter}
+          data-orbit={view.current.orbit || undefined}
+          data-overhead={topDown || undefined}
+          data-photo={(wide && photo && !topDown) || undefined}
+          tabIndex={0}
+          data-mode="3d"
+          ref={canvas}
+          aria-label={
+            wide && hiddenControls ? "Dotknij, by przywrócić sterowanie" : "Izometryczne biuro JanuszSoft"
+          }
+          title="Obrót i pochylenie prawym przyciskiem, z Shift lub strzałkami. Przybliż kółkiem lub dwoma palcami. T przełącza rzut z góry. Home przywraca widok."
+        />
+      )}
       <div className="world-ui">
-        {unavailable && (
-          <div className="webgl-error">
-            Przeglądarka nie uruchomiła widoku biura. Zamknij zbędne karty i spróbuj ponownie.
-            <button className="button yellow" onClick={() => retry((i) => i + 1)}>
+        {unavailable ? (
+          <Modal title="Nie udało się wyświetlić biura" className="webgl-error">
+            <p>Gra wymaga WebGL 2. Zamknij zbędne karty lub włącz przyspieszenie sprzętowe w przeglądarce.</p>
+            <button className="button yellow wide" onClick={() => setUnavailable(false)}>
               Spróbuj ponownie
             </button>
-          </div>
-        )}
-        {!unavailable && (
+          </Modal>
+        ) : (
           <>
             {marker && <MeetingPin />}
             {showOffers && (
@@ -465,7 +459,7 @@ export function World() {
                   <Maximize2 />
                 </IconButton>
               ))}
-            {!simple && (wide || placement || topDown) && (
+            {(wide || placement || topDown) && (
               <IconButton
                 className={"preview-mode top-view" + (canPreview ? " beside" : "")}
                 label="Widok z góry"
@@ -486,7 +480,7 @@ export function World() {
               <IconButton label="Oddal" onClick={() => scene.current?.zoom(1 / 1.3)}>
                 <Minus />
               </IconButton>
-              {!simple && !placement && (
+              {!placement && (
                 <IconButton
                   className="orbit"
                   label="Obracaj biuro"
