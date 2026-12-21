@@ -1,6 +1,6 @@
 import { furnitureSpec } from "../data/balance"
 import { book } from "./economy"
-import { grid, placed, placementError, resale } from "./grid"
+import { blockedTarget, grid, placed, placementError, resale } from "./grid"
 import { home } from "./motion"
 import { interruptBreaks } from "./needs"
 import { changeDesk, owner } from "./staff"
@@ -13,9 +13,9 @@ function release(g: Game, id: number, sale: boolean) {
     if (sale) user.desk = null
     if (user.activity === "desk") home(g, user)
   }
+  const map = grid(g)
   for (const e of g.staff) {
-    if ((e.activity === "meeting" && e.item === id) || (e.target !== null && !grid(g).walk.has(e.target)))
-      home(g, e)
+    if ((e.activity === "meeting" && e.item === id) || blockedTarget(map, e)) home(g, e)
   }
 }
 

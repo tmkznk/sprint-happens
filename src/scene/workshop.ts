@@ -250,15 +250,15 @@ export function jar(p: T.Group, x: number, y: number, z: number, scale = 1) {
   cylinder(g, 0, 0.419, 0, 0.109, 0.007, metal(0xb39c84), 0.12, 18)
 }
 export function hardwareShelf(p: T.Group, x: number, y: number) {
-  const f = group(p, x, y, 0.366)
-  box(f, 0, 0, 0, 2.127, 0.088, 0.48, oak(0xcc8044), 0.016)
+  const f = group(p, x, y, 0.321)
+  box(f, 0, 0, 0, 2.127, 0.088, 0.39, oak(0xcc8044), 0.016)
   for (const s of [-1, 1]) {
     const k = s * 0.698
-    bar(f, [k, -0.424, -0.197], [k, -0.052, -0.197], 0.027, carbon)
-    bar(f, [k, -0.34, -0.197], [k, -0.05, 0.121], 0.019, carbon)
+    bar(f, [k, -0.18, -0.152], [k, -0.052, -0.152], 0.027, carbon)
+    bar(f, [k, -0.167, -0.152], [k, -0.05, 0.121], 0.019, carbon)
   }
   for (let i = 0; i < 3; i++) jar(f, -0.186 + i * 0.401, 0.044, 0, 1.163 - 0.097 * i)
-  vine(f, -0.745, 0.047, 0.057, 0.653)
+  vine(f, -0.745, 0.044, 0.059, 0.653)
 }
 
 export function utility(p: T.Group, x1: number, x2: number, y: number) {

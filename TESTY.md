@@ -1,4 +1,4 @@
-# Sprawdzenie wydania 1.4.0
+# Testy Sprint Happens!
 
 ## Jak odtworzyć sprawdzenia
 
@@ -37,14 +37,26 @@ PW_OFFLINE=1 BOARD_ONLY=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run t
 PW_PORTABLE=1 PW_SCREEN=pocket BOT_LOG=1 npm run test:e2e -- route.spec.ts
 PW_PORTABLE=1 PW_SCREEN=desktop BOT_LOG=1 npm run test:e2e -- route.spec.ts
 PW_PORTABLE=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run test:e2e -- route.spec.ts
-npm test -- desk animation acting gestures viewport
+npm test -- clearance desk animation acting gestures viewport
 SHOTS=1 npm run test:e2e -- locations.spec.ts orbit.spec.ts viewport.spec.ts tutorial.spec.ts
 SERIES=72 npm run balance
 ```
 
 `BOARD_ONLY=1` wybiera kampanię z poziomu biura, `BOARD_ONLY=0` ścieżkę przez zakładki. Domyślnie sprawdzane są obie. `BOT_LOG=1` wypisuje zgodność po każdym rozliczeniu. `SHOTS=1` zapisuje obrazy pod `test-results/views` lub `test-results-webkit/views`. Kolejne uruchomienie dla tej samej przeglądarki i rozmiaru czyści jej katalog wyników. Dodatkowe rozmiary kampanii, `PW_SCREEN=pocket` (320 × 568) i `PW_SCREEN=desktop` (1280 × 720), dodają do numeru portu 2 i mają osobne katalogi wyników.
 
-## Wyniki
+## Sprawdzenie kolizji
+
+- [clearance.test.ts](tests/clearance.test.ts) mierzy wierzchołki widocznych brył Three.js. Sprawdza obrys pięciu rodzajów mebli po czterech obrotach, wyposażenie ścian i prześwit nad polami podłogi, drzwi i tarasu w trzech lokacjach. Pomija cienie, parę i poświaty.
+- Testy wykorzystują te same [sceny](tools/podglad/moments.json) co podgląd biur. Obejmują m.in. osiem sekund gestów przy tablicy, podnoszenie kubka po dojściu z boku, poduszkę między dwiema osobami oraz wstawanie i siadanie przy stoliku, biurku i stole konferencyjnym. Na trasie od stołu do ośmiu biurek i z powrotem co krok symulacji sprawdzamy odstępy między postaciami na różnych wysokościach.
+- [office.test.ts](tests/office.test.ts) sprawdza zakaz przechodzenia przez fotel, rezerwację obu końców kroku i wyjście z ciasnej wnęki. [vault.test.ts](tests/vault.test.ts) odtwarza dawne zapisy z osobą odciętą za fotelem i krokiem bezpośrednio między fotelami.
+
+Po zmianach przeszły 162 testy Vitest w 20 plikach, w tym 27 testów geometrii i ruchu w `clearance.test.ts`. W serii `SERIES=72 npm run balance` gracz testowy wygrał wszystkie 72 kampanie. Silnik odczytał 6 372 zapisy. Najdłuższy zaobserwowany odcinek drogi do tego samego celu wynosił 30 s. Bot sprawdza ruch co 10 s czasu gry, więc wynik jest dolną granicą czasu dojścia.
+
+W Chrome przeszło 66 scenariuszy Playwright. Dodatkowo kampania 3D z pliku `portable/Sprint Happens!.html` przy rozdzielczości 1280 × 720 i ziarnie 123 zakończyła się offline w 60. dniu. Wszystkie 61 rozliczeń, w tym jedno w garażu, zgadzało się ze stanem silnika. W `portable/Biura-3D.html` bez sieci otworzyły się wszystkie trzy lokacje.
+
+## Wyniki wydania 1.4.0 sprzed zmian w kolizjach
+
+Poniższe wyniki i [BALANS.csv](BALANS.csv) opisują pierwotne wydanie. Zmiana tras pracowników może wpływać na daty i wyniki finansowe kampanii.
 
 | Sprawdzenie | Wynik |
 | --- | --- |

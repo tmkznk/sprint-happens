@@ -21,7 +21,8 @@ vi.mock("../src/scene/kit", async (original) => ({
 function walkExample() {
   const { game } = newGame(52, 0)
   const e = game.staff[0]
-  e.target = at(2, 6)
+  // Cztery kroki wolnym przejściem obok biurka, bez siadania po drodze.
+  e.target = at(4, 5)
   e.activity = "floor"
   e.facing = 0
   return {
@@ -32,8 +33,8 @@ function walkExample() {
       const n = Math.floor(tick / TILE)
       const step = (tick + 1) % TILE
       e.moving = step
-      e.cell = at(2, 2 + n + (step ? 0 : 1))
-      e.next = step ? at(2, 3 + n) : null
+      e.cell = at(4, 1 + n + (step ? 0 : 1))
+      e.next = step ? at(4, 2 + n) : null
       return { fraction: distance * TILE - tick, time: 1 + distance * B.tile }
     },
   }
@@ -93,7 +94,7 @@ describe("Chód na podłodze biura", () => {
         const d = (i * 4) / count
         const { fraction, time } = place(d)
         const pose = cycle.advance(e, fraction, time)!
-        expect(pose.z).toBeCloseTo(2 + d, 5)
+        expect(pose.z).toBeCloseTo(1 + d, 5)
         expect(cycle.advance(e, 0, time)).toEqual(pose)
       }
       expect(cycle.advance(e, 0, 1 + 4 * B.tile)).toBe(null)
@@ -105,8 +106,8 @@ describe("Chód na podłodze biura", () => {
     const last = place(0.72)
     c.advance(e, last.fraction, last.time)
     const before = c.advance(e, place(0.995).fraction, 1 + 0.995 * B.tile)!
-    e.cell = at(2, 3)
-    e.next = at(3, 3)
+    e.cell = at(4, 2)
+    e.next = at(5, 2)
     e.moving = 1
     const after = c.advance(e, 0.02, 1 + 1.005 * B.tile)!
     expect(after.heading).toBeCloseTo(Math.PI / 2)

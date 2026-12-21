@@ -13,6 +13,7 @@ import {
   standing,
 } from "../src/engine/grid"
 import { aim, home, motion, resetMorning, startExit } from "../src/engine/motion"
+import { order } from "../src/engine/needs"
 import { employee, freeDesks, owner } from "../src/engine/staff"
 import type { Game, Furniture, Placement, Session } from "../src/engine/types"
 import { E, M } from "../src/engine/util"
@@ -70,6 +71,28 @@ describe("Biuro i zakupy", () => {
     const blocked = placementAt(g, { kind: "desk" }, at(2, 2))
     expect(placementError(g, blocked)).toBe("collision")
     expect(g.cash).toBe(15000)
+  })
+  it("nie pozwala wstawić fotela na żaden koniec rozpoczętego kroku", () => {
+    const g = newGame(12).game
+    g.chapter = 2
+    g.furniture = []
+    const e = employee(1)
+    g.staff = [e]
+    for (const f of [
+      { id: 1, kind: "desk", x: 5, y: 8, rotation: 0 },
+      { id: 2, kind: "table", x: 11, y: 1, rotation: 90 },
+    ] as const) {
+      const seat = seats(f)[0]
+      const neighbor = seat + 1
+      e.next = null
+      e.cell = neighbor
+      expect(placementError(g, f)).toBeUndefined()
+      e.next = seat
+      expect(placementError(g, f)).toBe("occupiedByPerson")
+      e.cell = seat
+      e.next = neighbor
+      expect(placementError(g, f)).toBe("occupiedByPerson")
+    }
   })
   it("budżet, sprzedaż 50%, darmowy ruch, poprawne klucze księgi", () => {
     const s = newGame(14)
@@ -184,6 +207,30 @@ function afterMeeting() {
 }
 
 describe("Ruch", () => {
+  it("omija pusty fotel, ale pozwala usiąść przy biurku i z niego odejść", () => {
+    const g = newGame(8).game
+    const desk = g.furniture[0]
+    const [seat] = seats(desk)
+    const e = employee(1)
+    e.cell = at(3, 6)
+    g.staff.push(e)
+    expect(order(g, e, { cell: seat })).toBe("unreachableTarget")
+    const goal = at(3, 8)
+    expect(order(g, e, { cell: goal })).toBeUndefined()
+    for (let i = 0; i < 24; i++) {
+      motion(g)
+      expect([e.cell, e.next]).not.toContain(seat)
+    }
+    expect(e.cell).toBe(goal)
+    expect(order(g, e, { item: desk.id })).toBeUndefined()
+    for (let i = 0; i < 4; i++) motion(g)
+    expect(e.cell).toBe(seat)
+    expect(e.facing).toBe(90)
+    expect(placementError(g, { ...desk, move: desk.id })).toBeUndefined()
+    expect(order(g, e, { cell: goal })).toBeUndefined()
+    for (let i = 0; i < 4; i++) motion(g)
+    expect(e.cell).toBe(goal)
+  })
   it("0,4 s na pole, obie komórki zajęte, brak drogi ma status", () => {
     const g = newGame(8).game
     const a = employee(1)
@@ -234,6 +281,26 @@ describe("Ruch", () => {
     }
     expect(e.cell).toBe(at(16, 4))
     expect(e.pathError).toBeNull()
+  })
+  it("wypuszcza osobę z wnęki przed fotelem nawet przy przeciwnym pierwszeństwie", () => {
+    const g = afterMeeting()
+    const waiting = employee(7)
+    const leaving = employee(16)
+    waiting.cell = at(6, 10)
+    waiting.desk = 7
+    leaving.cell = at(7, 10)
+    leaving.desk = 2
+    g.staff = [waiting, leaving]
+    for (const e of g.staff) home(g, e)
+    waiting.wait = 19
+    for (let i = 0; i < 180; i++) {
+      motion(g)
+      disjoint(g)
+      for (const e of g.staff) {
+        if (e.next !== null && grid(g).chairs.has(e.next)) expect(e.next).toBe(e.target)
+      }
+    }
+    for (const e of g.staff) expect(e.cell).toBe(e.target)
   })
   it("dwie pary idące naprzeciw w ciasnym przejściu po spotkaniu", () => {
     const g = afterMeeting()

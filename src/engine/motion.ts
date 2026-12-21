@@ -1,6 +1,17 @@
 import type { Activity, Cell, Employee, Game } from "./types"
 import { B, offices } from "../data/balance"
-import { at, adjacent, direction, distance, flood, grid, occupied, seats, type Grid } from "./grid"
+import {
+  at,
+  blockedTarget,
+  direction,
+  distance,
+  facingAt,
+  flood,
+  grid,
+  occupied,
+  seats,
+  type Grid,
+} from "./grid"
 import { E, ready, ticks, TILE } from "./util"
 
 export function aim(e: Employee, activity: Activity, target: Cell | null, item: number | null = null) {
@@ -18,7 +29,7 @@ export function home(g: Game, e: Employee) {
   const desk = g.furniture.find((f) => f.id === e.desk)
   if (desk) {
     aim(e, "desk", seats(desk)[0], desk.id)
-    if (ready(e)) e.facing = ((desk.rotation + 180) % 360) as Employee["facing"]
+    if (ready(e)) e.facing = facingAt(desk, e.cell!)
   } else {
     // Po zakończonej przerwie, nawet bez biurka, trzeba zwolnić miejsce.
     const from = e.next ?? e.cell,
@@ -53,13 +64,43 @@ export function enter(g: Game, e: Employee, cell: Cell) {
 export function spawnCell(g: Game) {
   const map = grid(g),
     busy = occupied(g.staff)
-  return [...flood(map, map.entry)].find(
+  return [...map.reachable].find(
     (c) =>
       distance(c, map.entry) <= B.entryRadius &&
       !busy.has(c) &&
       map.lanes.has(c) &&
       (map.floor.has(c) || c === map.entry || map.outdoor.has(c)),
   )
+}
+
+/** Dawniej przez pusty fotel można było wejść do odciętej wnęki.
+ * Przy odczycie takiej partii przenosimy tylko uwięzione osoby na
+ * najbliższe wolne przejście. Pozostałe kroki trwają bez zmian. */
+export function restoreAccess(g: Game) {
+  const map = grid(g)
+  for (const e of g.staff) {
+    if (e.cell === null) continue
+    const isolated = !map.reachable.has(e.cell)
+    if (isolated) {
+      const taken = occupied(g.staff)
+      const from = e.cell
+      const free = [...map.lanes].filter((c) => map.floor.has(c) && !taken.has(c))
+      const closest = free.sort((a, b) => distance(a, from) - distance(b, from))[0]
+      if (closest === undefined) return false
+      e.cell = closest
+    }
+    // Dawny krok między stykającymi się fotelami wyznaczamy ponownie
+    // przez przejście. Zachowujemy pole docelowe i przydział stanowiska.
+    if (
+      isolated ||
+      (e.next !== null && (!map.reachable.has(e.next) || !map.neighbors.get(e.cell)?.includes(e.next)))
+    ) {
+      e.next = null
+      e.moving = 0
+    }
+    if (blockedTarget(map, e)) home(g, e)
+  }
+  return true
 }
 
 const distances = new WeakMap<Grid, Map<Cell, Map<Cell, number>>>()
@@ -72,10 +113,12 @@ function field(map: Grid, to: Cell) {
   let result = fields.get(to)
   if (result) return result
   result = new Map<Cell, number>([[to, 0]])
-  for (const [cell, d] of result)
+  for (const [cell, d] of result) {
+    if (cell !== to && map.chairs.has(cell)) continue
     for (const n of map.neighbors.get(cell) ?? []) {
       if (!result.has(n)) result.set(n, d + 1)
     }
+  }
   fields.set(to, result)
   return result
 }
@@ -90,6 +133,7 @@ function route(map: Grid, from: Cell, to: Cell, blocked: (c: Cell) => boolean) {
   for (const c of seen) {
     for (const n of map.neighbors.get(c) ?? []) {
       if (seen.has(n) || blocked(n)) continue
+      if (n !== to && map.chairs.has(n)) continue
       if (protectedRoute && !map.lanes.has(n) && !map.seats.has(n)) continue
       const step = first.get(c) ?? n
       if (n === to) return step
@@ -116,6 +160,8 @@ function begin(e: Employee, to: Cell, busy: Map<Cell, Employee>) {
 
 /** Przy zatłoczonym przejściu wolne pole może być dopiero za kilkoma osobami.
  * Szukamy najkrótszego łańcucha ustępujących i ruszamy tylko ostatnią z nich.
+ * Gdy ktoś wychodzi z wnęki zakończonej fotelem, czasem cofnąć się musi
+ * ten, kto prosił o przejście. Zbiór odwiedzonych zapobiega zapętleniu.
  * Kolejny krok może nastąpić dopiero po zwolnieniu obu rezerwacji ruchu. */
 function makeRoom(
   g: Game,
@@ -127,7 +173,6 @@ function makeRoom(
   dist: Map<Cell, number>,
 ) {
   const canYield = (a: Employee) =>
-    a !== walker &&
     a.cell !== null &&
     a.next === null &&
     !finished.has(a.id) &&
@@ -139,6 +184,7 @@ function makeRoom(
     const from = a.cell!
     const free: Cell[] = []
     for (const c of map.neighbors.get(from)!) {
+      if (map.chairs.has(c)) continue
       const other = busy.get(c)
       if (!other) {
         if (map.lanes.has(c) || map.seats.has(c)) free.push(c)
@@ -159,18 +205,6 @@ function makeRoom(
   }
 }
 
-function faceItem(g: Game, e: Employee) {
-  if (e.item === null || !ready(e)) return
-  const f = g.furniture.find((item) => item.id === e.item)
-  if (!f) return
-  if (f.kind === "table") {
-    const positions = new Set(seats(f))
-    const neighbor = adjacent(e.cell!).find((c) => grid(g).objects.get(c) === f.id)
-    if (neighbor !== undefined) e.facing = direction(e.cell!, neighbor)
-    else if (!positions.has(e.cell!)) e.facing = at(f.x, f.y) > e.cell! ? 0 : 180
-  } else e.facing = ((f.rotation + 180) % 360) as Employee["facing"]
-}
-
 /** Zajęte są oba końce każdego ruchu. Dopiero po czwartej dziesiątej sekundy
  * zwalniamy źródło. Dodatkowe ustąpienie także rezerwuje dwa końce. */
 export function motion(g: Game) {
@@ -184,7 +218,10 @@ export function motion(g: Game) {
       e.next = null
       e.moving = 0
       finished.add(e.id)
-      faceItem(g, e)
+    }
+    if (e.item !== null && ready(e)) {
+      const f = g.furniture.find((item) => item.id === e.item)
+      if (f) e.facing = facingAt(f, e.cell!)
     }
     if (g.phase === "exit" && e.cell === map.entry && e.next === null) {
       e.cell = null
@@ -295,7 +332,7 @@ export function finishArrival(g: Game, movingIn = false) {
       : e.cell !== null && !reserved.has(e.cell) && pool.includes(e.cell)
         ? e.cell
         : (pool.find((c) => !reserved.has(c)) ??
-          [...map.walk].find((c) => !reserved.has(c) && !map.seats.has(c)))
+          [...map.reachable].find((c) => !reserved.has(c) && !map.seats.has(c)))
     if (cell !== undefined) {
       e.cell = cell
       reserved.add(cell)

@@ -1,6 +1,9 @@
 import "fake-indexeddb/auto"
 import { describe, it, expect } from "vitest"
 import { newGame, advance } from "../src/engine"
+import { at, grid, layoutValid, seats } from "../src/engine/grid"
+import { aim, home, motion } from "../src/engine/motion"
+import { order } from "../src/engine/needs"
 import { decode, encode, type Snapshot } from "../src/platform/schema"
 import { connect, NotOwner, STORE } from "../src/platform/vault"
 import { go, run, staffForStarter } from "./helpers"
@@ -23,6 +26,52 @@ function damage(name: string, key: string, value: unknown) {
   })
 }
 describe("Zapis i walidacja", () => {
+  it("wznawia zmianę biurka w garażu przez podłogę, także ze starego kroku między fotelami", () => {
+    const s = newGame(77, 0)
+    const g = s.game
+    const destination = { id: g.nextFurniture++, kind: "desk", x: 4, y: 2, rotation: 90 } as const
+    g.furniture = [...g.furniture, destination]
+    const e = g.staff[0]
+    expect(order(g, e, { item: destination.id })).toBeUndefined()
+    // Taką rezerwację można było zapisać przed rozdzieleniem foteli.
+    e.next = seats(destination)[0]
+    e.moving = 2
+    const restored = decode(encode({ session: s, story: null, delivery: null }))!.session.game
+    const worker = restored.staff[0]
+    expect(worker.next).toBeNull()
+    expect(worker.target).toBe(e.next)
+    expect(worker.desk).toBe(destination.id)
+    const { chairs } = grid(restored)
+    for (let i = 0; i < 16; i++) {
+      motion(restored)
+      if (worker.next !== null && chairs.has(worker.cell!)) expect(chairs.has(worker.next)).toBe(false)
+    }
+    expect(worker.cell).toBe(e.next)
+  })
+
+  it("odczytuje dawny zapis z wnęki za fotelem i nie pozwala ponownie w niej utknąć", () => {
+    const start = newGame(23)
+    const s = go(start, { type: "hire", id: start.game.market[0] })
+    const g = s.game
+    g.furniture = [{ id: 1, kind: "desk", x: 1, y: 2, rotation: 180 }]
+    const e = g.staff[0]
+    e.cell = seats(g.furniture[0])[0]
+    home(g, e)
+    const corner = at(1, 1)
+    expect(order(g, e, { cell: corner })).toBe("unreachableTarget")
+    e.cell = corner
+    aim(e, "floor", corner)
+    expect(layoutValid(1, g.furniture, g.staff)).toBe(false)
+    const restored = decode(encode({ session: s, story: null, delivery: null }))!.session.game
+    expect(restored.furniture).toEqual(g.furniture)
+    expect(restored.staff[0].cell).toBe(at(3, 1))
+    expect(grid(restored).lanes.has(restored.staff[0].cell!)).toBe(true)
+    expect(layoutValid(1, restored.furniture, restored.staff)).toBe(true)
+    // Całkowicie odcięte pole również wcześniej było niedozwolone.
+    g.furniture = [...g.furniture, { id: 2, kind: "plant", x: 3, y: 1, rotation: 0 }]
+    expect(decode(encode({ session: s, story: null, delivery: null }))).toBeNull()
+  })
+
   it("odrzuca złą wersję, uszkodzony tekst, niepoprawne pola oraz niespójne zależności", () => {
     const s = initial()
     const raw = encode(s)

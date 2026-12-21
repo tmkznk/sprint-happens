@@ -2,18 +2,7 @@ import * as T from "three"
 import { people } from "../data/copy"
 import { B, offices } from "../data/balance"
 import { DAY } from "../engine/util"
-import {
-  at,
-  distance,
-  dimensions,
-  footprint,
-  grid,
-  placed,
-  placementError,
-  seats,
-  xOf,
-  yOf,
-} from "../engine/grid"
+import { at, dimensions, footprint, grid, placed, placementError, seats, xOf, yOf } from "../engine/grid"
 import type { Game, Placement, Chapter, Furniture, Cell } from "../engine/types"
 import { controls, freeSlot, overlaps } from "./pins"
 import { Finish } from "./finish"
@@ -24,9 +13,11 @@ import { disposeObject } from "./kit"
 import { rendererFor, resolution, illuminate, daylight } from "./lights"
 import { updateDisplay } from "./display"
 import { taskLighting } from "./practicals"
-import { model, alignModel } from "./props"
+import { model, alignModel, updateChairs } from "./props"
+import type { ChairStep } from "./seat"
 import { Plan, simpleModel, simpleRoom } from "./plan"
 import { buildLocation, type Location } from "./rooms"
+import { updateDoors } from "./architecture"
 
 export type Hit = { person: number } | { item: number } | { cell: number } | { board: true } | null
 export interface FrameInfo {
@@ -46,7 +37,7 @@ export interface SceneUI {
   tap: (hit: Hit) => void
   setPosition: (x: number, y: number) => void
 }
-type Doll = ReturnType<typeof character>
+type Doll = ReturnType<typeof character> | ReturnType<Plan["createPerson"]>
 const flat = new T.PlaneGeometry(1, 1)
 function marker(p: T.Group, x: number, z: number, color: number, opacity: number, size = 0.954, h = 0.042) {
   const plane = new T.Mesh(
@@ -99,6 +90,7 @@ export class Office {
   private key?: T.DirectionalLight
   private room: Location
   private actors = new Map<number, Doll>()
+  private turns = new Map<Cell, ChairStep>()
   private items = new Map<number, { model: T.Group; source: Furniture }>()
   private stop: () => void
   private observer: ResizeObserver
@@ -345,7 +337,8 @@ export class Office {
       if (m) return ui.tap({ item: m.userData.id })
     }
     const cell = at(Math.round(hit.x), Math.round(hit.z))
-    const id = grid(g).objects.get(cell)
+    const map = grid(g)
+    const id = map.chairs.has(cell) ? map.seats.get(cell) : map.objects.get(cell)
     if (id !== undefined) return ui.tap({ item: id })
     const pin = this.view.project(this.room.notice)
     if (
@@ -354,7 +347,7 @@ export class Office {
     )
       return ui.tap({ board: true })
     if (person !== null) return ui.tap({ person })
-    if (grid(g).walk.has(cell)) return ui.tap({ cell })
+    if (map.walk.has(cell)) return ui.tap({ cell })
     ui.tap(null)
   }
   private refresh(g: Game) {
@@ -538,10 +531,16 @@ export class Office {
     if (playing && g.staff.some((e) => e.next !== null)) this.walkingUntil = now + 150
     this.refresh(g)
     if (!this.plan) this.updatePlacement(g, ui)
-    for (const e of g.staff)
-      this.actors.get(e.id)!.pose(g, e, fraction, time, ui.selected === e.id, this.reduced.matches)
+    this.turns.clear()
+    for (const e of g.staff) {
+      const step = this.actors
+        .get(e.id)!
+        .pose(g, e, fraction, time, ui.selected === e.id, this.reduced.matches)
+      if (step) this.turns.set(step.cell, step)
+    }
     if (!this.plan)
       for (const [id, f] of this.items) {
+        updateChairs(f.model, this.turns)
         if (f.source.kind === "desk") updateDisplay(f.model, id, g, this.reduced.matches ? 0 : time)
       }
     if (this.tracking !== null) {
@@ -562,14 +561,7 @@ export class Office {
       } else if (ui.selected === null || g.phase === "exit" || g.phase === "closed") this.release()
       else this.portrait = null
     }
-    for (const entry of this.room.doors) {
-      const open = g.staff.some(
-        (e) => e.cell !== null && (distance(e.cell, entry.cell) < 2 || e.next === entry.cell),
-      )
-      const target = open ? 1 : 0
-      entry.amount = T.MathUtils.lerp(entry.amount, target, playing ? 0.48 : 1)
-      entry.panel.position.x = -entry.amount * 1.011
-    }
+    updateDoors(this.room.doors, g.staff, playing)
     const dayFraction = Math.min(1, (g.tick + fraction) / DAY)
     const hours = B.fromHour + (B.toHour - B.fromHour) * dayFraction
     for (const clock of this.room.clocks) {

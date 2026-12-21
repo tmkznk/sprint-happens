@@ -72,15 +72,16 @@ function haircut(head: T.Group, p: Person, hue: number) {
           xx = s * Math.cos(a),
           zz = Math.sin(a)
         const end = n - 0.041 * Math.cos(i * 0.76) + i * (long ? 0.003 : 0.012)
-        const wave = long ? 0.041 * Math.sin(i * 1.3) : 0.011
-        const side = long ? xx * (0.357 + wave) : xx * 0.363
+        const wave = long ? 0.024 * Math.sin(i * 1.3) : 0.011
+        const side = long ? xx * (0.346 + wave) : xx * 0.363
+        const ends = long && zz < 0 ? 0.226 : 0.35
         const path: V3[] = [
           [s * 0.119, 0.275, zz * 0.182],
           [xx * 0.276, 0.221, zz * 0.296],
           [xx * 0.351, 0.069, zz * 0.337],
           [side, -0.125, zz * 0.36 + wave],
-          [xx * 0.354, end + 0.095, zz * 0.382 - wave],
-          [xx * 0.32, end + 0.03, zz * 0.379 + wave],
+          [xx * (long ? 0.326 : 0.346), end + 0.095, zz * ends - wave],
+          [xx * 0.32, end + 0.03, zz * ends + wave],
           [xx * (long ? 0.381 : 0.29), end - 0.027, zz * 0.305 + wave],
         ]
         cord(head, path, [0.053, 0.091, 0.083, 0.089, 0.092, 0.057, 0.004], i % 3 ? base : mid, 21, 9)
@@ -112,7 +113,9 @@ function haircut(head: T.Group, p: Person, hue: number) {
     return
   }
   if (cut === "kok" || cut === "kucyk") {
-    const tie = group(head, 0, cut === "kok" ? 0.328 : 0.194, -0.302)
+    // Upięcie pozostaje nad oparciem także przy obrocie głowy.
+    const tie = group(head, 0, cut === "kok" ? 0.328 : 0.194, cut === "kok" ? -0.207 : -0.225)
+    tie.scale.z = 0.74
     oval(tie, 0, 0, 0, 0.172, 0.158, 0.146, textile(id % 3 ? 0xb14759 : 0xfbb138))
     if (cut === "kok") {
       oval(tie, 0, 0.087, -0.035, 0.199, 0.17, 0.176, mid)
@@ -141,9 +144,9 @@ function haircut(head: T.Group, p: Person, hue: number) {
             [k, 0.051, -0.052],
             [k, 0.048, -0.157],
             [k, -0.073, -0.238],
-            [k * 1.14, -0.262, -0.217],
-            [k + 0.062, -0.409, -0.173],
-            [k + 0.108, -0.491, -0.236],
+            [k * 1.14, -0.262, -0.175],
+            [k + 0.062, -0.409, -0.114],
+            [k + 0.108, -0.491, -0.15],
           ],
           [0.026, 0.092, 0.081, 0.057, 0.046, 0.006],
           j % 2 ? base : mid,

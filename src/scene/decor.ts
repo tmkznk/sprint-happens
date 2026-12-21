@@ -231,7 +231,8 @@ function lightHalo(
   return glow
 }
 export function library(p: T.Group, x: number, y: number, w: number, tall = false) {
-  const g = group(p, x, y, 0.347)
+  const g = group(p, x, y, 0.325)
+  g.scale.z = 0.82
   const h = tall ? 1.734 : 1.074
   box(g, 0, 0, -0.159, w, h, 0.091, oak(0x764426))
   for (const s of [-1, 1])
@@ -262,7 +263,7 @@ export function library(p: T.Group, x: number, y: number, w: number, tall = fals
       box(g, u, y + 0.179, 0.269, 0.183, 0.062, 0.007, cream)
     }
   }
-  vine(g, -w * 0.5 + 0.17, h * 0.5 + 0.046, 0.05, 0.724)
+  vine(g, -w * 0.5 + 0.26, h * 0.5 + 0.034, 0.14, 0.724)
   if (!tall) {
     const k = w * 0.5 - 0.349
     cylinder(g, k, h * 0.5 + 0.079, 0.041, 0.197, 0.09, brass, 0.241, 24)
@@ -328,9 +329,9 @@ export function planning(p: T.Group, x: number) {
   box(g, 0, -0.951, 0.113, 2.52, 0.053, 0.172, metal(0x898273), 0.008)
   for (let i = 0; i < 2; i++)
     bar(g, [0.429 + i * 0.377, -0.897, 0.169], [0.741 + i * 0.377, -0.897, 0.169], 0.026, i ? ink : teal)
-  const shade = group(p, x, 3.603, 1.017)
-  shade.scale.set(0.86, 1, 0.81)
-  bar(shade, [0, 0.163, -1.127], [0, 0.163, 0.044], 0.046, iron)
+  const shade = group(p, x, 3.603, 1.49 / p.scale.z)
+  shade.scale.set(0.86, 1, 0.81 / p.scale.z)
+  bar(shade, [0, 0.163, -1.79], [0, 0.163, 0.044], 0.046, iron)
   bar(shade, [0, 0.197, 0], [0, 0.064, 0], 0.09, brass)
   loft(
     shade,

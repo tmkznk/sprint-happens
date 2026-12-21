@@ -1,6 +1,6 @@
 import * as T from "three"
-import { at } from "../engine/grid"
-import type { Cell } from "../engine/types"
+import { at, distance } from "../engine/grid"
+import type { Cell, Employee } from "../engine/types"
 import { bake, bar, box, group, oval, panel, pattern, shape, white, cream, texture } from "./kit"
 import { upright } from "./sculpt"
 import { metal, oak, stone } from "./surfaces"
@@ -9,6 +9,21 @@ export interface Door {
   cell: Cell
   panel: T.Group
   amount: number
+}
+
+/** Rezerwacja przejścia ma pierwszeństwo przed animacją, również po
+ * wczytaniu gry i przy pominięciu klatek na wyższej prędkości. */
+export function updateDoors(doors: Door[], staff: Employee[], playing: boolean) {
+  for (const door of doors) {
+    const crossing = staff.some((e) => e.cell === door.cell || e.next === door.cell)
+    const near = staff.some(
+      (e) =>
+        (e.cell !== null && distance(e.cell, door.cell) === 1) ||
+        (e.next !== null && distance(e.next, door.cell) === 1),
+    )
+    door.amount = crossing ? 1 : T.MathUtils.lerp(door.amount, near ? 1 : 0, playing ? 0.48 : 1)
+    door.panel.position.x = -door.amount * 1.12
+  }
 }
 export type Gap = { x: number; w: number; bottom: number; top: number }
 const iron = 0x28414a
@@ -221,7 +236,10 @@ export function glass(p: T.Group, x: number, y: number, z: number, w: number, h:
 /** Skrzydło znajduje się w płaszczyźnie lokalnej XY. Przesuwa się w bok
  * razem z klamką, wypełnieniem i pionowymi szprosami. */
 export function door(p: T.Group, x: number, z: number, doors: Door[], h: number, entry = false) {
-  const slider = group(p)
+  // Skrzydło wjeżdża obok ściany wraz z dwiema klamkami. Przy wejściu
+  // prowadnica jest na zewnątrz, poza zasięgiem regału i plakatów.
+  const slider = group(p, 0, 0.03, entry ? -0.442 : 0.225)
+  if (entry) slider.scale.x = 1.16
   const frame = entry ? 0x176161 : 0x244550
   const depth = entry ? 0.131 : 0.066
   for (const s of [-1, 1]) {
@@ -258,15 +276,22 @@ export function door(p: T.Group, x: number, z: number, doors: Door[], h: number,
     pane.material.depthWrite = true
   } else glass(slider, 0, h / 2, 0, 0.859, h - 0.134)
   for (const s of [-1, 1]) {
-    box(p, s * 0.546, h / 2, entry ? 0.07 : 0, 0.084, h + 0.034, entry ? 0.233 : 0.128, frame, 0.014)
+    box(p, s * 0.551, h / 2, entry ? -0.058 : 0, 0.084, h + 0.034, entry ? 0.484 : 0.128, frame, 0.014)
     const y = entry ? 1.046 : h * 0.58
+    if (entry && s === 1) {
+      // Uchwyt od strony prowadnicy jest wpuszczony w skrzydło.
+      box(slider, 0.426, y, 0.078, 0.102, 0.253, 0.027, brass, 0.012)
+      box(slider, 0.426, y, 0.093, 0.054, 0.181, 0.012, frame, 0.006)
+      continue
+    }
     const side = s * (depth * 0.5 + 0.023)
     box(slider, 0.452, y, side, 0.086, 0.205, 0.034, 0x39464d, 0.009)
     bar(slider, [0.452, y, side], [0.452, y, side + s * 0.073], 0.028, brass)
     if (entry) oval(slider, 0.452, y, side + s * 0.071, 0.055, 0.062, 0.047, brass)
     else bar(slider, [0.451, y, side + s * 0.068], [0.329, y, side + s * 0.068], 0.022, brass)
   }
-  box(p, 0, h + 0.033, entry ? 0.05 : 0, 1.184, 0.106, entry ? 0.24 : 0.113, frame, 0.017)
+  // Niska przegroda nie może mieć poprzeczki na wysokości klatki piersiowej.
+  if (entry) box(p, 0, h + 0.053, -0.058, 1.184, 0.106, 0.484, frame, 0.017)
   bake(slider)
   doors.push({ cell: at(x, z), panel: slider, amount: 0 })
 }

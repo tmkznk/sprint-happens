@@ -2,6 +2,7 @@ import { z } from "zod"
 import { B, cardRules, eventRules, terms } from "../data/balance"
 import { people } from "../data/copy"
 import { distance, layoutValid } from "../engine/grid"
+import { restoreAccess } from "../engine/motion"
 import { techRoles, type Game, type Session } from "../engine/types"
 import { CHUNK, DAY, E, FIX, M, PP, TEST, TILE, ticks } from "../engine/util"
 
@@ -200,7 +201,8 @@ function coherent(g: Game) {
   if ((g.result === "won" || g.result === "lost") && g.phase !== "settled") return false
   const furnishings = [...g.furniture, ...g.storage]
   if (!unique(ids(furnishings)) || furnishings.some((f) => f.id >= g.nextFurniture)) return false
-  if (!layoutValid(g.chapter, g.furniture, g.staff)) return false
+  if (!layoutValid(g.chapter, g.furniture, g.staff) && !layoutValid(g.chapter, g.furniture, g.staff, true))
+    return false
   const all = [...g.projects, ...g.archive]
   if (
     !unique(ids(all)) ||
@@ -263,7 +265,7 @@ export function decode(raw: unknown): Snapshot | null {
     if (!r.success) return null
     const data = r.data,
       g = data.session.game
-    if (!coherent(g)) return null
+    if (!coherent(g) || !restoreAccess(g)) return null
     if (data.delivery !== null && !g.archive.some((d) => d.id === data.delivery)) return null
     if (
       data.story !== null &&

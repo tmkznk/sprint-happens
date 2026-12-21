@@ -20,7 +20,7 @@ import type { OfficeCamera } from "./camera"
 import { poseAt } from "./character"
 import { gait, walkCycle, weightShift } from "./stride"
 import type { SceneUI } from "./office"
-import type { Location } from "./rooms"
+import { northWindows, type Location } from "./rooms"
 
 const ink = "#1e4051",
   wood = "#d38b56",
@@ -75,7 +75,7 @@ export class Plan {
       root.visible = e.cell !== null
       if (!root.visible) return cycle.clear()
       const frame = poseAt(g, e, fraction, true)
-      const move = cycle.advance(e, fraction, time)
+      const move = cycle.advance(e, fraction, time, g)
       const { x, z } = move ?? frame
       const sitting = frame.sitting && !move
       root.position.set(x, 0, z)
@@ -85,7 +85,7 @@ export class Plan {
         x,
         z,
         sitting,
-        rot: move?.heading ?? frame.rot,
+        rot: move?.heading ?? (frame.sofa ? frame.rot + Math.PI : frame.rot),
         phase: move?.phase ?? 0,
         strength: reduced ? 0 : (move?.strength ?? 0),
       })
@@ -160,7 +160,7 @@ export class Plan {
     this.disc(a, b, s * 0.47, s * 0.15, "#12384737")
     this.box(x, z, 0.56 * size, 0.56 * size, 0.02, 0.43 * size, "#763e32", "#c86a3b", "#a85136")
     for (let i = 0; i < 5; i++) {
-      const offset = (i - 2) * 0.21
+      const offset = (i - 2) * 0.131
       this.disc(
         a + s * offset,
         b - s * (0.58 + 0.22 * Math.cos(offset * 4)),
@@ -216,14 +216,17 @@ export class Plan {
       this.box(2.5, z + 0.43, 9.9, 0.13, 0.43, 0.09, light)
     }
     const back = ch ? "#ffebc1" : "#e08356"
-    this.box((w - 1) / 2, 0.38, w - 1.6, 0.24, 0, 2.77, ink, back)
-    this.box(0.38, (d - 1) / 2, 0.24, d - 1.6, 0, 2.77, ink, green, ch ? "#63b4ad" : "#d9724a")
-    const windows = ch === 0 ? [4.64] : ch === 1 ? [2.8, 10.4] : [3, 8.5, 17.4]
-    for (const x of windows) {
-      const width = ch ? 3 : 2
-      this.box(x, 0.526, width, 0.1, 0.84, 1.47, ink, ink)
+    this.box((w - 1) / 2, 0.04, w - 1, 0.24, 0, 2.77, ink, back)
+    const entry = o.doors[0][1]
+    for (const [a, b] of [
+      [0, entry - 0.5],
+      [entry + 0.5, d - 1],
+    ])
+      this.box(0.04, (a + b) / 2, 0.24, b - a, 0, 2.77, ink, green, ch ? "#63b4ad" : "#d9724a")
+    for (const { x, w: width } of northWindows[ch]) {
+      this.box(x, 0.188, width, 0.1, 0.84, 1.47, ink, ink)
       for (let i = -1; i <= 1; i++) {
-        const pane = [x + (width * i) / 3, 0.599, width / 3 - 0.08, 0.051, 0.937, 1.27] as const
+        const pane = [x + (width * i) / 3, 0.264, width / 3 - 0.08, 0.051, 0.937, 1.27] as const
         // Wytnij otwór w narysowanej już ścianie i pokaż to samo niebo co nad dachem.
         this.ctx.save()
         this.ctx.globalCompositeOperation = "destination-out"
@@ -231,14 +234,14 @@ export class Plan {
         this.ctx.restore()
         this.box(...pane, white, "#90d6dc11")
       }
-      this.box(x, 0.68, width + 0.1, 0.44, 0.8, 0.123, white)
+      this.box(x, 0.315, width + 0.1, 0.32, 0.8, 0.123, white)
     }
     if (!ch) {
-      this.box(1.94, 0.671, 2.39, 0.45, 1.97, 0.16, light)
+      this.box(1.94, 0.315, 2.39, 0.32, 1.97, 0.16, light)
       for (let j = 0; j < 4; j++)
-        this.box(1.2 + j * 0.39, 0.663, 0.3, 0.28, 2.13, 0.37, white, j % 2 ? green : ink)
+        this.box(1.2 + j * 0.39, 0.315, 0.3, 0.28, 2.13, 0.37, white, j % 2 ? green : ink)
       for (let j = 0; j < 4; j++)
-        this.box(0.542, 1.07 + j * 0.58, 0.065, 0.244, 1.37, 0.68, ink, ink, j % 2 ? light : ink)
+        this.box(0.205, 1.07 + j * 0.58, 0.065, 0.244, 1.37, 0.68, ink, ink, j % 2 ? light : ink)
     } else {
       const cut = ch === 1 ? 5 : 6
       for (let x = 1; x < w - 1; x++) {
@@ -247,10 +250,10 @@ export class Plan {
       for (const [x, ,] of o.rooms.slice(2))
         this.box(x - 1, cut / 2, 0.27, cut - 0.34, 0, 1.2, ink, "#367878", "#7bb3b4")
       const z = o.doors[0][1] - 2.24
-      this.box(0.52, z, 0.15, 2.41, 1.03, 1.48, light, wood, "#c77d45")
+      this.box(0.247, z, 0.15, 2.41, 1.03, 1.48, light, wood, "#c77d45")
       for (let i = 0; i < 8; i++)
         this.box(
-          0.613,
+          0.34,
           z - 0.828 + (i % 4) * 0.517,
           0.025,
           0.435,
@@ -267,10 +270,10 @@ export class Plan {
         (e) => e.cell !== null && (distance(e.cell, at(x, z)) < 2 || e.next === at(x, z)),
       )
       this.box(x, z, 1.012, 1.012, 0, 0, wood)
-      if (!x) this.box(0.528, z, 0.195, 1, 0, 2.19, ink, ink, open ? "#143349" : green)
+      if (!x) this.box(0.04, z, 0.24, 1, 2.19, 0.58, ink, green, ch ? "#63b4ad" : "#d9724a")
       if (!open)
-        this.box(x || 0.655, z, x ? 1 : 0.11, x ? 0.09 : 0.925, 0, x ? 0.711 : 2.08, light, green, ink)
-      if (!x && !open) this.box(0.73, z, 0.12, 0.622, 1.08, 0.7, ink, green, "#a4d7de")
+        this.box(x || 0.075, z, x ? 1 : 0.11, x ? 0.09 : 0.925, 0, x ? 0.711 : 2.18, light, green, ink)
+      if (!x && !open) this.box(0.15, z, 0.05, 0.622, 1.08, 0.7, ink, green, "#a4d7de")
     }
     for (let i = 0; i < 3; i++) this.plant(w - 1.87 - i * 1.14, d - 1.259, 0.65)
   }
@@ -313,7 +316,7 @@ export class Plan {
       "#15334226",
     )
     if (f.kind === "plant") {
-      this.plant(x, z, 1.35)
+      this.plant(x, z, 1)
       return
     }
     if (f.kind === "coffee") {
@@ -391,8 +394,8 @@ export class Plan {
       c.lineTo(a, b)
       c.stroke()
     }
-    const turned = e.facing === 180 || e.facing === 90
-    const dir = e.facing === 270 || e.facing === 180 ? 1 : -1
+    const turned = Math.sin(pose.rot) + Math.cos(pose.rot) < 0
+    const dir = Math.sin(pose.rot) > Math.cos(pose.rot) ? 1 : -1
     const job = jobFor(
       g,
       e,

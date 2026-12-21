@@ -12,7 +12,6 @@ import {
   pattern,
   ring,
   shape,
-  teal,
   texture,
   white,
   gold,
@@ -20,7 +19,7 @@ import {
   TAU,
 } from "./kit"
 import { bush, pine, planter } from "./garden"
-import { oak, metal, glaze, turf, stone, rubber, surfaceMaterial } from "./surfaces"
+import { oak, metal, glaze, turf, stone, surfaceMaterial } from "./surfaces"
 
 type Floor = "garage" | "oak" | "honey" | "deck" | "carpet" | "slate" | "kitchen"
 const colors = {
@@ -32,7 +31,7 @@ const colors = {
   slate: ["#baaf98", "#c4b8a7", "#cbc1b2", "#c5b7a4", "#bbaea1"],
   kitchen: ["#e5d3b1", "#e4d7ba", "#efdcbc", "#e9d8bd", "#e4d4bd"],
 }
-export function flooring(p: T.Group, room: readonly number[], style: Floor) {
+export function flooring(p: T.Group, room: readonly number[], style: Floor, entrance = false) {
   const [x, z, w, d] = room
   const garage = style === "garage",
     deck = style === "deck"
@@ -78,6 +77,13 @@ export function flooring(p: T.Group, room: readonly number[], style: Floor) {
           }
         }
       }
+    }
+    // Wycieraczka jest wpuszczona w podest, równo z powierzchnią desek.
+    if (entrance) {
+      c.fillStyle = "#2d594d"
+      c.fillRect(W - 1.24 * px, 0.058 * px, 1.22 * px, 0.89 * px)
+      c.fillStyle = "#147e7e"
+      for (let i = 0; i < 11; i++) c.fillRect(W - (1.16 - i * 0.102) * px, 0.11 * px, 0.036 * px, 0.78 * px)
     }
     for (let n = 0; n < w * d * 64; n++) {
       c.fillStyle = n % 2 ? "rgba(255,247,219,.21)" : "rgba(76,51,43,.07)"
@@ -126,8 +132,10 @@ function meadow(p: T.Group, w: number, d: number, chapter: Chapter) {
   box(land, cx, -0.655, cz, w + 0.94, 0.614, d + 0.94, 0x243f43, 0.231)
   box(land, cx, -0.445, cz, w + 0.971, 0.155, d + 0.972, 0x385d54, 0.074)
   box(land, cx, -0.316, cz, w + 0.986, 0.231, d + 0.988, turf(0x7d9a39), 0.104)
-  box(land, cx, -0.153, cz, w - 1.54, 0.252, d - 1.533, stone(0xac7153), 0.038)
-  box(land, cx, -0.066, cz, w - 1.561, 0.128, d - 1.547, oak(0xb67845), 0.039)
+  // Cokół sięga pod osie elewacji. Drewniana opaska odróżnia pas
+  // pod wyposażeniem ścian od pól dostępnych dla gracza.
+  box(land, cx, -0.153, cz, w - 0.76, 0.252, d - 0.76, stone(0xac7153), 0.038)
+  box(land, cx, -0.066, cz, w - 0.78, 0.128, d - 0.78, oak(0xb67845), 0.039)
   for (const x of [-0.365, w - 0.623]) {
     grassPatch(land, x, cz, 0.974, d + 0.802, Math.round(x * 157))
   }
@@ -145,9 +153,14 @@ function meadow(p: T.Group, w: number, d: number, chapter: Chapter) {
 }
 
 function terrace(p: T.Group, ch: 1 | 2) {
-  const off = ch - 1
+  const { outdoor, ashtray } = offices[ch]
+  const [landing, deck] = outdoor
   const iron = metal(0x28414b)
-  for (const area of offices[ch].outdoor) {
+  // Osobny cokół pod skrzynką przy wejściu, poza polami tarasu.
+  const planterX = landing[0] + (landing[2] - 1) / 2
+  box(p, planterX, -0.461, landing[1] - 1, landing[2], 0.521, 1, 0x2a4b50, 0.072)
+  planter(p, planterX, landing[1] - 1, landing[2] - 0.06)
+  for (const area of outdoor) {
     const [x, z, width, depth] = area
     box(p, x + width / 2 - 0.5, -0.363, z + depth / 2 - 0.5, width, 0.708, depth, 0x2a4b50, 0.096)
     box(
@@ -161,31 +174,40 @@ function terrace(p: T.Group, ch: 1 | 2) {
       oak(0x9f653d),
       0.036,
     )
-    flooring(p, area, "deck")
+    flooring(p, area, "deck", area === landing)
   }
-  const fence = (x: number, z: number, w: number, turn: number) => {
-    const rail = group(p, x, 0, z, turn)
+  // Słupki stoją na osobnej belce za krawędzią pól. Oba narożniki
+  // należą do przedniego odcinka, więc nie dublujemy tam słupków.
+  const rim = 0.08
+  const fence = (x: number, z: number, w: number, side: boolean) => {
+    const rail = group(p, x, 0, z, side ? -Math.PI / 2 : 0)
     const n = Math.ceil(w)
-    for (let j = 0; j <= n; j++) {
+    const beam = (y: number, height: number, depth: number, color: number, bevel: number) => {
+      const center = side ? (w - depth) / 2 : w / 2
+      box(rail, center, y, 0, side ? w : w + depth, height, depth, oak(color), bevel)
+    }
+    beam(-0.09, 0.196, 2 * rim, 0x9f653d, 0.011)
+    for (let j = 0; j < (side ? n : n + 1); j++) {
       const k = (w * j) / n
       box(rail, k, 0.338, 0, 0.07, 0.698, 0.072, iron, 0.012)
       box(rail, k, 0.048, 0, 0.128, 0.081, 0.13, iron, 0.013)
     }
     for (const y of [0.218, 0.467]) bar(rail, [0, y, 0], [w, y, 0], 0.014, metal(0x979987))
-    box(rail, w / 2, 0.699, 0, w + 0.089, 0.089, 0.133, oak(0xb87543), 0.029)
+    beam(0.699, 0.089, 0.133, 0xb87543, 0.029)
   }
-  fence(-2.427, 9.592 + off, 7.833, -Math.PI / 2)
-  fence(7.43, 14.57 + off, 2.853, -Math.PI / 2)
-  fence(-2.43, 17.425 + off, 9.86, 0)
-  const bin = group(p, 7, 0, 17 + off)
+  const left = deck[0] - 0.5 - rim
+  const right = deck[0] + deck[2] - 0.5 + rim
+  const front = deck[1] + deck[3] - 0.5 + rim
+  fence(left, landing[1] - 0.5 + rim, landing[3] + deck[3], true)
+  fence(right, deck[1] - 0.5 + rim, deck[3], true)
+  fence(left, front, right - left, false)
+  const bin = group(p, ashtray[0], 0, ashtray[1])
   cylinder(bin, 0, 0.455, 0, 0.242, 0.871, iron, 0.27, 20)
   cylinder(bin, 0, 0.91, 0, 0.273, 0.112, metal(0xbcbbb0), 0.288, 22)
   cylinder(bin, 0, 0.973, 0, 0.22, 0.031, ink, 0.221, 18)
   ring(bin, 0, 0.991, 0, 0.204, 0.014, metal(0x7f9596)).rotation.x = Math.PI / 2
   bar(bin, [0.061, 0.994, -0.111], [-0.074, 0.994, 0.038], 0.028, white)
   bar(bin, [-0.074, 0.994, 0.038], [-0.126, 0.994, 0.087], 0.029, 0xcf7742)
-  box(p, -1.123, 0.022, 10 + off, 1.219, 0.035, 1.374, rubber(0x2d594d), 0.014)
-  for (let j = 0; j < 11; j++) box(p, -1.641 + j * 0.102, 0.041, 10 + off, 0.036, 0.014, 1.271, teal)
 }
 // Drobne igły stopniowo znikają z pierwszego planu przy niskiej kamerze.
 // Alpha hash zachowuje poprawną kolejność gałązek i koron w buforze głębokości.
@@ -206,7 +228,7 @@ function treeVisibility(g: T.Group) {
 }
 export function landscaping(root: T.Group, chapter: Chapter, w: number, d: number) {
   const g = meadow(root, w, d, chapter)
-  const edge = w - 1.45
+  const edge = w - 1
   const east = group(root),
     west = group(root)
   if (chapter === 0) {
@@ -217,38 +239,37 @@ export function landscaping(root: T.Group, chapter: Chapter, w: number, d: numbe
         g,
         0.778 + i * 0.922,
         -0.087,
-        6.126,
+        6.458,
         0.906,
         0.183,
-        1.097,
+        0.875,
         stone([0xb4a59a, 0xb9ae9f, 0xc0ad9d][i % 3]),
         0.024,
       )
     }
-    box(g, 3.535, 0.026, 5.575, 6.098, 0.037, 0.086, metal(0x474446))
+    box(g, 3.535, 0.026, 5.942, 6.098, 0.037, 0.086, metal(0x474446))
     for (const x of [0.41, 6.557]) {
-      box(g, x, 0.388, 5.646, 0.214, 1.141, 0.256, metal(0x263e48), 0.016)
-      box(g, x, 0.977, 5.646, 0.238, 0.052, 0.281, metal(0x38545f), 0.011)
+      box(g, x, 0.388, 6.247, 0.214, 1.141, 0.256, metal(0x263e48), 0.016)
+      box(g, x, 0.977, 6.247, 0.238, 0.052, 0.281, metal(0x38545f), 0.011)
       for (let j = 0; j < 3; j++)
-        box(g, x, 0.209 + j * 0.221, 5.785, 0.21, 0.103, 0.015, glaze(gold)).rotation.z = 0.145
+        box(g, x, 0.209 + j * 0.221, 6.381, 0.21, 0.103, 0.015, glaze(gold)).rotation.z = 0.145
     }
     for (let j = 0; j < 3; j++) {
-      pine(east, 7.23 + 0.14 * (j % 2), 0.872 + j * 1.352, [2.278, 1.62, 1.074][j], 0.43 * j)
+      pine(east, edge + 0.78, 0.872 + j * 1.352, [2.278, 1.62, 1.074][j], 0.43 * j)
     }
     for (const [x, z, size] of [
-      [-0.31, 5.405, 0.66],
-      [-0.39, 3.039, 0.669],
-      [7.013, 5.795, 0.679],
-      [7.189, 6.283, 0.779],
-      [6.606, 6.604, 0.611],
-      [-0.442, 1.35, 0.67],
-      [1.6, -0.38, 0.575],
+      [-0.631, 5.97, 0.64],
+      [-0.631, 2.979, 0.669],
+      [7.635, 5.606, 0.679],
+      [7.455, 6.605, 0.779],
+      [-0.611, 1.35, 0.67],
+      [1.6, -0.65, 0.575],
     ]) {
       bush(g, x, z, size)
     }
-    for (let i = 0; i < 6; i++) bush(g, 7.29, 1.487 + i * 0.73, 0.43, -0.195, i % 2 === 0)
+    for (let i = 0; i < 6; i++) bush(g, 7.45, 1.487 + i * 0.73, 0.43, -0.195, i % 2 === 0)
     for (const x of [0.147, 2.513, 4.736, 5.189, 6.237])
-      bush(g, x, -0.389, 0.492 + pattern(x, 32) * 0.279, -0.206, x !== 5.189)
+      bush(g, x, -0.66, 0.492 + pattern(x, 32) * 0.279, -0.206, x !== 5.189)
     for (const [x, z, r] of [
       [7.533, 5.785, 0.226],
       [6.269, 6.718, 0.17],
@@ -259,14 +280,13 @@ export function landscaping(root: T.Group, chapter: Chapter, w: number, d: numbe
       oval(g, x, -0.198, z, r, r * 0.747, r * 0.914, stone(0xac9277))
   } else {
     terrace(g, chapter)
-    for (let j = 0; j < 3; j++) pine(west, -0.539, 1.04 + j * 1.85, 2.64 - 0.42 * j, 1.44 * j)
-    for (let j = 0; j < 3; j++) pine(east, w - 0.671, 1.189 + 1.77 * j, 2.346 - 0.28 * j, 0.71 * j)
-    for (let i = 0; i < 4; i++)
-      planter(g, edge + 0.417, [2.18, 5.79, d - 6.089, d - 2.84][i], 2.425, -Math.PI / 2)
-    for (let i = 0; i < Math.floor((w - 8) / 1.32); i++) bush(g, 8.35 + i * 1.281, d - 0.945, 0.83)
-    for (let j = 0; j < 5; j++) bush(g, -0.479, 2 + j * 1.332, 0.912)
-    for (let j = 0; j < 4; j++) bush(g, edge + 0.855, 4.729 + j * 2.489, 0.894)
-    planter(g, -1.196, 9.571 + chapter - 1, 2.217)
+    for (let j = 0; j < 3; j++) pine(west, -0.78, 1.04 + j * 1.85, 2.64 - 0.42 * j, 1.44 * j)
+    for (let j = 0; j < 3; j++) pine(east, edge + 0.78, 1.189 + 1.77 * j, 2.346 - 0.28 * j, 0.71 * j)
+    // Pierwszy odcinek rabaty zajmują sosny. Skrzynki stoją za pniami.
+    for (const z of [6.6, (6.6 + d - 2.7) / 2, d - 2.7]) planter(g, edge + 0.591, z, 2.05, -Math.PI / 2)
+    for (let i = 0; i < Math.floor((w - 8) / 1.32); i++) bush(g, 8.35 + i * 1.281, d - 0.28, 0.83)
+    for (let j = 0; j < 5; j++) bush(g, -0.733, 2 + j * 1.332, 0.912)
+    for (const z of [0.411, 3.923, d - 1.028]) bush(g, edge + 0.66, z, 0.64)
   }
   bake(g)
   bake(east)

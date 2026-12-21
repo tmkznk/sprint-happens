@@ -23,9 +23,11 @@ export interface Grid {
   outdoor: Set<Cell>
   smoke: Cell[]
   walk: Set<Cell>
+  reachable: Set<Cell>
   lanes: Set<Cell>
   objects: Map<Cell, number>
   seats: Map<Cell, number>
+  chairs: Set<Cell>
   neighbors: Map<Cell, Cell[]>
 }
 const base = offices.map((o) => {
@@ -57,6 +59,17 @@ function rotatePoint(f: Furniture, [x, y]: readonly number[]) {
   }
 }
 export const seats = (f: Furniture) => furnitureSpec[f.kind].use.map((p) => rotatePoint(f, p))
+const hasChairs = (f: Furniture) => f.kind === "desk" || f.kind === "table"
+
+/** Kierunek przy meblu zależy od miejsca, także gdy pracownik już na nim
+ * stał w chwili wydania polecenia i nie zrobił ostatniego kroku. */
+export function facingAt(f: Furniture, cell: Cell): Rotation {
+  if (f.kind !== "table") return ((f.rotation + 180) % 360) as Rotation
+  const { w } = dimensions(f)
+  if (xOf(cell) < f.x) return 270
+  if (xOf(cell) >= f.x + w) return 90
+  return yOf(cell) < f.y ? 0 : 180
+}
 export const standing = (f: Furniture) =>
   f.kind === "table" ? furnitureSpec.table.stand.map((p) => rotatePoint(f, p)) : []
 export const makeFurniture = (chapter: Chapter): Furniture[] =>
@@ -66,21 +79,36 @@ function build(chapter: Chapter, items: Furniture[]): Grid {
   const layout = base[chapter],
     walk = new Set([...layout.floor, ...layout.doors, ...layout.outdoor])
   const objects = new Map<Cell, number>(),
-    use = new Map<Cell, number>()
+    use = new Map<Cell, number>(),
+    chairs = new Set<Cell>()
   for (const f of items) {
     for (const c of footprint(f)) {
       walk.delete(c)
       objects.set(c, f.id)
     }
-    for (const c of seats(f)) use.set(c, f.id)
+    for (const c of seats(f)) {
+      use.set(c, f.id)
+      if (hasChairs(f)) chairs.add(c)
+    }
   }
   const neighbors = new Map<Cell, Cell[]>()
   for (const cell of walk)
     neighbors.set(
       cell,
-      adjacent(cell).filter((c) => walk.has(c)),
+      // Nawet przy zmianie stanowiska najpierw trzeba wyjść na podłogę.
+      adjacent(cell).filter((c) => walk.has(c) && !(chairs.has(cell) && chairs.has(c))),
     )
-  const map = { ...layout, walk, objects, seats: use, neighbors, lanes: new Set<Cell>() }
+  const map = {
+    ...layout,
+    walk,
+    objects,
+    seats: use,
+    chairs,
+    neighbors,
+    lanes: new Set<Cell>(),
+    reachable: new Set<Cell>(),
+  }
+  map.reachable = flood(map, map.entry)
   // Po zajęciu wszystkich stanowisk korytarze nadal mają łączyć drzwi
   // i co najmniej jednego sąsiada każdego miejsca korzystania.
   map.lanes = flood(map, map.entry, new Set(use.keys()))
@@ -115,31 +143,44 @@ export function flood(map: Grid, from: Cell, skip: Set<Cell> = new Set()) {
   const result = new Set<Cell>()
   if (!map.walk.has(from) || skip.has(from)) return result
   result.add(from)
-  for (const c of result) for (const d of map.neighbors.get(c)!) if (!skip.has(d)) result.add(d)
+  for (const c of result) {
+    // Fotel jest końcem drogi, a nie skrótem przez stanowisko.
+    if (c !== from && map.chairs.has(c)) continue
+    for (const d of map.neighbors.get(c)!) if (!skip.has(d)) result.add(d)
+  }
   return result
 }
-function clearAccess(map: Grid, staff: Employee[]) {
+/** Wolno czekać na zajmowanym już fotelu, np. w kolejce po kawę.
+ * Nowa trasa do fotela wymaga polecenia skorzystania z tego stanowiska. */
+export function blockedTarget(map: Grid, e: Employee) {
+  const c = e.target
+  if (c === null) return false
+  return (
+    !map.reachable.has(c) ||
+    (map.chairs.has(c) && map.seats.get(c) !== e.item && c !== e.cell && c !== e.next)
+  )
+}
+
+function clearAccess(map: Grid, staff: Employee[], accessible = map.reachable) {
   // Traktujemy wszystkie obowiązkowe miejsca jako jednocześnie zajęte.
   const path = map.lanes
   if (map.doors.some((c) => !path.has(c))) return false
   for (const seat of map.seats.keys()) {
     if (!map.floor.has(seat) || !map.walk.has(seat) || !adjacent(seat).some((c) => path.has(c))) return false
   }
-  const accessible = flood(map, map.entry)
   return staff.every(
     (e) => (e.cell === null || accessible.has(e.cell)) && (e.next === null || accessible.has(e.next)),
   )
 }
-export function layoutValid(chapter: Chapter, items: Furniture[], staff: Employee[]) {
-  const map = build(chapter, items)
+export function layoutValid(chapter: Chapter, items: Furniture[], staff: Employee[], legacy = false) {
+  const map = grid({ chapter, furniture: items })
+  const accessible = legacy ? flood({ ...map, chairs: new Set() }, map.entry) : map.reachable
   return (
     items.every(
       (f) =>
         footprint(f).every((c) => map.floor.has(c) && map.objects.get(c) === f.id) &&
         seats(f).every((c) => map.seats.get(c) === f.id),
-    ) &&
-    clearAccess(map, staff) &&
-    Array.from(occupied(staff).keys()).every((c) => map.walk.has(c))
+    ) && clearAccess(map, staff, accessible)
   )
 }
 export function placementError(g: Game, p: Placement): Refusal | undefined {
@@ -171,6 +212,8 @@ export function placementError(g: Game, p: Placement): Refusal | undefined {
     return "collision"
   const busy = occupied(g.staff)
   if (area.some((c) => busy.has(c))) return "occupiedByPerson"
+  if (hasChairs(f) && seats(f).some((c) => busy.has(c) && map.seats.get(c) !== f.id))
+    return "occupiedByPerson"
   const next = build(g.chapter, [...g.furniture.filter((v) => v.id !== p.move), f])
   if (!clearAccess(next, g.staff)) return "blocksAccess"
 }

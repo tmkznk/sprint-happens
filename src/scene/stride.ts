@@ -1,7 +1,7 @@
 import * as T from "three"
 import { B } from "../data/balance"
-import type { Employee, Cell } from "../engine/types"
-import { xOf, yOf } from "../engine/grid"
+import type { Employee, Cell, Game } from "../engine/types"
+import { grid, xOf, yOf } from "../engine/grid"
 import { TILE } from "../engine/util"
 
 const TAU = Math.PI * 2
@@ -31,6 +31,11 @@ export const stepLength = 0.8
 const contact = 0.59
 const heel = -0.134,
   toeTip = 0.259
+
+// Przy obrocie fotela pracownik podpiera się palcami obu stóp.
+export function toeLift(angle: number) {
+  return toeTip * Math.sin(angle) + sole * (Math.cos(angle) - 1)
+}
 
 /** phase to część cyklu lewej i prawej nogi w zakresie 0..1. Podłoże
  * dotyka najpierw pięty, potem całej podeszwy, a przy odbiciu palców.
@@ -84,11 +89,21 @@ export function weightShift(phase: number, strength: number) {
 }
 
 export type Walk = {
+  from: Cell
+  to: Cell
+  progress: number
   x: number
   z: number
   phase: number
   strength: number
   heading: number
+}
+
+function blocked(g: Game, cell: Cell) {
+  const map = grid(g)
+  return (
+    !map.walk.has(cell) || map.chairs.has(cell) || g.staff.some((a) => a.cell === cell || a.next === cell)
+  )
 }
 
 /** Ruch trwa cztery tyknięcia, a w ostatnim pole jest już zajęte.
@@ -99,23 +114,27 @@ export function walkCycle() {
     destination: Cell | null = null
   let completed = 0,
     lastF = 0,
+    turn = false,
     lastTime = -Infinity
   function clear() {
     source = destination = null
     completed = lastF = 0
+    turn = false
     lastTime = -Infinity
   }
-  function advance(e: Employee, fraction: number, time: number): Walk | null {
+  function advance(e: Employee, fraction: number, time: number, g?: Game): Walk | null {
     if (time < lastTime || time - lastTime > B.tile * 1.1) clear()
-    const moving = e.next !== null
+    const { cell, next } = e
+    const moving = next !== null && cell !== null
     if (moving) {
-      if (source !== e.cell || destination !== e.next) {
-        completed = destination === e.cell ? completed + 1 : 0
+      if (source !== cell || destination !== next) {
+        turn = source !== null && destination === cell && cell - source !== next - cell
+        completed = destination === cell ? completed + 1 : 0
         lastF = 0
-        source = e.cell
-        destination = e.next
+        source = cell
+        destination = next
       }
-    } else if (destination !== e.cell) clear()
+    } else if (destination !== cell) clear()
     if (source === null || destination === null) return null
     // Na pauzie i podczas obracania kamery może wrócić ta sama klatka.
     // Nie cofamy wtedy już postawionej stopy o resztę tyknięcia.
@@ -132,13 +151,24 @@ export function walkCycle() {
     const dx = xOf(destination) - x,
       dz = yOf(destination) - z
     const distance = completed + f
+    // Długi wykrok sięga poza pole. Przy przeszkodzie skracamy go tak jak
+    // przy zatrzymaniu, bez zmiany tempa marszu ani rezerwacji w symulacji.
+    const step = destination - source
+    const behind = completed > 0 && (turn || (g && blocked(g, source - step)))
+    const ahead = g && blocked(g, destination + step)
     const start = T.MathUtils.smoothstep(distance, 0, 0.39)
-    const stop = destination === e.target ? 1 - T.MathUtils.smoothstep(f, 0.59, 1) : 1
+    const stop = 1 - T.MathUtils.smoothstep(f, 0.59, 1)
+    const short = 0.41
+    const departure = behind ? T.MathUtils.lerp(short, 1, T.MathUtils.smoothstep(f, 0, 0.39)) : 1
+    const arrival = destination === e.target ? stop : ahead ? T.MathUtils.lerp(short, 1, stop) : 1
     return {
+      from: source,
+      to: destination,
+      progress: f,
       x: x + dx * f,
       z: z + dz * f,
       phase: (0.25 + distance / (2 * stepLength)) % 1,
-      strength: start * stop,
+      strength: start * departure * arrival,
       heading: Math.atan2(dx, dz),
     }
   }
@@ -157,7 +187,7 @@ export function posture(root: T.Group) {
     lastTime = -1
     start = -2
   }
-  function blend(x: number, z: number, yaw: number, t: number, sitting: boolean) {
+  function blend(x: number, z: number, yaw: number, t: number, sitting: boolean, sofa = false) {
     const dt = t - lastTime
     const moving = lastTime >= 0 && dt >= 0 && dt < 0.32
     if (moving && dt > 0 && sitting !== wasSeated) {
@@ -168,9 +198,23 @@ export function posture(root: T.Group) {
     const weight = T.MathUtils.smoothstep(t - start, 0, sitting ? 0.314 : 0.247)
     target.set(x, 0, z)
     if (weight < 1) {
-      root.position.lerpVectors(previous, target, weight)
+      // Stolik stoi między miejscami na kanapie. Obracamy się w przejściu
+      // i wsuwamy prosto na siedzisko. Przy wstawaniu kolejność jest odwrotna.
+      const turn = sofa
+        ? sitting
+          ? T.MathUtils.smoothstep(weight, 0, 0.61)
+          : T.MathUtils.smoothstep(weight, 0.39, 1)
+        : weight
+      root.position.lerpVectors(previous, target, turn)
+      if (sofa) {
+        const axis = Math.abs(Math.sin(sitting ? yaw : fromAngle)) > 0.5 ? "x" : "z"
+        const slide = sitting
+          ? T.MathUtils.smoothstep(weight, 0.32, 1)
+          : T.MathUtils.smoothstep(weight, 0, 0.68)
+        root.position[axis] = T.MathUtils.lerp(previous[axis], target[axis], slide)
+      }
       const delta = yaw - fromAngle
-      root.rotation.y = fromAngle + Math.atan2(Math.sin(delta), Math.cos(delta)) * weight
+      root.rotation.y = fromAngle + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn
     } else {
       root.position.copy(target)
       if (!sitting && moving && t > 0) {

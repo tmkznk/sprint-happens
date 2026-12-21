@@ -1,7 +1,7 @@
 import * as T from "three"
 import { shirt } from "../data/labels"
 import type { Employee, Game, Person } from "../engine/types"
-import { seats, xOf, yOf } from "../engine/grid"
+import { facingAt, grid, xOf, yOf } from "../engine/grid"
 import { ready, TILE } from "../engine/util"
 import { jobFor } from "../engine/work"
 import { bake, bar, box, cream, cylinder, gold, group, ink, navy, oval, ring, shadow, white } from "./kit"
@@ -9,8 +9,8 @@ import { breakMotion, breakProps } from "./breaks"
 import { portrait, shade, skin, studioPhones } from "./portrait"
 import { cord, loft } from "./sculpt"
 import { denim, metal, rubber, skinTone, textile } from "./surfaces"
-import { femur, shin, gait, legPose, posture, sole, walkCycle, weightShift } from "./stride"
-import { deskPose, station } from "./seat"
+import { femur, shin, gait, legPose, posture, sole, toeLift, walkCycle, weightShift } from "./stride"
+import { chairStep, conferenceTop, deskPose, sofaPose, station } from "./seat"
 
 /** Punkt logiczny pozostaje na polu dostępu. Dopiero po dotarciu pracownik siada. */
 export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
@@ -22,10 +22,13 @@ export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
   const drink = arrival && e.activity === "coffee",
     smoking = arrival && e.activity === "smoke"
   const meeting = arrival && e.activity === "meeting"
-  const f = arrival ? g.furniture.find((f) => f.id === e.item) : undefined
-  const chair = meeting && f && seats(f).includes(e.cell)
-  const sitting = !!(desk || sofa || chair)
-  let rot = (-e.facing * Math.PI) / 180
+  // Przy zablokowanym wyjściu zostajemy na fotelu do pierwszego kroku.
+  const map = grid(g)
+  const chair = !walking && map.chairs.has(e.cell)
+  const item = chair ? map.seats.get(e.cell) : arrival ? e.item : null
+  const f = item != null ? g.furniture.find((f) => f.id === item) : undefined
+  const sitting = desk || sofa || chair
+  let rot = (-(f ? facingAt(f, e.cell) : e.facing) * Math.PI) / 180
   let x = xOf(e.cell),
     z = yOf(e.cell)
   if (e.next !== null) {
@@ -33,13 +36,13 @@ export function poseAt(g: Game, e: Employee, fraction: number, flat = false) {
     x += (xOf(e.next) - x) * f
     z += (yOf(e.next) - z) * f
   }
-  if (desk && f && !flat) {
-    const seated = deskPose(f)
+  if (f && ((chair && f.kind === "desk") || desk || sofa) && !flat) {
+    const seated = sofa ? sofaPose(f, e.cell) : deskPose(f)
     x = seated.x
     z = seated.z
     rot = seated.rot
   } else if (desk || sofa) {
-    const shift = desk ? 0.431 : flat ? 1.393 : 1.5
+    const shift = desk ? 0.431 : 1.393
     x += Math.sin(rot) * shift
     z += Math.cos(rot) * shift
     if (sofa && f) {
@@ -283,13 +286,14 @@ function arm(pivot: T.Group, s: number, clothing: ReturnType<typeof outfit>) {
     hint = new T.Vector3(),
     axis = new T.Vector3()
   // Układ dwuczłonowy. Dłonie pozostają przy klawiszach, kubku albo na stole.
-  function reach(x: number, y: number, z: number, roll: number, first = -1, second = -1) {
+  function reach(x: number, y: number, z: number, roll: number, table?: number, first = -1, second = -1) {
     const wrist = hand.position.set(x, y, z),
       start = shoulder.position
     delta.subVectors(wrist, start)
     const d = Math.min(0.631, Math.max(0.15, delta.length()))
     delta.normalize()
-    hint.set(s * 0.41, -1, -0.38)
+    // Łokcie podczas gestów pozostają po naszej stronie krawędzi fotela.
+    hint.set(s * (first >= 0 ? 0.41 : 0.15), -1, -0.38)
     hint.addScaledVector(delta, -hint.dot(delta)).normalize()
     const upper = 0.307,
       lower = 0.331
@@ -298,6 +302,12 @@ function arm(pivot: T.Group, s: number, clothing: ReturnType<typeof outfit>) {
       .copy(start)
       .addScaledVector(delta, along)
       .addScaledVector(hint, Math.sqrt(Math.max(0.001, upper * upper - along * along)))
+    // Rękaw też musi przejść nad krawędzią blatu. Podnosimy łokieć,
+    // zachowując położenie palców na klawiaturze lub stole.
+    if (table !== undefined) {
+      const clearance = table + 0.105 + forearm.position.z * Math.sin(pivot.rotation.x)
+      forearm.position.y = Math.max(forearm.position.y, clearance / Math.cos(pivot.rotation.x))
+    }
     axis.subVectors(forearm.position, start)
     shoulder.scale.y = axis.length() / upper
     shoulder.quaternion.setFromUnitVectors(down, axis.normalize())
@@ -414,17 +424,21 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
     phase: number,
     strength: number,
     load: ReturnType<typeof weightShift>,
+    raised: number,
   ) {
     const step = gait(phase, s, strength)
     const forward = step.front
-    const foot = T.MathUtils.lerp(forward, (rest ? 0.418 : 0.524) + 0.029 * s, seated)
+    // Cofnięte stopy mijają kółka po obu stronach przedniej nogi fotela.
+    const tiltFoot = 0.49 * raised
+    const foot =
+      T.MathUtils.lerp(forward, (rest ? 0.418 : 0.524) + 0.029 * s, seated) + (0.117 - 0.027 * s) * raised
     hip.position.x = s * 0.132 + load.shift
     hip.position.z = s * load.hipLead
-    const down = pivot.position.y + hip.position.y - sole - 0.004 - step.lift
+    const down = pivot.position.y + hip.position.y - sole - 0.004 - step.lift - toeLift(tiltFoot)
     contact.visible = seated < 1
     contact.position.z = forward + 0.062
     contact.material.opacity = 0.33 * (1 - seated) * (1 - T.MathUtils.smoothstep(step.lift, 0.001, 0.17))
-    const sideways = (0.006 + 0.009 * seated) * s - load.shift
+    const sideways = (0.006 + 0.009 * seated + 0.034 * raised) * s - load.shift
     const tilt = Math.atan2(sideways, down)
     const angles = legPose(foot - hip.position.z, Math.hypot(down, sideways))
     hip.rotation.set(angles.hip, 0, tilt, "ZXY")
@@ -432,7 +446,7 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
     // Cofnięcie obrotu uda i podudzia utrzymuje podeszwę poziomo,
     // a ruch samej kostki odpowiada za przetoczenie buta.
     ankle.rotation.set(-angles.hip - angles.knee, 0, -tilt, "XYZ")
-    ankle.rotateX(step.toe)
+    ankle.rotateX(step.toe + tiltFoot)
   }
   return move
 }
@@ -456,17 +470,20 @@ export function character(p: Person) {
   const label = new T.Vector3()
   const transfer = posture(root)
   const cycle = walkCycle()
+  let onSofa = false
   function pose(g: Game, e: Employee, fraction: number, seconds: number, selected: boolean, reduced = false) {
     root.visible = e.cell !== null
     if (e.cell === null) {
+      onSofa = false
       transfer.clear()
       cycle.clear()
       return
     }
     const anchor = poseAt(g, e, fraction)
     const time = reduced ? 0 : seconds
-    const walk = cycle.advance(e, fraction, seconds)
-    const { x, z } = walk ?? anchor
+    const walk = cycle.advance(e, fraction, seconds, g)
+    const swivel = walk && chairStep(g, walk)
+    const { x, z } = swivel ?? walk ?? anchor
     const { rot } = anchor
     const desk = !walk && anchor.desk,
       sofa = !walk && anchor.sofa
@@ -482,21 +499,32 @@ export function character(p: Person) {
     if (phones) phones.visible = desk
     const typing = desk && ["code", "test", "repair", "coordinate", "design"].includes(job)
     const t = time + e.id * 0.357
-    const pause = drink || smoking ? breakMotion(drink ? "coffee" : "smoke", time, e.id) : null
     const reading = typing ? T.MathUtils.smoothstep(Math.sin(t * 1.55), 0.55, 0.941) : 0
     const explain = meeting ? Math.max(0, Math.sin(1.61 * t + e.id * 0.62)) ** 3 : 0
-    const heading = walk?.heading ?? (sofa ? rot + Math.PI : drink ? rot + 0.96 : smoking ? 0.65 : rot)
-    const seated = transfer.blend(x, z, heading, time, sitting)
+    const heading = walk?.heading ?? (sofa ? rot + Math.PI : drink ? rot + 0.25 : smoking ? 0.65 : rot)
+    if (sitting) onSofa = sofa
+    if (swivel) {
+      transfer.clear()
+      root.position.set(x, 0, z)
+      root.rotation.y = swivel.heading
+    }
+    const seated = swivel?.seated ?? transfer.blend(x, z, heading, time, sitting, onSofa)
+    if (!seated) onSofa = false
+    // Najpierw obrót po dojściu z boku, potem wysunięcie dłoni.
+    // Inaczej kubek zatacza łuk przez sąsiednie stanowisko.
+    const aligned = Math.cos(root.rotation.y - heading) > 0.9997
+    const pause = (drink || smoking) && aligned ? breakMotion(drink ? "coffee" : "smoke", time, e.id) : null
+    const tuck = T.MathUtils.smoothstep(seated, 0, swivel ? 0.18 : 0.4)
     const phase = walk?.phase ?? 0
-    const strength = reduced ? 0 : (walk?.strength ?? 0) * (1 - seated)
+    const strength = reduced || swivel ? 0 : (walk?.strength ?? 0) * (1 - seated)
     const load = weightShift(phase, strength)
     floorShadow.visible = !sitting
     marker.visible = halo.visible = selected
-    pelvis.position.y = T.MathUtils.lerp(load.height, sofa ? 0.67 : 0.648, seated)
+    pelvis.position.y = T.MathUtils.lerp(load.height, onSofa ? 0.67 : 0.648, seated)
     pivot.position.set(load.shift, 0.004 * Math.sin(t * 2.64) + 0.012 * (pause?.inhale ?? 0), 0)
     pivot.rotation.x =
-      T.MathUtils.lerp(0.047 * strength, sofa ? -0.15 : typing ? 0.067 - 0.033 * reading : 0, seated) +
-      0.137 * Math.sin(seated * Math.PI)
+      T.MathUtils.lerp(0.047 * strength, onSofa ? -0.065 : typing ? 0.067 - 0.033 * reading : 0, seated) +
+      (swivel ? 0 : 0.137 * Math.sin(seated * Math.PI))
     pivot.rotation.z = 0.354 * load.shift
     pivot.rotation.y = load.shoulder
     head.rotation.x =
@@ -511,8 +539,9 @@ export function character(p: Person) {
     const blink = (time + e.id * 0.429 + 0.73) % 3.86
     eyes.scale.y = time && blink < 0.115 ? 0.09 + (0.91 * Math.abs(blink - 0.0575)) / 0.0575 : 1
     const wrist = props.animate(pause, time, head, reduced)
+    const height = pelvis.position.y + pivot.position.y
     for (const { s, reach } of arms) {
-      if (typing && seated > 0.62) {
+      if (typing && seated > 0.94) {
         const tempo = t * 17.28 + s * 1.88
         const first = Math.max(0, Math.sin(tempo)) ** 2 * (1 - reading)
         const second = Math.max(0, Math.sin(tempo * 0.89 + 1.45)) ** 3 * (1 - reading)
@@ -536,34 +565,36 @@ export function character(p: Person) {
         )
         // Wysokość dłoni wynika z położenia klawiszy i bieżącego pochylenia tułowia.
         const level = station.top + 0.15 + 0.017 * (1 - Math.max(first, second)) + 0.02 * mouse
-        const localY =
-          (level - pelvis.position.y - pivot.position.y + z * Math.sin(pivot.rotation.x)) /
-          Math.cos(pivot.rotation.x)
-        reach(s * x, localY, z, s * 0.036, first * (1 - mouse), second * (1 - mouse))
+        const localY = (level - height + z * Math.sin(pivot.rotation.x)) / Math.cos(pivot.rotation.x)
+        reach(s * x, localY, z, s * 0.036, station.top - height, first * (1 - mouse), second * (1 - mouse))
       } else if (s === 1 && pause) reach(wrist.x, wrist.y, wrist.z, drink ? 1.18 : 0.98)
-      else if (meeting) {
+      else if (meeting && aligned && (!sitting || seated > 0.94)) {
         const wave = s === (e.id % 2 === 0 ? 1 : -1) ? explain : 0
-        const side = s * (0.203 + 0.029 * Math.cos(e.id + s) + wave * 0.137)
+        const side = s * (0.203 + 0.029 * Math.cos(e.id + s) + wave * 0.103)
         if (sitting)
           reach(
             side,
-            0.351 + wave * 0.28,
+            conferenceTop.top - height + 0.09 + wave * 0.28,
             0.638 - 0.034 * Math.sin(e.id * 0.56 + s) - wave * 0.173,
             s * wave * 1.171,
+            conferenceTop.top - height,
           )
-        else reach(side, 0.224 + wave * 0.316, 0.395 + 0.075 * Math.sin(t + s), s * (0.451 + wave * 0.586))
-      } else if (sitting)
-        reach(s * (sofa ? 0.197 : 0.179), sofa ? 0.024 : 0.105, sofa ? 0.291 : 0.336, s * 0.27)
-      else
+        else reach(side, 0.224 + wave * 0.316, 0.323 + 0.039 * Math.sin(t + s), s * (0.451 + wave * 0.586))
+      } else
         reach(
-          s * 0.327,
-          -0.167 + 0.061 * load.arm ** 2 - 0.019 * s * load.arm,
-          0.087 - s * load.arm * 0.214,
-          s * 1.197,
+          s * T.MathUtils.lerp(0.327, onSofa ? 0.197 : 0.16, tuck),
+          T.MathUtils.lerp(
+            -0.167 + 0.061 * load.arm ** 2 - 0.019 * s * load.arm,
+            onSofa ? 0.024 : 0.106,
+            tuck,
+          ),
+          T.MathUtils.lerp(0.087 - s * load.arm * 0.214, onSofa ? 0.291 : 0.247, tuck),
+          s * T.MathUtils.lerp(1.197, 0.27, tuck),
         )
     }
-    for (const move of legs) move(seated, sofa, phase, strength, load)
+    for (const move of legs) move(seated, onSofa, phase, strength, load, swivel?.raised ?? 0)
     label.set(root.position.x, pelvis.position.y + pivot.position.y + 1.414, root.position.z)
+    return swivel
   }
   return { root, pose, label }
 }

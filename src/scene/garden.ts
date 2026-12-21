@@ -2,6 +2,7 @@ import * as T from "three"
 import { group, box, cylinder, oval, pattern, shape, bar, TAU, white, gold, cream, shadow } from "./kit"
 import { loft, cord } from "./sculpt"
 import { leafTone, veinedLeaf, glaze, oak, stone, type Color } from "./surfaces"
+import { limitSpread } from "./clearance"
 
 const greens = [0x72a13c, 0x88af32, 0x377644, 0x5f9a35, 0x416e37, 0x92b42d, 0x98b737]
 const olive = [0x557c3b, 0x80a445, 0x639f39, 0x3f7b36, 0x376b46, 0x76a640]
@@ -116,10 +117,19 @@ function pot(p: T.Group, color: Color) {
     )
   }
 }
-export function leafy(p: T.Group, x: number, y: number, z: number, size: number, color: Color = cream) {
+export function leafy(
+  p: T.Group,
+  x: number,
+  y: number,
+  z: number,
+  size: number,
+  color: Color = cream,
+  spread?: number,
+) {
   const g = group(p, x, y, z)
   g.scale.setScalar(size)
   pot(g, color)
+  const leaves = new T.Group()
   const count = size > 0.66 ? 22 : 14
   const lush = size > 0.66
   for (let i = 0; i < count; i++) {
@@ -132,7 +142,7 @@ export function leafy(p: T.Group, x: number, y: number, z: number, size: number,
     const tip = high - 0.048
     if (lush)
       cord(
-        g,
+        leaves,
         [
           [0.024 * Math.sin(a), 0.449, 0.04 * Math.cos(a)],
           [tx * 0.36, 0.48 + (tip - 0.48) * 0.7, tz * 0.36],
@@ -143,11 +153,11 @@ export function leafy(p: T.Group, x: number, y: number, z: number, size: number,
         6,
         5,
       )
-    else bar(g, [0, 0.44, 0], [tx, tip, tz], 0.011, 0x6a9939)
+    else bar(leaves, [0, 0.44, 0], [tx, tip, tz], 0.011, 0x6a9939)
     const l = (0.338 + pattern(5, i) * 0.226) * (1 - 0.32 * zeta)
     const color0 = greens[(i * 3 + Math.floor(x * 27) + 231) % greens.length]
     blade(
-      g,
+      leaves,
       tx,
       tip,
       tz,
@@ -160,16 +170,22 @@ export function leafy(p: T.Group, x: number, y: number, z: number, size: number,
       true,
     )
   }
+  if (spread !== undefined) limitSpread(leaves, spread / size, spread / size)
+  g.add(leaves)
   return g
 }
-export function vine(p: T.Group, x: number, y: number, z: number, size = 0.5) {
+/** Z przodu pędy spływają tuż za krawędzią półki. Z tyłu liście
+ * kończą się przed licem ściany, także na listwach i przy szybie. */
+export function vine(p: T.Group, x: number, y: number, z: number, size: number, clearance = 0.18) {
   const g = group(p, x, y, z)
-  g.scale.setScalar(size)
+  const depth = Math.min(size, clearance / 0.316)
+  g.scale.set(size, size, depth)
   pot(g, 0xb85f35)
+  const crown = new T.Group()
   for (let j = 0; j < 13; j++) {
     const a = j * 2.39996
     blade(
-      g,
+      crown,
       0,
       0.465,
       0,
@@ -182,11 +198,15 @@ export function vine(p: T.Group, x: number, y: number, z: number, size = 0.5) {
       true,
     )
   }
+  limitSpread(crown, Infinity, clearance / depth)
+  g.add(crown)
+  const trailing = group(g)
+  trailing.scale.z = 0.45 / depth
   for (let j = 0; j < 5; j++) {
     const h = 0.68 + 0.28 * (j % 3) + 0.48 * pattern(j, 2)
     const dx = (j - 2) * 0.185
     cord(
-      g,
+      trailing,
       [
         [0, 0.47, 0],
         [dx * 0.7, 0.628, 0.163],
@@ -203,7 +223,7 @@ export function vine(p: T.Group, x: number, y: number, z: number, size = 0.5) {
     for (let i = 0; i < 10; i++) {
       const t = i / 9
       blade(
-        g,
+        trailing,
         (i === 0 ? 0 : dx) + 0.06 * Math.sin(t * 7),
         0.583 - (0.53 + h) * t,
         i === 0 ? 0.12 : 0.386,
@@ -241,23 +261,27 @@ export function blossoms(
   const g = group(p, x, y, z)
   g.scale.setScalar(size)
   pot(g, shade)
+  const leaves = new T.Group()
   for (let i = 0; i < 10; i++) {
     const a = i * 2.4
-    blade(g, 0, 0.472, 0, a, 0.417, 0.126, pattern(i, 4) * 0.55 - 0.16, 0.23, olive[i % 6], true)
+    blade(leaves, 0, 0.472, 0, a, 0.417, 0.126, pattern(i, 4) * 0.55 - 0.16, 0.23, olive[i % 6], true)
   }
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4,
       h = 0.862 + pattern(i, 7) * 0.305,
       tx = 0.313 * Math.sin(a),
       tz = 0.288 * Math.cos(a)
-    bar(g, [0, 0.443, 0], [tx, h, tz], 0.015, 0x648f37)
-    flower(g, tx, h, tz, 0.193, a, warm)
+    bar(leaves, [0, 0.443, 0], [tx, h, tz], 0.015, 0x648f37)
+    flower(leaves, tx, h, tz, 0.193, a, warm)
   }
+  limitSpread(leaves, Infinity, (z - 0.2) / size)
+  g.add(leaves)
   return g
 }
 export function pine(p: T.Group, x: number, z: number, h: number, twist: number) {
   const g = group(p, x, -0.195, z, twist)
-  g.scale.setScalar(h)
+  const width = Math.min(1.69, h)
+  g.scale.set(width, h, width)
   cylinder(g, 0, 0.432, 0, 0.024, 0.873, oak(0x754533), 0.066)
   for (let j = 0; j < 7; j++) {
     const y = 0.265 + j * 0.117
@@ -358,7 +382,7 @@ export function bush(p: T.Group, x: number, z: number, size: number, y = -0.195,
   return g
 }
 export function planter(p: T.Group, x: number, z: number, len: number, turn = 0) {
-  const g = group(p, x, 0.001, z, turn)
+  const g = group(p, x, -0.194, z, turn)
   box(g, 0, 0.219, 0, len, 0.451, 0.56, oak(0x9a5430), 0.036)
   for (let j = 0; j < 3; j++) {
     for (const s of [-1, 1])

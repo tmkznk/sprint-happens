@@ -122,9 +122,10 @@ export function breakProps(torso: T.Group) {
     if (m.kind === "coffee") {
       coffee.rotation.x = -0.07 * m.raise - 0.54 * m.sip
       const rim = local.set(0, 0.193, -0.098).multiplyScalar(scale).applyQuaternion(coffee.quaternion)
-      coffee.position.set(0.18, 0.255 + 0.009 * Math.sin(time * 1.85), 0.456)
+      coffee.position.set(0.158, 0.255 + 0.009 * Math.sin(time * 1.85), 0.405)
       coffee.position.lerp(mouth.sub(rim), m.raise)
-      coffee.position.z += 0.086 * arc
+      // Przed podniesieniem do ust kubek omija kolbę i pokrętła ekspresu.
+      coffee.position.z -= 0.023 * arc
       wrist
         .set(0.144, 0.108, -0.034)
         .multiplyScalar(scale)
@@ -132,11 +133,12 @@ export function breakProps(torso: T.Group) {
         .add(coffee.position)
       stream.set(0, 0.196, 0).multiplyScalar(scale).applyQuaternion(coffee.quaternion).add(coffee.position)
     } else {
-      cigarette.rotation.set(0.28 - 0.18 * m.raise, 0.62 - 0.14 * m.raise + head.rotation.y, 0, "YXZ")
-      cigarette.position.set(0.273, 0.124 + 0.013 * Math.sin(time * 1.89), 0.377)
+      // Na tarasie ludzie stoją w dwóch rzędach. Papieros kieruje się
+      // w dół, żeby żar pozostawał w obrysie zajętego pola.
+      cigarette.rotation.set(0.57 + 0.11 * m.raise, 0.12 + 0.085 * m.raise + head.rotation.y, 0, "YXZ")
+      cigarette.position.set(0.174, 0.14 + 0.013 * Math.sin(time * 1.89), 0.262)
       cigarette.position.lerp(mouth, m.raise)
-      cigarette.position.z += 0.134 * arc
-      cigarette.position.x += 0.047 * arc
+      cigarette.position.z += 0.019 * arc
       wrist.set(0.041, -0.056, 0.076).applyQuaternion(cigarette.quaternion).add(cigarette.position)
       stream.copy(ember.position).applyQuaternion(cigarette.quaternion).add(cigarette.position)
       ember.scale.setScalar(0.82 + 0.57 * m.inhale)

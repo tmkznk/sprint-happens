@@ -1,6 +1,6 @@
 import { B } from "../data/balance"
 import { people } from "../data/copy"
-import { distance, flood, grid, seats } from "./grid"
+import { distance, grid, seats } from "./grid"
 import { aim, home } from "./motion"
 import { changeDesk } from "./staff"
 import type { Cell, Command, Employee, Game, QueueEntry, Refusal } from "./types"
@@ -121,8 +121,8 @@ export function order(
   const map = grid(g)
   if ("cell" in target) {
     if (
-      !map.walk.has(target.cell) ||
-      !flood(map, e.cell).has(target.cell) ||
+      !map.reachable.has(target.cell) ||
+      map.chairs.has(target.cell) ||
       g.staff.some(
         (a) => a !== e && (a.cell === target.cell || a.next === target.cell || a.target === target.cell),
       )

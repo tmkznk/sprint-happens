@@ -30,6 +30,7 @@ const frame = 0x284151,
   steel = 0x849397
 export function chair(p: T.Group, x: number, z: number, turn: number, conference = false, id = 0) {
   const g = group(p, x, 0, z, turn)
+  g.name = "chair"
   const cloth = conference ? 0x248881 : id % 4 === 1 ? 0x267d80 : id % 4 === 3 ? 0x39516c : 0x2a9090
   const edge = conference ? 0x165552 : id % 4 === 3 ? 0x273b51 : 0x185d62
   if (conference) g.scale.set(0.912, 1, 0.922)
@@ -53,8 +54,9 @@ export function chair(p: T.Group, x: number, z: number, turn: number, conference
     14,
   )
   cylinder(g, 0, 0.224, 0, 0.081, 0.132, caseColor, 0.082)
+  // Przednie kółko mieści się między butami także przy wstawaniu.
   for (let j = 0; j < 5; j++) {
-    const leg = group(g, 0, 0, 0, (j * TAU) / 5)
+    const leg = group(g, 0, 0, 0, (j * TAU) / 5 + Math.PI)
     cord(
       leg,
       [
@@ -69,17 +71,22 @@ export function chair(p: T.Group, x: number, z: number, turn: number, conference
       6,
     )
     cylinder(leg, 0, 0.085, 0.371, 0.038, 0.058, metal(0x899ca1), 0.038, 9)
-    const roller = group(leg, 0, 0.064, 0.378, Math.sin(j * 3.1) * 0.86)
+    const roller = group(leg, 0, 0.065, 0.378, Math.sin(j * 3.1) * 0.86)
+    if (j === 0) roller.scale.x = 0.56
     cylinder(roller, 0, 0, 0.018, 0.062, 0.105, rubber(0x22272a), 0.062, 12).rotation.z = Math.PI / 2
     for (const s of [-1, 1])
       cylinder(roller, s * 0.054, 0, 0.018, 0.031, 0.009, steel, 0.031, 10).rotation.z = Math.PI / 2
   }
-  box(g, 0, 0.393, -0.011, 0.499, 0.076, 0.476, caseColor, 0.031)
-  box(g, 0, 0.476, 0, 0.764, 0.139, 0.693, textile(edge), 0.067)
-  box(g, 0, 0.527, -0.015, 0.747, 0.106, 0.689, textile(cloth), 0.051)
-  piping(g, 0, 0.514, -0.014, 0.745, 0.678, 0.092, 0.008, textile(edge), true)
+  // Siedzisko opada w kierunku kolan. Jego przedni brzeg kończy się
+  // przed zgięciem nóg, zarówno przy biurku, jak i przy stole.
+  box(g, 0, 0.333, 0.065, 0.499, 0.076, 0.401, caseColor, 0.031)
+  const cushion = group(g, 0, 0.486, 0)
+  cushion.rotation.x = -0.23
+  box(cushion, 0, -0.104, 0.071, 0.733, 0.139, 0.469, textile(edge), 0.067)
+  box(cushion, 0, -0.053, 0.071, 0.722, 0.106, 0.468, textile(cloth), 0.051)
+  piping(cushion, 0, -0.066, 0.071, 0.715, 0.466, 0.092, 0.008, textile(edge), true)
   for (const s of [-1, 1]) {
-    const side = group(g, s * 0.388, 0, 0.088)
+    const side = group(g, s * (conference ? 0.446 : 0.411), 0, 0.088)
     cord(
       side,
       [
@@ -92,10 +99,12 @@ export function chair(p: T.Group, x: number, z: number, turn: number, conference
       metal(frame),
       7,
     )
-    box(side, 0, 0.712, -0.062, 0.087, 0.055, 0.344, caseColor, 0.027)
+    box(side, 0, 0.712, -0.088, 0.083, 0.055, 0.313, caseColor, 0.027)
   }
-  const back = group(g, 0, 0.811, 0.333)
-  back.rotation.x = 0.135
+  // Narożniki oparcia muszą pozostać w polu fotela przez cały obrót.
+  const back = group(g, 0, 0.779, 0.358)
+  back.scale.set(conference ? 0.85 : 0.73, 0.59, 0.36)
+  back.rotation.x = 0.048
   box(back, 0, 0.09, 0.019, 0.743, 0.697, 0.178, textile(edge), 0.088)
   box(back, 0, 0.102, -0.049, 0.683, 0.62, 0.148, textile(cloth), 0.072)
   piping(back, 0, 0.1, 0.082, 0.716, 0.68, 0.119, 0.009, textile(cloth))
@@ -105,9 +114,9 @@ export function chair(p: T.Group, x: number, z: number, turn: number, conference
     [
       [0, 0.38, 0.064],
       [0, 0.389, 0.326],
-      [0, 0.454, 0.418],
-      [0, 0.664, 0.433],
-      [0, 0.819, 0.454],
+      [0, 0.454, 0.364],
+      [0, 0.664, 0.402],
+      [0, 0.819, 0.41],
     ],
     0.041,
     caseColor,
@@ -117,10 +126,10 @@ export function chair(p: T.Group, x: number, z: number, turn: number, conference
     cord(
       g,
       [
-        [0, 0.664, 0.437],
-        [0.078 * s, 0.789, 0.464],
-        [0.184 * s, 0.842, 0.456],
-        [0.229 * s, 0.923, 0.466],
+        [0, 0.664, 0.402],
+        [0.078 * s, 0.789, 0.411],
+        [0.166 * s, 0.842, 0.406],
+        [0.193 * s, 0.923, 0.411],
       ],
       [0.047, 0.042, 0.024, 0.021],
       caseColor,
@@ -281,7 +290,7 @@ export function workstation(g: T.Group, f: Furniture) {
   for (const x of [-1.235, 1.235]) {
     for (const z of [-0.753, 0.418]) {
       box(g, x, 0.413, z, 0.089, 0.786, 0.093, metal(frame), 0.014)
-      cylinder(g, x, 0.031, z, 0.061, 0.062, rubber(ink))
+      cylinder(g, x, 0.034, z, 0.061, 0.062, rubber(ink))
     }
     box(g, x, 0.086, -0.164, 0.106, 0.076, 1.272, metal(frame), 0.017)
     box(g, x, 0.748, -0.164, 0.11, 0.056, 1.272, metal(steel), 0.012)
