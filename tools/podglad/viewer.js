@@ -91,6 +91,7 @@ function updateCameraButtons(isTop) {
 }
 function setClean(on) {
   document.body.toggleAttribute("data-quiet", on)
+  if (room === 2 && look === 2) show(room, look)
   if (on) surface.canvas.focus({ preventScroll: true })
   interact()
 }
@@ -192,7 +193,16 @@ function show(m, n) {
     office.zoom(scale / view.scale)
   } else {
     surface.shotAt(specs[room][n], true)
-    if (room === 2 && n === 2 && innerHeight <= 500) surface.view.magnify(0.9)
+    if (room === 2 && n === 2 && !quiet()) {
+      // Paski mogą mieć po dwa rzędy. Od górnej krawędzi lustra do
+      // stóp Janusza podczas kroku potrzebujemy 3,8 pola w rzucie.
+      const { view } = surface
+      const top = get("nav").getBoundingClientRect().bottom
+      const bottom = get("#poses").getBoundingClientRect().top
+      const scale = (bottom - top - 14) / 3.8
+      if (scale > 0 && scale < view.scale) view.magnify(scale / view.scale)
+      view.shift(0, Math.trunc((top + bottom - view.height) / 2))
+    }
     if (n === 0 && innerHeight <= 500) surface.view.magnify(0.831)
     else if (n === 0 && surface.view.width >= 580) surface.view.magnify(0.892)
   }

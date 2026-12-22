@@ -673,7 +673,7 @@ export class Office {
     }
     // W wycieczce ten sam przekrój działa także podczas śledzenia osoby
     // i po powrocie z rzutu z góry. Przy oddaleniu wracają pełne ścianki.
-    const mirror = ui.autoRevealMirrors ? this.room.mirrors.find((m) => this.mirrorInFrame(m, 7)) : null
+    const mirror = ui.autoRevealMirrors ? this.room.mirrors.find((m) => this.mirrorInFrame(m, 9)) : null
     this.view.reveal(this.inspecting ?? mirror ?? null)
     const walls = this.room.updateView(this.view.azimuth, this.view.pitch, this.view.cutaway)
     if (ui.showFacades) for (const side of walls) side.opacity = 1
