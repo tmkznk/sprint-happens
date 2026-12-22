@@ -12,7 +12,7 @@ export function createDoors(chapter: Chapter) {
     const cell = at(x, z)
     const entry = i === 0
     const [left, top, width, depth] = rooms[i]
-    const { side, front, leaf } = doorSwing(cell, i)
+    const { side, front, leaf } = doorSwing(cell, i, !entry && i === doors.length - 1)
     const panel = new Group()
     const face = entry ? 1 : -side
     // Oś leży na narożniku skrzydła. W ściance działowej jego środek

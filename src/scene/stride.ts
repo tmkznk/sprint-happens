@@ -190,7 +190,7 @@ export function posture(root: T.Group) {
     lastTime = -1
     start = -2
   }
-  function blend(x: number, z: number, yaw: number, t: number, sitting: boolean, sofa = false) {
+  function blend(x: number, z: number, yaw: number, t: number, sitting: boolean, straight = false) {
     const dt = t - lastTime
     const moving = lastTime >= 0 && dt >= 0 && dt < 0.32
     if (moving && dt > 0 && sitting !== wasSeated) {
@@ -201,15 +201,15 @@ export function posture(root: T.Group) {
     const weight = T.MathUtils.smoothstep(t - start, 0, sitting ? 0.314 : 0.247)
     target.set(x, 0, z)
     if (weight < 1) {
-      // Stolik stoi między miejscami na kanapie. Obracamy się w przejściu
-      // i wsuwamy prosto na siedzisko. Przy wstawaniu kolejność jest odwrotna.
-      const turn = sofa
+      // Na kanapę wsuwamy się na wprost, omijając stolik. Z kanapy i WC
+      // najpierw wstajemy, dopiero potem obracamy się w kierunku marszu.
+      const turn = straight
         ? sitting
           ? T.MathUtils.smoothstep(weight, 0, 0.61)
           : T.MathUtils.smoothstep(weight, 0.39, 1)
         : weight
       root.position.lerpVectors(previous, target, turn)
-      if (sofa) {
+      if (straight) {
         const axis = Math.abs(Math.sin(sitting ? yaw : fromAngle)) > 0.5 ? "x" : "z"
         const slide = sitting
           ? T.MathUtils.smoothstep(weight, 0.32, 1)

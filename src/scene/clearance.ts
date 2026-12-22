@@ -3,6 +3,8 @@ import * as T from "three"
 // Środek pola ma współrzędne całkowite. Zostawiamy luz między
 // niezależnymi bryłami nawet wtedy, gdy stoją na sąsiednich polach.
 export const halfCell = 0.48
+// W gotowych biurach również parapety i półki muszą się zmieścić w połowie pola.
+export const wallScale = halfCell / 0.66
 
 /** Pomiar w układzie rodzica, przed dołączeniem części do sceny.
  * Uwzględnia obroty i zaokrąglenia. Wywoływany tylko podczas budowy modelu. */

@@ -1,31 +1,20 @@
 import { B, furnitureSpec, offices } from "../data/balance"
-import { doorways, isLand, yardOf, type Level, type Point } from "./level"
+import { doorways, isLand, yardOf, type Level } from "./level"
 import type { Cell, Chapter, Employee, Furniture, Game, Placement, Refusal, Rotation } from "./types"
 
-const stride = 64
-// Kodowanie obejmuje także ujemne współrzędne zewnętrznego dojścia.
-export const at = (x: number, y: number): Cell => (y + 2) * stride + x + 8
-export const xOf = (cell: Cell) => (cell % stride) - 8
-export const yOf = (cell: Cell) => Math.floor(cell / stride) - 2
-export const adjacent = (cell: Cell) => [cell + 1, cell + stride, cell - 1, cell - stride]
-export const distance = (a: Cell, b: Cell) => Math.abs(xOf(a) - xOf(b)) + Math.abs(yOf(a) - yOf(b))
-export function direction(from: Cell, to: Cell): Rotation {
-  return to === from + stride ? 0 : to === from - 1 ? 90 : to === from - stride ? 180 : 270
-}
-export function rect([x, y, w, h]: readonly number[]) {
-  const cells: Cell[] = []
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) cells.push(at(x + i, y + j))
-  return cells
-}
-// Wejście otwiera się na zewnątrz, gabinet do środka. W kuchni
+import { stride, at, xOf, yOf, adjacent, distance, rect, cellAt } from "./cells"
+import { access, bathroomLayout, type Bathroom, type BathroomLayout } from "./bathrooms"
+export { at, xOf, yOf, adjacent, distance, direction, rect, cellAt } from "./cells"
+
+// Wejście otwiera się na zewnątrz, gabinet i łazienka do środka. W kuchni
 // i sali spotkań skrzydło wychodzi na korytarz, z dala od mebli.
-export function doorSwing(cell: Cell, index: number) {
-  const side = index === 1 ? -1 : 1
+export function doorSwing(cell: Cell, index: number, bathroom = false) {
+  const side = index === 1 || bathroom ? -1 : 1
   const front = cell + (index === 0 ? -1 : side * stride)
   const leaf = front + (index === 0 ? -stride : side)
   return { side, front, leaf }
 }
-export interface Grid {
+export interface Grid extends BathroomLayout {
   floor: Set<Cell>
   doors: Cell[]
   swings: Set<Cell>
@@ -45,11 +34,11 @@ const base = offices.map((o) => {
   const doors = o.doors.map(([x, y]) => at(x, y))
   const outdoor = new Set(o.outdoor.flatMap(rect))
   if ("ashtray" in o) outdoor.delete(at(o.ashtray[0], o.ashtray[1]))
-  const swings = new Set(doors.map((cell, i) => doorSwing(cell, i).leaf))
-  return { floor, doors, swings, entry: doors[0], outdoor, smoke: o.smoke.flatMap(rect) }
+  const swings = new Set(doors.map((cell, i) => doorSwing(cell, i, i > 0 && i === doors.length - 1).leaf))
+  const layout = bathroomLayout(floor, doors, swings, "fixtures" in o ? o.fixtures : [])
+  return { floor, doors, swings, entry: doors[0], outdoor, smoke: o.smoke.flatMap(rect), ...layout }
 })
 
-export const cellAt = ({ x, y }: Point) => at(x, y)
 function levelBase(level: Level) {
   const floor = new Set<Cell>()
   const outdoor = new Set<Cell>()
@@ -72,12 +61,15 @@ function levelBase(level: Level) {
   const smoke = ashtray
     ? adjacent(cellAt(ashtray)).filter((c) => deck.has(c) && outdoor.has(c) && !hinges.has(c))
     : []
+  const doors = openings.map(cellAt)
+  const swings = new Set(openings.map((d) => cellAt(d.leaf)))
   return {
     floor,
-    doors: openings.map(cellAt),
+    doors,
+    ...bathroomLayout(floor, doors, hinges, level.fixtures ?? []),
     outdoor,
     smoke,
-    swings: new Set(openings.map((d) => cellAt(d.leaf))),
+    swings,
     entry: entrance ? cellAt(entrance) : -1,
   }
 }
@@ -121,6 +113,7 @@ export const makeFurniture = (chapter: Chapter): Furniture[] =>
 
 function build(layout: (typeof base)[number], items: Furniture[]): Grid {
   const walk = new Set([...layout.floor, ...layout.doors, ...layout.outdoor])
+  for (const c of layout.fixtures.keys()) walk.delete(c)
   const objects = new Map<Cell, number>(),
     use = new Map<Cell, number>(),
     chairs = new Set<Cell>()
@@ -213,15 +206,49 @@ export function blockedTarget(map: Grid, e: Employee) {
   )
 }
 
+// Sprawdzamy mały objazd wokół każdego nowego miejsca. Sąsiednie pola
+// korytarza muszą pozostać połączone, a krzesła i reszta kolejki mieć wyjście.
+// Inaczej następna osoba czeka na swoją kolej tam, gdzie jest, np. przy biurku.
+export function canStand(map: Grid, used: ReadonlySet<Cell | null>, c: Cell) {
+  const open = (n: Cell) => n !== c && map.lanes.has(n) && !used.has(n)
+  const around = adjacent(c)
+  const lanes = around.filter(open)
+  if (!lanes.length || around.some((n) => (used.has(n) || map.seats.has(n)) && !adjacent(n).some(open)))
+    return false
+  const seen = new Set([lanes[0]])
+  for (const n of seen) {
+    for (const p of adjacent(n)) if (open(p) && distance(c, p) <= 2) seen.add(p)
+  }
+  return lanes.every((n) => seen.has(n))
+}
+
 export const blockedDoor = (map: Grid, c: Cell) =>
   !map.lanes.has(c) || adjacent(c).some((n) => map.floor.has(n) && !map.lanes.has(n))
 export const blockedSeat = (map: Grid, c: Cell) =>
   !map.floor.has(c) || !map.walk.has(c) || !adjacent(c).some((n) => map.lanes.has(n))
 
-function clearAccess(map: Grid, staff: Employee[], accessible = map.reachable) {
+export function bathroomOpen(map: Grid, b: Bathroom) {
+  return (
+    map.lanes.has(b.door) &&
+    map.lanes.has(b.outside) &&
+    map.lanes.has(b.wc) &&
+    (b.basin === undefined || map.lanes.has(b.basin))
+  )
+}
+
+// Roślina nie wymaga stanowiska ani nie przyciąga innych osób do zajętej łazienki.
+function reservedForBathroom(map: Grid, f: Furniture, cell: Cell) {
+  return map.fixtures.has(cell) || (map.privateArea.has(cell) && (f.kind !== "plant" || map.swings.has(cell)))
+}
+
+function clearAccess(map: Grid, staff: Employee[], accessible = map.reachable, oldOffice = false) {
   // Traktujemy wszystkie obowiązkowe miejsca jako jednocześnie zajęte.
   const path = map.lanes
-  if (map.doors.some((c) => !path.has(c))) return false
+  if (map.doors.some((c) => !path.has(c) && !(oldOffice && map.privateArea.has(c)))) return false
+  if (!oldOffice) {
+    if (map.bathrooms.some((b) => !bathroomOpen(map, b))) return false
+    for (const f of map.fixtures.values()) if (!path.has(access(f))) return false
+  }
   for (const seat of map.seats.keys()) {
     if (blockedSeat(map, seat)) return false
   }
@@ -232,12 +259,19 @@ function clearAccess(map: Grid, staff: Employee[], accessible = map.reachable) {
 export function layoutValid(chapter: Chapter, items: Furniture[], staff: Employee[], legacy = false) {
   const map = grid({ chapter, furniture: items })
   const accessible = legacy ? flood({ ...map, chairs: new Set() }, map.entry) : map.reachable
+  // W starszym zapisie meble mogły szczelnie wypełniać ostatnią kolumnę.
+  // Zachowaj ich położenie. WC ruszy po udrożnieniu przejścia przez gracza.
+  const oldOffice =
+    legacy &&
+    chapter > 0 &&
+    items.every((f) => [...footprint(f), ...seats(f)].every((c) => xOf(c) < map.bathrooms[0].toilet.x - 1))
   return (
     items.every(
       (f) =>
-        footprint(f).every((c) => map.floor.has(c) && map.objects.get(c) === f.id) &&
-        seats(f).every((c) => map.seats.get(c) === f.id),
-    ) && clearAccess(map, staff, accessible)
+        footprint(f).every(
+          (c) => map.floor.has(c) && !reservedForBathroom(map, f, c) && map.objects.get(c) === f.id,
+        ) && seats(f).every((c) => !reservedForBathroom(map, f, c) && map.seats.get(c) === f.id),
+    ) && clearAccess(map, staff, accessible, oldOffice)
   )
 }
 export function placementError(g: Game, p: Placement): Refusal | undefined {
@@ -261,6 +295,7 @@ export function placementError(g: Game, p: Placement): Refusal | undefined {
     map = grid(g),
     area = footprint(f)
   if (area.some((c) => !map.floor.has(c))) return "outOfFloor"
+  if ([...area, ...seats(f)].some((c) => reservedForBathroom(map, f, c))) return "blocksAccess"
   if (g.level && [...area, ...seats(f)].some((c) => map.swings.has(c))) return "blocksAccess"
   if (
     [...area, ...seats(f)].some((c) =>
@@ -316,7 +351,7 @@ export function findPlacement(g: Game, choice: Choice): Placement {
     : choice.kind === "table" && g.chapter === 2
       ? offices[2].rooms[2]
       : g.chapter && (choice.kind === "coffee" || choice.kind === "couch")
-        ? office.rooms.at(-1)!
+        ? office.rooms.at(-2)!
         : office.rooms[0]
   if (
     g.chapter === 0 &&

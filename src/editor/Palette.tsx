@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Armchair, Blocks, Check, Flower2, Image, RotateCw, Trees } from "lucide-react"
 import { gardenTool } from "./terrain"
+import { isFixture } from "./bathroom"
 import { furnitureSpec } from "../data/balance"
 import { buildingBounds, floors, walls, type Floor, type Level, type Wall } from "../engine/level"
 import { colors, names, Sample } from "./art"
@@ -129,7 +130,7 @@ function BuildingSize({ level, apply }: { level: Level; apply: (e: Edit) => void
 
 const groups = [
   { title: "Budowa", icon: Blocks, tools: ["facade", "wall", "room", "window", "door", "exit"] },
-  { title: "Meble", icon: Armchair, tools: ["desk", "couch", "table", "coffee"] },
+  { title: "Meble", icon: Armchair, tools: ["desk", "couch", "table", "coffee", "toilet", "sink"] },
   { title: "Dekoracje", icon: Image, tools: ["poster", "clock", "board", "lamp"] },
   { title: "Rośliny", icon: Flower2, tools: ["plant", "ivy", "flowers", "bush", "pine", "planter"] },
   { title: "Teren", icon: Trees, tools: ["building", "grass", "deck", "ashtray", "exit", "facade"] },
@@ -197,6 +198,7 @@ export function Palette({
   }
   const rotate =
     furnishing(tool) ||
+    isFixture(tool) ||
     tool === "door" ||
     tool === "exit" ||
     ((tab === 2 || tab === 3) && !gardenTool(tool) && group.tools.some((t) => t === tool))
@@ -230,6 +232,14 @@ export function Palette({
                     <>
                       Ściana <small>{t === "facade" ? "zewnętrzna" : "działowa"}</small>
                     </>
+                  ) : t === "sink" ? (
+                    <>
+                      Umywalka<small>z lustrem</small>
+                    </>
+                  ) : t === "toilet" ? (
+                    <>
+                      Toaleta<small>1 × 1</small>
+                    </>
                   ) : (
                     names[t]
                   )}
@@ -253,12 +263,13 @@ export function Palette({
             onClick={() =>
               change({
                 ...brush,
-                rotation: furnishing(tool) ? nextRotation(rotation) : rotation === 0 ? 180 : 0,
+                rotation:
+                  furnishing(tool) || isFixture(tool) ? nextRotation(rotation) : rotation === 0 ? 180 : 0,
               })
             }
           >
             <RotateCw />
-            {furnishing(tool) ? "Obróć" : "Zmień stronę"} · {rotation}° <kbd>R</kbd>
+            {furnishing(tool) || isFixture(tool) ? "Obróć" : "Zmień stronę"} · {rotation}° <kbd>R</kbd>
           </button>
         )}
         {tab === 4 ? (

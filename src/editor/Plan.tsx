@@ -36,6 +36,7 @@ import {
 } from "./model"
 
 import { gardenAt, surfaceTool } from "./terrain"
+import { fixtureAt, isFixture } from "./bathroom"
 
 function hint({ tool, single }: Brush, { map, rooms, unfinished }: Analysis) {
   switch (tool) {
@@ -66,6 +67,10 @@ function hint({ tool, single }: Brush, { map, rooms, unfinished }: Analysis) {
       return "Wskaż pole tarasu lub trawnika, aby ustawić skrzynkę z kwiatami."
     case "room":
       return "Przeciągnij od jednego rogu pokoju do przeciwległego."
+    case "toilet":
+      return "Wybierz dowolne pole w pokoju. Zostaw miejsce z przodu. R obraca toaletę."
+    case "sink":
+      return "Umywalkę z lustrem można zamontować tylko przy wolnej ścianie. R zmienia ścianę w rogu."
     case "floor":
       return single ? "Kliknij pole, aby zmienić posadzkę." : "Kliknij w pokoju, aby zmienić całą posadzkę."
     case "pan":
@@ -219,8 +224,9 @@ export function Plan({
   }
   const tile = focus ? tileAt(l, focus) : undefined
   const item = focus && itemAt(l, focus)
+  const fixture = focus && fixtureAt(l, focus)
   const room =
-    focus && !item && typeof tile === "string"
+    focus && !item && !fixture && typeof tile === "string"
       ? analysis.rooms.find((cells) => cells.has(cellAt(focus)))
       : undefined
   const roomSize = useMemo(() => {
@@ -234,11 +240,13 @@ export function Plan({
   const outdoor = focus ? gardenAt(l, focus) : undefined
   const selected =
     item?.kind ??
+    fixture?.kind ??
     outdoor ??
     (isWall(tile) ? (tile.feature ?? tile.wall) : isLand(tile) ? (tile.line ?? tile.ground) : tile)
-  const movable = !!(item || outdoor || (tile && isWall(tile) && tile.feature))
+  const movable = !!(item || fixture || outdoor || (tile && isWall(tile) && tile.feature))
   const canRotate =
     item ||
+    fixture ||
     (focus &&
       isWall(tile) &&
       tile.feature &&
@@ -270,7 +278,11 @@ export function Plan({
       space.current ||
       e.button !== 0 ||
       !inside(l, here) ||
-      (tool === "select" && !itemAt(l, here) && !gardenAt(l, here) && !(isWall(t) && t.feature))
+      (tool === "select" &&
+        !itemAt(l, here) &&
+        !fixtureAt(l, here) &&
+        !gardenAt(l, here) &&
+        !(isWall(t) && t.feature))
     e.currentTarget.focus({ preventScroll: true })
     e.currentTarget.setPointerCapture(e.pointerId)
     setDrag({ id: e.pointerId, here, start: { x: e.clientX, y: e.clientY }, pan: panMode ? pan : null })
@@ -329,7 +341,8 @@ export function Plan({
     else
       change({
         ...brush,
-        rotation: furnishing(tool) ? nextRotation(brush.rotation) : brush.rotation === 0 ? 180 : 0,
+        rotation:
+          furnishing(tool) || isFixture(tool) ? nextRotation(brush.rotation) : brush.rotation === 0 ? 180 : 0,
       })
   }
   function remove() {
@@ -341,6 +354,7 @@ export function Plan({
   }
   function duplicate() {
     if (item) choose({ ...brush, tool: item.kind, rotation: item.rotation })
+    else if (fixture) choose({ ...brush, tool: fixture.kind, rotation: fixture.rotation })
     else if (outdoor) choose({ ...brush, tool: outdoor })
     else if (isWall(tile) && tile.feature)
       choose({ ...brush, tool: tile.feature, rotation: tile.flip ? 180 : 0 })
@@ -377,6 +391,7 @@ export function Plan({
         case "r":
           if (
             furnishing(tool) ||
+            isFixture(tool) ||
             canRotate ||
             ["door", "exit", "poster", "lamp", "flowers", "ivy", "clock", "board"].includes(tool)
           )

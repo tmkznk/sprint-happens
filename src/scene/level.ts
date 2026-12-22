@@ -13,9 +13,23 @@ import {
   type Block,
   type Level,
 } from "../engine/level"
-import { cellAt, xOf, yOf } from "../engine/grid"
+import { cellAt, grid, xOf, yOf } from "../engine/grid"
+import { fittings } from "./bathroom"
 import type { Cell } from "../engine/types"
-import { cornerPost, cornerRadius, door, jambWidth, partition, wall, windowFrame } from "./architecture"
+import {
+  cornerPost,
+  cornerRadius,
+  door,
+  doorHeight,
+  jambWidth,
+  officeHeight as height,
+  partition,
+  partitionDoor,
+  wall,
+  wallCap,
+  wallCapDepth,
+  windowFrame,
+} from "./architecture"
 import { halfCell, limitSpread } from "./clearance"
 import { cork, poster, sconce, wallClock, type Clock } from "./decor"
 import { doorThickness, doorWidth, type Door } from "./doors"
@@ -26,9 +40,6 @@ import { bake, box, group, pattern } from "./kit"
 import type { Location } from "./rooms"
 import { oak, metal, stone, turf } from "./surfaces"
 
-const height = 3.6
-const insideHeight = 2.21
-const glassHeight = 1.54
 const post = 0.1
 const jamb = doorWidth / 2 + jambWidth
 type Opening = ReturnType<typeof doorways>[number]
@@ -120,7 +131,7 @@ function terrain(root: T.Group, l: Level) {
 type Span = { start: number; end: number; material: Block["wall"]; window: boolean }
 // Odcinki łączymy przed budową geometrii. Ciąg sąsiednich okien ma
 // wspólny parapet, a futryna zajmuje również końce sąsiednich pól.
-function rowOfWalls(parent: T.Group, row: (Block | undefined)[], cuts: number[], exterior: boolean) {
+function rowOfWalls(parent: T.Group, row: (Block | undefined)[], cuts: number[]) {
   const parts: Span[] = []
   function append(t: Block, start: number, end: number) {
     if (end - start < 0.001) return
@@ -140,26 +151,25 @@ function rowOfWalls(parent: T.Group, row: (Block | undefined)[], cuts: number[],
     append(b, split, end)
   }
   for (const { start, end, material, window } of parts) {
-    const h = exterior ? height : insideHeight
     if (material === "glass" && !window) {
-      partition(parent, start, end, exterior ? h : glassHeight)
+      partition(parent, start, end)
       continue
     }
     const opening = {
       x: (start + end) / 2,
       w: end - start - 0.28,
-      bottom: exterior ? 0.94 : 0.72,
-      top: h - 0.28,
+      bottom: 0.94,
+      top: height - 0.28,
     }
     wall(
       parent,
       start,
       end,
-      h,
+      height,
       window ? [opening] : [],
       material === "glass" ? "warm" : material,
       false,
-      exterior,
+      true,
     )
     if (window) windowFrame(parent, opening, Math.max(1, Math.round(opening.w)))
   }
@@ -216,9 +226,8 @@ export function buildLevel(l: Level): Location {
         return 0
       }
       if (mounting(l, x, y)) return 0
-      const h = tile.wall === "glass" ? glassHeight : insideHeight
-      box(dividers, x, h / 2, y, 2 * post, h, 2 * post, 0x27434c, 0.009)
-      box(dividers, x, h, y, 2 * post + 0.018, 0.048, 2 * post + 0.018, 0x44615d, 0.008)
+      box(dividers, x, height / 2, y, 2 * post, height, 2 * post, 0x27434c, 0.009)
+      wallCap(dividers, x, y, 2 * post + 0.018, 2 * post + 0.018, 0x44615d, 0.008)
       return post
     }),
   )
@@ -259,23 +268,41 @@ export function buildLevel(l: Level): Location {
           row.push(drawnWall(t))
           trim.push(end ? 0.11 : cuts[v][u])
         }
-        if (row.some(Boolean)) rowOfWalls(group(sides[face], x, 0, y, angle), row, trim, face !== "inner")
+        if (row.some(Boolean)) rowOfWalls(group(sides[face], x, 0, y, angle), row, trim)
       }
     }
   }
 
+  const { bathrooms } = grid({ chapter: 2, level: l, furniture: l.furniture })
+  const bathroom = fittings(root, l.fixtures ?? [], l)
   for (const d of openings) {
     const tile = l.tiles[d.y][d.x] as Block
     const frame = group(sides[d.face], d.x, 0, d.y, d.angle)
-    const h = d.exterior ? 2.66 : tile.wall === "glass" ? glassHeight : insideHeight
+    const h = doorHeight
     const leaf = hingedDoor(d)
     doors.push(leaf)
-    door(frame, leaf, h)
+    const bathroom = bathrooms.some((b) => b.door === leaf.cell)
+    if (!d.exterior && tile.wall === "glass") {
+      partitionDoor(frame, leaf, bathroom)
+      continue
+    }
+    door(frame, leaf, h, bathroom)
     if (d.exterior) {
       box(frame, 0, (height + h) / 2, 0, 2 * jamb, height - h, 0.215, 0x29716d)
-      box(frame, 0, height + 0.036, 0, 2 * jamb, 0.127, 0.342, 0xffe6c6, 0.018)
+      wallCap(frame, 0, 0, 2 * jamb, wallCapDepth, 0xffe6c6, 0.018)
       box(frame, 0, h + 0.38, 0.12, 0.93, 0.26, 0.1, 0x174c4b, 0.01)
       box(frame, 0, h + 0.38, 0.18, 0.6, 0.04, 0.025, 0xffde96)
+    } else {
+      wall(
+        frame,
+        -jamb,
+        jamb,
+        height,
+        [{ x: 0, w: 2 * jamb, bottom: 0, top: h }],
+        tile.wall === "glass" ? "warm" : tile.wall,
+        false,
+        true,
+      )
     }
   }
   for (const [y, row] of l.tiles.entries())
@@ -284,7 +311,7 @@ export function buildLevel(l: Level): Location {
       const axis = mounting(l, x, y)!
       const support = group(sides[axis.face], x, 0, y, axis.angle + (t.flip && !axis.exterior ? Math.PI : 0))
       support.scale.z = halfCell / (t.feature === "lamp" ? 0.9 : 0.7)
-      const h = axis.exterior ? 2.11 : t.wall === "glass" ? 0.9 : 1.28
+      const h = 2.11
       switch (t.feature) {
         case "board": {
           const pos = cork(support, 0, h, 0.9)
@@ -315,10 +342,11 @@ export function buildLevel(l: Level): Location {
     root,
     doors,
     clocks,
+    ...bathroom,
     entry,
     notice: notice ?? entry.clone().setY(3.12),
-    updateView: (angle, pitch) => {
-      fade(0.18 + 0.82 * T.MathUtils.smoothstep(pitch, 0.3, 0.64))
+    updateView: (angle, pitch, cutaway) => {
+      fade(0.18 + 0.82 * T.MathUtils.smoothstep(pitch, 0.3, 0.64), cutaway)
       return walls(angle, pitch)
     },
   }

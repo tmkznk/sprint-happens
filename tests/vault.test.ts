@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto"
 import { describe, it, expect } from "vitest"
 import { newGame, advance } from "../src/engine"
-import { at, grid, layoutValid, seats } from "../src/engine/grid"
+import { at, bathroomOpen, grid, layoutValid, seats } from "../src/engine/grid"
 import { aim, home, motion } from "../src/engine/motion"
 import { order } from "../src/engine/needs"
 import { decode, encode, type Snapshot } from "../src/platform/schema"
@@ -26,6 +26,27 @@ function damage(name: string, key: string, value: unknown) {
   })
 }
 describe("Zapis i walidacja", () => {
+  it("zachowuje starą zabudowę wzdłuż wschodniej ściany, WC działa po zrobieniu przejścia", () => {
+    const s = newGame(23)
+    const g = s.game
+    const border = Array.from({ length: 8 }, (_, i) => ({
+      id: g.nextFurniture++,
+      kind: "plant" as const,
+      x: 13,
+      y: 6 + i,
+      rotation: 0 as const,
+    }))
+    g.furniture = [...g.furniture, ...border]
+    expect(layoutValid(1, g.furniture, [])).toBe(false)
+    const read = decode(encode({ session: s, story: null, delivery: null }))!.session
+    expect(read.game.furniture).toEqual(g.furniture)
+    const blocked = grid(read.game)
+    expect(bathroomOpen(blocked, blocked.bathrooms[0])).toBe(false)
+    const unblocked = go(read, { type: "sell", id: border[3].id })
+    const open = grid(unblocked.game)
+    expect(bathroomOpen(open, open.bathrooms[0])).toBe(true)
+    expect(layoutValid(1, unblocked.game.furniture, [])).toBe(true)
+  })
   it("wznawia zmianę biurka w garażu przez podłogę, także ze starego kroku między fotelami", () => {
     const s = newGame(77, 0)
     const g = s.game

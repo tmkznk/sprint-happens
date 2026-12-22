@@ -13,6 +13,7 @@ import {
   Pencil,
   Play,
   SquareDashed,
+  Toilet,
   Waypoints,
 } from "lucide-react"
 import { buildingBounds, type Level } from "../engine/level"
@@ -23,7 +24,7 @@ import { Modal } from "../ui/Modal"
 import { emptyPlot, inspect, initialBrush, type Brush, type Edit } from "./model"
 import { names } from "./art"
 import { download, initialProject, project, saveProject, type Project } from "./projects"
-import { levelSession } from "./session"
+import { canTestBathroom, levelSession } from "./session"
 import { Palette } from "./Palette"
 import { Plan } from "./Plan"
 import { Preview } from "./Preview"
@@ -34,10 +35,10 @@ function count(n: number, one: string, few: string, many: string) {
   const form = numbers.select(n)
   return n + " " + (form === "one" ? one : form === "few" ? few : many)
 }
-function Test({ level, exit }: { level: Level; exit: () => void }) {
+function Test({ level, exit, outbreak }: { level: Level; exit: () => void; outbreak: boolean }) {
   const [trial] = useState(() => {
     const campaign = new Campaign(exit)
-    campaign.runtime.replace(levelSession(level, true))
+    campaign.runtime.replace(levelSession(level, true, outbreak))
     return campaign
   })
   useEffect(() => trial.start(), [trial])
@@ -71,7 +72,13 @@ function Help({ close }: { close: () => void }) {
         obrys rezerwuje dostęp do mebla. Ikona śladów pokazuje przejścia przy zajętych stanowiskach.
       </p>
       <p>
-        <b>6. Sprawdź poziom.</b> Test korzysta z zasad drugiego rozdziału. Jeśli jest biurko, przy wejściu
+        <b>6. Urządź łazienkę.</b> Wydziel pokój ścianami działowymi i wstaw drzwi. Z zakładki Meble wybierz
+        toaletę i ustaw ją w dowolnym miejscu pokoju. Opcjonalną umywalkę z lustrem zamontuj przy ścianie.
+        Zostaw wolne pole przed każdym urządzeniem. Test WC uruchamia „Jelitówkę w pracy”. Kliknij taflę w
+        widoku 3D, żeby zobaczyć odbicie z bliska. Drugie kliknięcie przywraca poprzedni widok.
+      </p>
+      <p>
+        <b>7. Sprawdź poziom.</b> Test korzysta z zasad drugiego rozdziału. Jeśli jest biurko, przy wejściu
         czeka Janusz. Włącz czas, by zobaczyć jego drogę. Zmiany z próby znikają po wyjściu.
       </p>
       <div className="key-list">
@@ -120,7 +127,7 @@ export function Editor() {
   const [saved, setSaved] = useState(true)
   const [error, setError] = useState<{ text: string } | null>(null)
   const [trim, review] = useState<Edit | null>(null)
-  const [mode, show] = useState<"plan" | "preview" | "test">("plan")
+  const [mode, show] = useState<"plan" | "preview" | "test" | "outbreak">("plan")
   const [expanded, expand] = useState(false)
   const [dialog, setDialog] = useState<ProjectMode | "help" | "issues" | null>(fresh ? "new" : null)
   const analysis = useMemo(() => inspect(level), [level])
@@ -208,7 +215,9 @@ export function Editor() {
     if (!saved) download(current.level)
     location.hash = ""
   }
-  if (mode === "test") return <Test level={level} exit={() => show("plan")} />
+  if (mode === "test" || mode === "outbreak")
+    return <Test level={level} outbreak={mode === "outbreak"} exit={() => show("plan")} />
+  const testWC = !issues.length && canTestBathroom(map)
   return (
     <div className="studio">
       <header className="studio-head">
@@ -326,6 +335,16 @@ export function Editor() {
             </>
           )}
         </button>
+        {testWC && (
+          <button
+            className="test-wc"
+            title="Symuluj jelitówkę i sprawdź kolejkę do łazienki"
+            onClick={() => show("outbreak")}
+          >
+            <Toilet />
+            Test WC
+          </button>
+        )}
         {rooms.length ? (
           <>
             <span>
@@ -421,6 +440,18 @@ export function Editor() {
           >
             {issues.length ? "Wróć do planu" : "Testuj poziom"}
           </button>
+          {testWC && (
+            <button
+              className="button wide"
+              onClick={() => {
+                close()
+                show("outbreak")
+              }}
+            >
+              <Toilet />
+              Symuluj jelitówkę
+            </button>
+          )}
         </Modal>
       ) : (
         dialog && (

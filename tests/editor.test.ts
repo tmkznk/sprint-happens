@@ -32,7 +32,106 @@ function draw(l: Level, tool: Tool, x: number, y: number, u = x, v = y) {
   return change.level
 }
 
+function withBathroom(l: Level) {
+  const walls = draw(l, "room", 8, 0, 12, 5)
+  const door = edit(walls, { ...initialBrush, tool: "door", rotation: 180 }, { x: 10, y: 5 }).level
+  const wc = draw(door, "toilet", 9, 1)
+  return draw(wc, "sink", 11, 1)
+}
+
 describe("Plany biur", () => {
+  it("zwykły pokój z toaletą zachowuje wykończenie i wyposażenie przy powiększeniu działki", () => {
+    const level = emptyLevel()
+    const l = withBathroom(level)
+    expect(level.fixtures).toBeUndefined()
+    expect(inspect(l).issues).toEqual([])
+    const { bathrooms, privateArea } = levelGrid(l)
+    expect(bathrooms).toHaveLength(1)
+    expect(bathrooms[0]).toMatchObject({
+      door: at(10, 5),
+      outside: at(10, 6),
+      wc: at(9, 2),
+      basin: at(11, 2),
+    })
+    expect([...bathrooms[0].cells].every((c) => l.tiles[yOf(c)][xOf(c)] === "honey")).toBe(true)
+    expect(privateArea.size).toBe(13)
+    expect(parseLevel(JSON.stringify(l))).toEqual(l)
+    const changed = resizePlot(l, 20, 16)
+    expect(changed.removed).toEqual([])
+    expect(levelGrid(changed.level).bathrooms[0]).toMatchObject({
+      door: at(12, 7),
+      wc: at(11, 4),
+      basin: at(13, 4),
+    })
+    expect(inspect(changed.level).issues).toEqual([])
+    const shortened = resize(l, 10, 12)
+    expect(shortened.removed.some((f) => f.kind === "sink")).toBe(true)
+  })
+
+  it("wyposaża wydzielony pokój, zachowuje istniejące drzwi, obraca i przenosi urządzenia", () => {
+    const room = draw(emptyLevel(), "room", 0, 0, 5, 5)
+    const before = draw(room, "door", 5, 2)
+    const built = draw(before, "toilet", 2, 2)
+    expect(doorways(built).map(cellAt)).toEqual(doorways(before).map(cellAt))
+    expect(inspect(built).issues).toEqual([])
+    expect(levelGrid(built).bathrooms[0].toilet).toMatchObject({ x: 2, y: 2, rotation: 0 })
+    expect(rotate(built, { x: 2, y: 2 }).level.fixtures![0].rotation).toBe(90)
+    expect(inspect(draw(room, "toilet", 3, 2)).issues[0].message).toContain("drzwi")
+    const manual = draw(before, "toilet", 1, 1)
+    expect(inspect(manual).issues).toEqual([])
+    expect(levelGrid(manual).bathrooms[0].sink).toBeUndefined()
+    const complete = draw(manual, "sink", 4, 1)
+    expect(inspect(complete).issues).toEqual([])
+    const rotated = rotate(complete, { x: 1, y: 1 })
+    expect(rotated.error).toBeUndefined()
+    expect(levelGrid(rotated.level).bathrooms[0].wc).toBe(at(2, 1))
+    const moved = draw(rotated.level, "select", 4, 1, 3, 4)
+    expect(levelGrid(moved).bathrooms[0].sink).toMatchObject({ x: 3, y: 4, rotation: 180 })
+    expect(levelGrid(moved).bathrooms[0].basin).toBe(at(3, 3))
+    const erased = draw(moved, "erase", 3, 4)
+    expect(erased.fixtures).toHaveLength(1)
+    expect(inspect(erased).issues).toEqual([])
+    expect(levelGrid(erased).bathrooms[0].basin).toBeUndefined()
+    const missing = draw(moved, "erase", 5, 2)
+    expect(inspect(missing).issues[0].message).toContain("jedne drzwi")
+    expect(edit(before, { ...initialBrush, tool: "sink" }, { x: 3, y: 3 }).error).toContain("wolnej ściany")
+    const post = draw(emptyLevel(), "wall", 6, 4)
+    expect(edit(post, { ...initialBrush, tool: "sink" }, { x: 6, y: 5 }).error).toContain("wolnej ściany")
+    expect(edit(complete, { ...initialBrush, tool: "window" }, { x: 4, y: 0 }).error).toContain(
+      "wolnej ściany",
+    )
+    expect(() =>
+      parseLevel(JSON.stringify({ ...moved, fixtures: [...moved.fixtures!, moved.fixtures![0]] })),
+    ).toThrow()
+    expect(() =>
+      parseLevel(JSON.stringify({ ...moved, fixtures: [{ x: 1, y: 1, kind: "sink", rotation: 45 }] })),
+    ).toThrow()
+  })
+
+  it("odrzuca zablokowane dojścia, drugie wejście oraz skrzydło drzwi wchodzące w toaletę", () => {
+    const l = withBathroom(emptyLevel())
+    const decorated = draw(l, "plant", 11, 3)
+    expect(inspect(decorated).issues).toEqual([])
+    expect(placementError(levelSession(l).game, { kind: "plant", rotation: 0, x: 11, y: 3 })).toBeUndefined()
+    expect(placementError(levelSession(l).game, { kind: "plant", rotation: 0, x: 9, y: 4 })).toBe(
+      "blocksAccess",
+    )
+    const door = draw(l, "door", 12, 2)
+    expect(inspect(door).issues[0].message).toContain("jedne drzwi")
+    const leaf = draw(l, "select", 9, 1, 9, 4)
+    expect(inspect(leaf).issues.some((i) => i.message.includes("skrzydło"))).toBe(true)
+    expect(edit(l, { ...initialBrush, tool: "plant" }, { x: 11, y: 2 }).error).toBeTruthy()
+    const g = levelSession(l).game
+    expect(placementError(g, { kind: "desk", x: 9, y: 2, rotation: 0 })).toBe("blocksAccess")
+  })
+  it("montuje umywalkę przy podwójnej ścianie w wąskim pokoju", () => {
+    let l = draw(emptyLevel(6, 11), "room", 0, 1, 4, 5)
+    l = draw(l, "door", 2, 5)
+    l = draw(l, "toilet", 1, 2)
+    l = draw(l, "sink", 3, 2)
+    expect(levelGrid(l).bathrooms[0].basin).toBe(at(3, 3))
+    expect(inspect(l).issues).toEqual([])
+  })
   it("zaczyna od samej zieleni i zapisuje też otwarty obrys", () => {
     const plot = emptyPlot(18, 14)
     expect(
@@ -231,7 +330,8 @@ describe("Plany biur", () => {
     }
     expect(quarters.size).toBe(4 * (l.width - 1) * (l.depth - 1))
     expect([...counts.entries()].sort()).toEqual([
-      ["carpet", 20 * 9],
+      ["aqua", 4 * 6],
+      ["carpet", 24 * 9],
       ["kitchen", 5 * 6],
       ["oak", 6 * 6],
       ["slate", 9 * 6],

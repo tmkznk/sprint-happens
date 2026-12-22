@@ -1,8 +1,9 @@
 import * as T from "three"
+import { B } from "../data/balance"
 import { shirt } from "../data/labels"
 import type { Employee, Game, Person } from "../engine/types"
 import { facingAt, grid, xOf, yOf } from "../engine/grid"
-import { ready, TILE } from "../engine/util"
+import { ready, ticks, TILE } from "../engine/util"
 import { jobFor } from "../engine/work"
 import { bake, bar, box, cream, cylinder, gold, group, ink, navy, oval, ring, shadow, white } from "./kit"
 import { breakMotion, breakProps } from "./breaks"
@@ -11,6 +12,9 @@ import { cord, loft } from "./sculpt"
 import { denim, metal, rubber, skinTone, textile } from "./surfaces"
 import { femur, shin, gait, legPose, posture, sole, toeLift, walkCycle, weightShift } from "./stride"
 import { chairStep, conferenceTop, deskPose, sofaPose, station } from "./seat"
+import { sinkPose } from "./washbasin"
+
+const washDuration = ticks(B.bathroom.wash)
 
 /** Punkt logiczny pozostaje na polu dostępu. Dopiero po dotarciu pracownik siada. */
 export function poseAt(g: Game, e: Employee, fraction: number) {
@@ -24,10 +28,13 @@ export function poseAt(g: Game, e: Employee, fraction: number) {
   const meeting = arrival && e.activity === "meeting"
   // Przy zablokowanym wyjściu zostajemy na fotelu do pierwszego kroku.
   const map = grid(g)
+  const wc =
+    arrival && (e.activity === "pee" || e.activity === "poop") && map.bathrooms.find((b) => b.wc === e.cell)
+  const washing = arrival && e.activity === "wash"
   const chair = !walking && map.chairs.has(e.cell)
   const item = chair ? map.seats.get(e.cell) : arrival ? e.item : null
   const f = item != null ? g.furniture.find((f) => f.id === item) : undefined
-  const sitting = desk || sofa || chair
+  const sitting = desk || sofa || chair || !!wc
   let rot = (-(f ? facingAt(f, e.cell) : e.facing) * Math.PI) / 180
   let x = xOf(e.cell),
     z = yOf(e.cell)
@@ -36,7 +43,14 @@ export function poseAt(g: Game, e: Employee, fraction: number) {
     x += (xOf(e.next) - x) * f
     z += (yOf(e.next) - z) * f
   }
-  if (f && ((chair && f.kind === "desk") || desk || sofa)) {
+  if (wc) {
+    rot = (-wc.toilet.rotation * Math.PI) / 180
+    x = wc.toilet.x + 0.16 * Math.sin(rot)
+    z = wc.toilet.y + 0.16 * Math.cos(rot)
+  } else if (washing) {
+    const sink = map.bathrooms.find((b) => b.basin === e.cell)?.sink
+    if (sink) ({ x, z, rot } = sinkPose(sink, g.level))
+  } else if (f && ((chair && f.kind === "desk") || desk || sofa)) {
     const seated = sofa ? sofaPose(f, e.cell) : deskPose(f)
     x = seated.x
     z = seated.z
@@ -46,7 +60,7 @@ export function poseAt(g: Game, e: Employee, fraction: number) {
     x += Math.sin(rot) * shift
     z += Math.cos(rot) * shift
   }
-  return { x, z, rot, walking, desk, sofa, drink, smoking, sitting, meeting }
+  return { x, z, rot, walking, desk, sofa, drink, smoking, sitting, meeting, washing, toilet: !!wc }
 }
 
 function outfit(pivot: T.Group, p: Person) {
@@ -466,11 +480,11 @@ export function character(p: Person) {
   const label = new T.Vector3()
   const transfer = posture(root)
   const cycle = walkCycle()
-  let onSofa = false
+  let seat: "sofa" | "toilet" | null = null
   function pose(g: Game, e: Employee, fraction: number, seconds: number, selected: boolean, reduced = false) {
     root.visible = e.cell !== null
     if (e.cell === null) {
-      onSofa = false
+      seat = null
       transfer.clear()
       cycle.clear()
       return
@@ -479,7 +493,25 @@ export function character(p: Person) {
     const time = reduced ? 0 : seconds
     const walk = cycle.advance(e, fraction, seconds, g)
     const swivel = walk && chairStep(g, walk)
-    const { x, z } = swivel ?? walk ?? anchor
+    let { x, z } = swivel ?? walk ?? anchor
+    // Ostatni krok od pola dostępu do rantu i taki sam krok w tył
+    // pod koniec mycia. Pracownik nadal rezerwuje to samo pole.
+    let approach = 0,
+      glance = 0
+    if (anchor.washing && !walk) {
+      const elapsed = e.elapsed + fraction
+      approach = reduced ? 1 : T.MathUtils.smoothstep(Math.min(elapsed - 1, washDuration - elapsed), 0, TILE)
+      // W połowie mycia pracownik na chwilę podnosi wzrok na swoje odbicie.
+      glance = reduced
+        ? 1
+        : T.MathUtils.smoothstep(
+            Math.min(elapsed, washDuration - elapsed),
+            0.2 * washDuration,
+            0.38 * washDuration,
+          )
+      x = T.MathUtils.lerp(xOf(e.cell), x, approach)
+      z = T.MathUtils.lerp(yOf(e.cell), z, approach)
+    }
     const { rot } = anchor
     const desk = !walk && anchor.desk,
       sofa = !walk && anchor.sofa
@@ -498,21 +530,27 @@ export function character(p: Person) {
     const reading = typing ? T.MathUtils.smoothstep(Math.sin(t * 1.55), 0.55, 0.941) : 0
     const explain = meeting ? Math.max(0, Math.sin(1.61 * t + e.id * 0.62)) ** 3 : 0
     const heading = walk?.heading ?? (sofa ? rot + Math.PI : drink ? rot + 0.25 : smoking ? 0.65 : rot)
-    if (sitting) onSofa = sofa
+    // Po zmianie celu zachowujemy pozycję z siedziska do końca wstawania.
+    if (sitting) seat = sofa ? "sofa" : anchor.toilet ? "toilet" : null
     if (swivel) {
       transfer.clear()
       root.position.set(x, 0, z)
       root.rotation.y = swivel.heading
     }
-    const seated = swivel?.seated ?? transfer.blend(x, z, heading, time, sitting, onSofa)
-    if (!seated) onSofa = false
+    const straight = sofa || (!sitting && seat !== null)
+    const seated = swivel?.seated ?? transfer.blend(x, z, heading, time, sitting, straight)
+    if (!seated) seat = null
+    const onSofa = seat === "sofa"
     // Najpierw obrót po dojściu z boku, potem wysunięcie dłoni.
     // Inaczej kubek zatacza łuk przez sąsiednie stanowisko.
-    const aligned = Math.cos(root.rotation.y - heading) > 0.9997
+    const facing = Math.cos(root.rotation.y - heading)
+    const aligned = facing > 0.9997
+    const washing = T.MathUtils.smoothstep(approach, 0.32, 1) * T.MathUtils.smoothstep(facing, 0.93, 0.9997)
     const pause = (drink || smoking) && aligned ? breakMotion(drink ? "coffee" : "smoke", time, e.id) : null
     const tuck = T.MathUtils.smoothstep(seated, 0, swivel ? 0.18 : 0.4)
-    const phase = walk?.phase ?? 0
-    const strength = reduced || swivel ? 0 : (walk?.strength ?? 0) * (1 - seated)
+    const phase = walk?.phase ?? 0.25 + 0.6 * approach
+    const strength =
+      reduced || swivel ? 0 : (walk?.strength ?? 0.77 * Math.sin(Math.PI * approach)) * (1 - seated)
     const load = weightShift(phase, strength)
     floorShadow.visible = !sitting
     marker.visible = halo.visible = selected
@@ -520,11 +558,19 @@ export function character(p: Person) {
     pivot.position.set(load.shift, 0.004 * Math.sin(t * 2.64) + 0.012 * (pause?.inhale ?? 0), 0)
     pivot.rotation.x =
       T.MathUtils.lerp(0.047 * strength, onSofa ? -0.065 : typing ? 0.067 - 0.033 * reading : 0, seated) +
-      (swivel ? 0 : 0.137 * Math.sin(seated * Math.PI))
+      (swivel ? 0 : 0.137 * Math.sin(seated * Math.PI)) +
+      0.245 * washing +
+      (seat === "toilet" ? 0.112 * seated : 0)
     pivot.rotation.z = 0.354 * load.shift
     pivot.rotation.y = load.shoulder
     head.rotation.x =
-      (typing ? 0.08 - 0.126 * reading : pause ? pause.nod : meeting ? -0.08 : -0.053) +
+      (typing
+        ? 0.08 - 0.126 * reading
+        : pause
+          ? pause.nod
+          : meeting
+            ? -0.08
+            : -0.053 + (0.211 - 0.398 * glance) * washing) +
       Math.sin(t * (typing ? 5.41 : 2)) * (typing ? 0.023 : 0.034)
     head.rotation.y =
       (desk && !typing ? 0.164 * Math.sin(t * 0.88) : meeting ? Math.sin(t * 0.88) * 0.437 : 0) +
@@ -537,7 +583,19 @@ export function character(p: Person) {
     const wrist = props.animate(pause, time, head, reduced)
     const height = pelvis.position.y + pivot.position.y
     for (const { s, reach } of arms) {
-      if (typing && seated > 0.94) {
+      if (washing) {
+        const rub = Math.sin(t * 13.4)
+        const z = 0.514 + 0.035 * s * rub
+        const y = (1.05 - height + z * Math.sin(pivot.rotation.x)) / Math.cos(pivot.rotation.x)
+        const lift = 0.168 * Math.sin(Math.PI * washing)
+        reach(
+          s * T.MathUtils.lerp(0.327, 0.052, washing),
+          T.MathUtils.lerp(-0.167, y + 0.011 * s * Math.cos(t * 13.4), washing) + lift,
+          T.MathUtils.lerp(0.087 - s * load.arm * 0.214, z, washing),
+          s * T.MathUtils.lerp(1.197, 1.027 + 0.27 * rub, washing),
+          T.MathUtils.lerp(0.47, 1.008, washing) - height,
+        )
+      } else if (typing && seated > 0.94) {
         const tempo = t * 17.28 + s * 1.88
         const first = Math.max(0, Math.sin(tempo)) ** 2 * (1 - reading)
         const second = Math.max(0, Math.sin(tempo * 0.89 + 1.45)) ** 3 * (1 - reading)

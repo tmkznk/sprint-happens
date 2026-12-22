@@ -1,11 +1,15 @@
 import * as T from "three"
 import { doorThickness, doorWidth, type Door } from "./doors"
-import { bake, bar, box, cylinder, group, oval, pattern, shape, white, cream } from "./kit"
+import { bake, bar, box, cylinder, group, oval, pattern, shape, white, cream, type Shade } from "./kit"
 import { glassMaterial } from "./glazing"
+import { wcSign } from "./bathroom"
 import { upright } from "./sculpt"
 import { metal, oak, stone } from "./surfaces"
 
 export type Gap = { x: number; w: number; bottom: number; top: number }
+export const officeHeight = 3.678
+export const doorHeight = 2.661
+export const wallCapDepth = 0.342
 const iron = 0x28414a
 const brass = metal(0xe4a140)
 const brickTones = [0xc9683c, 0xc45f3d, 0xc46847, 0xda8255, 0xc85b36, 0xb05a3e, 0xd66c3f, 0xcd7951]
@@ -45,6 +49,20 @@ function brick(p: T.Group, x: number, y: number, w: number, h: number, n: number
   geo.setIndex(ids)
   geo.computeVertexNormals()
   shape(p, geo, x, y, 0, stone(brickTones[Math.floor(n * brickTones.length)]))
+}
+
+// Mur, przeszklenie, słupki i ich łączniki mają wspólną górną krawędź.
+export function wallCap(
+  p: T.Group,
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  color: Shade,
+  radius = 0,
+  height = officeHeight,
+) {
+  box(p, x, height + 0.036, z, width, 0.127, depth, color, radius)
 }
 
 export function wall(
@@ -130,7 +148,7 @@ export function wall(
     reverse.scale.z = -1
     blocks.add(reverse)
   }
-  box(blocks, (to + from) / 2, h + 0.036, 0, to - from, 0.127, 0.342, garage ? iron : stone(0xffe6c6), 0.022)
+  wallCap(blocks, (to + from) / 2, 0, to - from, wallCapDepth, garage ? iron : stone(0xffe6c6), 0.022, h)
   box(
     blocks,
     (to + from) / 2,
@@ -221,7 +239,7 @@ export const jambWidth = 0.088
 const topRail = 0.099
 const bottomRail = 0.147
 
-export function door(p: T.Group, { panel: pivot, entry, face }: Door, height: number) {
+export function door(p: T.Group, { panel: pivot, entry, face }: Door, height: number, bathroom = false) {
   p.add(pivot)
   // Całe skrzydło razem z klamką obraca się wokół nieruchomej osi.
   const leaf = group(pivot, -pivot.position.x, 0, (face * doorThickness) / 2)
@@ -266,25 +284,53 @@ export function door(p: T.Group, { panel: pivot, entry, face }: Door, height: nu
     box(leaf, 0, h - 0.45, 0, inner, 0.05, depth, frame, 0.006)
     box(leaf, 0, 0.055, 0, doorWidth - 0.08, 0.043, depth + 0.01, brass, 0.004)
     glass(leaf, 0, (top + bottom) / 2, 0, inner, top - bottom, 0.29).name = "door-glass"
+  } else if (bathroom) {
+    pivot.name = "wc-door"
+    box(leaf, 0, (base + h - stile) / 2, 0, inner, h - stile - base, 0.079, 0x358e89, 0.008)
+    wcSign(leaf, h * 0.582)
   } else glass(leaf, 0, (base + h - stile) / 2, 0, inner, h - stile - base, 0.23).name = "door-glass"
 
   const side = -Math.sign(pivot.position.x)
   const latch = side * (doorWidth / 2 - (entry ? 0.19 : stile / 2))
-  const handleY = entry ? 1.03 : h * 0.6
+  const handleY = 1.03
   box(leaf, latch, handleY, 0, stile * 0.84, 0.21, depth + 0.01, 0x20343b, 0.006)
   box(leaf, latch - side * 0.054, handleY + 0.028, 0, 0.16, 0.045, 0.15, brass, 0.009)
   bake(pivot)
 }
-export function partition(p: T.Group, left: number, right: number, h: number) {
+// Nad ruchomymi drzwiami i stałymi taflami biegnie ten sam pas naświetli.
+// Górna listwa licuje z koroną ściany murowanej.
+function partitionTop(p: T.Group, x: number, width: number, opaque: boolean) {
+  const rise = officeHeight - doorHeight
+  const y = doorHeight + rise / 2
+  if (opaque) box(p, x, y, 0, width, rise, 0.076, 0x99cec3)
+  else glass(p, x, y, 0, width, rise).name = "partition-transom"
+  wallCap(p, x, 0, width, 0.174, iron, 0.012)
+}
+
+export function partitionDoor(p: T.Group, leaf: Door, bathroom = false) {
+  door(p, leaf, doorHeight, bathroom)
+  const rise = officeHeight - doorHeight
+  for (const sign of [-1, 1]) {
+    const x = (sign * (doorWidth + jambWidth)) / 2
+    box(p, x, doorHeight + rise / 2, 0, jambWidth, rise, doorThickness, iron, 0.008)
+  }
+  partitionTop(p, 0, doorWidth + 2 * jambWidth, bathroom)
+}
+
+export function partition(p: T.Group, left: number, right: number, opaque = false) {
   const count = Math.ceil((right - left) / 1.297)
   for (let i = 1; i < count; i++) {
     const x = left + ((right - left) * i) / count
-    box(p, x, h * 0.5, 0, 0.049, h, 0.094, iron, 0.008)
+    box(p, x, officeHeight * 0.5, 0, 0.049, officeHeight, 0.094, iron, 0.008)
     box(p, x, 0.085, 0, 0.109, 0.147, 0.117, metal(0x3e555a), 0.008)
   }
   const x = (left + right) / 2
   const width = right - left
+  const h = doorHeight
+  partitionTop(p, x, width, opaque)
   box(p, x, bottomRail / 2, 0, width, bottomRail, doorThickness, iron, 0.011)
   box(p, x, h - topRail / 2, 0, width, topRail, doorThickness, iron, 0.011)
-  glass(p, x, (bottomRail + h - topRail) / 2, 0, width, h - topRail - bottomRail).name = "partition-glass"
+  if (opaque) box(p, x, (bottomRail + h - topRail) / 2, 0, width, h - topRail - bottomRail, 0.076, 0x99cec3)
+  else
+    glass(p, x, (bottomRail + h - topRail) / 2, 0, width, h - topRail - bottomRail).name = "partition-glass"
 }

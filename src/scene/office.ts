@@ -2,10 +2,14 @@ import * as T from "three"
 import { people } from "../data/copy"
 import { B, offices } from "../data/balance"
 import { DAY } from "../engine/util"
+import type { Bathroom } from "../engine/bathrooms"
+import { waitingCells } from "../engine/toilet"
 import { at, dimensions, footprint, grid, placed, placementError, seats, xOf, yOf } from "../engine/grid"
 import type { Game, Placement, Chapter, Furniture, Cell } from "../engine/types"
 import { controls, freeSlot, overlaps } from "./pins"
 import { Finish } from "./finish"
+import { mirrorAt, type Mirror } from "./mirror"
+import type { WallStack } from "./glazing"
 import { OfficeCamera, type ScreenPoint, type Frame, wrapAngle } from "./camera"
 import { character } from "./character"
 import { gestures } from "./gestures"
@@ -19,7 +23,14 @@ import { buildLocation, type Location } from "./rooms"
 import { buildLevel } from "./level"
 import { updateDoors } from "./doors"
 
-export type Hit = { person: number } | { item: number } | { cell: number } | { board: true } | null
+export type Hit =
+  | { person: number }
+  | { item: number }
+  | { cell: number }
+  | { board: true }
+  | { bathroom: Bathroom }
+  | { mirror: Mirror }
+  | null
 export interface FrameInfo {
   game: Game
   fraction: number
@@ -89,6 +100,7 @@ export class Office {
   private finish: Finish
   private key: T.DirectionalLight
   private room: Location
+  private walls: WallStack = []
   private actors = new Map<number, Doll>()
   private turns = new Map<Cell, ChairStep>()
   private items = new Map<number, { model: T.Group; source: Furniture }>()
@@ -108,11 +120,13 @@ export class Office {
   private topDown = false
   private frameId = 0
   private tracking: number | null = null
+  private inspecting: Mirror | null = null
   private automatic = false
   private previous: Frame | null = null
   private wide: null | {
     original: Frame
     tracking: number | null
+    inspecting: Mirror | null
     automatic: boolean
     previous: Frame | null
   } = null
@@ -130,12 +144,12 @@ export class Office {
     const { level } = read().game
     this.view = new OfficeCamera(chapter, level)
     this.renderer = rendererFor(canvas)
-    this.finish = new Finish(this.renderer)
     this.room = level ? buildLevel(level) : buildLocation(chapter)
+    this.finish = new Finish(this.renderer, this.room.mirrors)
     this.scene.add(this.room.root, this.cue)
     this.key = illuminate(this.scene, chapter, level)
     this.stop = gestures(canvas, this.view, {
-      change: this.manual,
+      change: this.adjust,
       orbitMode: () => !!this.ui().orbit,
       reset: () => this.reset(),
       tap: this.tap,
@@ -191,10 +205,24 @@ export class Office {
   }
   private manual = () => {
     this.tracking = null
+    this.inspecting = null
     this.automatic = false
     this.previous = null
     this.portrait = null
     this.dirty = true
+  }
+  private adjust = () => {
+    if (this.inspecting) {
+      const { x, y } = this.view.project(this.inspecting.getWorldPosition(new T.Vector3()))
+      const { width, height, scale } = this.view
+      const normal = this.inspecting.getWorldDirection(new T.Vector3())
+      const facing = normal.dot(this.view.view.getWorldDirection(new T.Vector3())) < -0.001
+      if (facing && x >= 0 && x <= width && y >= 0 && y <= height && scale * 5 >= Math.min(width, height)) {
+        this.dirty = true
+        return
+      }
+    }
+    this.manual()
   }
   // Podgląd ma własny kadr. Zamknięcie go nie kasuje ręcznego ujęcia z gry.
   panorama(on: boolean) {
@@ -203,10 +231,11 @@ export class Office {
       this.wide = {
         original: this.view.capture(),
         tracking: this.tracking,
+        inspecting: this.inspecting,
         automatic: this.automatic,
         previous: this.previous,
       }
-      this.manual()
+      if (!this.inspecting) this.manual()
       this.resize()
       const wanted = Math.min(1.87, (this.view.height / this.view.width) * 0.962)
       if (this.view.zoom < wanted) this.view.magnify(wanted / this.view.zoom)
@@ -217,6 +246,7 @@ export class Office {
       this.resize()
       this.view.compose(backup.original)
       this.tracking = backup.tracking
+      this.inspecting = backup.inspecting
       this.automatic = backup.automatic
       this.previous = backup.previous
     }
@@ -224,7 +254,7 @@ export class Office {
   }
   zoom(factor: number) {
     this.view.magnify(factor)
-    this.manual()
+    this.adjust()
   }
   toggleTop() {
     this.view.toggleTop()
@@ -241,6 +271,7 @@ export class Office {
     this.manual()
   }
   focus(id: number) {
+    this.inspecting = null
     this.tracking = id
     this.automatic = true
     const actor = this.actors.get(id)?.root
@@ -255,6 +286,7 @@ export class Office {
     this.dirty = true
   }
   showItem(f: Pick<Furniture, "x" | "y" | "kind" | "rotation">) {
+    this.inspecting = null
     this.tracking = null
     this.portrait = null
     this.previous ??= this.view.capture()
@@ -266,6 +298,49 @@ export class Office {
       f.y + (h - 1) / 2,
       Math.min(this.view.height / 4.8, this.view.width / (f.kind === "table" ? 5.85 : 5)),
     )
+    this.dirty = true
+  }
+  showMirror(mirror: Mirror) {
+    if (this.inspecting === mirror) return this.release()
+    this.previous ??= this.view.capture()
+    this.automatic = true
+    this.tracking = null
+    this.portrait = null
+    this.inspecting = mirror
+    const n = mirror.getWorldDirection(new T.Vector3())
+    const target = mirror.getWorldPosition(new T.Vector3())
+    const left = at(Math.round(target.x + n.x - n.z), Math.round(target.z + n.z + n.x))
+    const side = grid(this.read().game).floor.has(left) ? -1 : 1
+    // Znajdź ujęcie znad ramienia, w którym głowa nie zasłania odbicia.
+    target.addScaledVector(n, 0.42)
+    this.view.orient(Math.atan2(n.x, n.z) + side * 0.375, 0.69)
+    const scale = Math.min(this.view.height / 3.23, this.view.width / 3.52)
+    if (this.view.scale > scale) this.view.magnify(scale / this.view.scale)
+    this.view.focus(target.x, 1.3, target.z, scale)
+    this.dirty = true
+  }
+  showBathroom(room: Bathroom) {
+    const { door, outside, toilet, sink = toilet } = room
+    this.manual()
+    // Patrzymy od strony korytarza, także gdy wejście jest w pionowej ścianie.
+    const yaw = Math.atan2(xOf(outside) - xOf(door), yOf(outside) - yOf(door))
+    // Patrz ponad nadprożem także wtedy, gdy toaleta stoi na środku pokoju.
+    this.view.orient(yaw + 0.22, 1.065)
+    const line = waitingCells(grid(this.read().game)).get(room) ?? []
+    const frame = (a: number, b: number, coordinate: (c: Cell) => number) => {
+      const center = (a + b + 2 * coordinate(door) + coordinate(outside)) / 5
+      if (this.view.width >= 540 || !line.length) return center
+      const side = coordinate(line[Math.min(2, line.length - 1)]) - coordinate(outside)
+      return center + side * 0.24
+    }
+    const x = frame(toilet.x, sink.x, xOf)
+    const z = frame(toilet.y, sink.y, yOf)
+    const depth = Math.max(
+      6,
+      Math.hypot(toilet.x - xOf(outside), toilet.y - yOf(outside)),
+      Math.hypot(sink.x - xOf(outside), sink.y - yOf(outside)),
+    )
+    this.view.focus(x, 0.98, z, Math.min(this.view.height / (depth + 2.35), this.view.width / (depth + 2.9)))
     this.dirty = true
   }
   private place(point: ScreenPoint, drag = false) {
@@ -301,6 +376,10 @@ export class Office {
     // Pierwszy wybór ma większą strefę dotyku. Przy wydawaniu rozkazu
     // zostaw dostęp do blatu i podłogi obok osoby, także przy oddaleniu.
     const selecting = ui.selected === null
+    if (selecting && this.room.mirrors.length) {
+      const mirror = mirrorAt(this.view.ray, this.room.mirrors, this.scene, this.walls)
+      if (mirror) return ui.tap({ mirror })
+    }
     let person: null | number = null
     let best = Infinity
     for (const [id, doll] of this.actors) {
@@ -336,6 +415,8 @@ export class Office {
     )
       return ui.tap({ board: true })
     if (person !== null) return ui.tap({ person })
+    const bathroom = map.bathrooms.find((b) => b.door === cell || b.cells.has(cell))
+    if (bathroom) return ui.tap({ bathroom })
     if (map.walk.has(cell)) return ui.tap({ cell })
     ui.tap(null)
   }
@@ -450,7 +531,7 @@ export class Office {
     // zmienia się w trakcie spotkania, szerokość koperty zależy od widoku.
     const sizes = new Map<HTMLElement, { w: number; h: number; dx: number; dy: number }>()
     for (const el of ordered)
-      if (el.dataset.meeting || el.dataset.anchor === "board") {
+      if (el.dataset.meeting || el.dataset.anchor === "board" || el.dataset.anchor?.startsWith("wc")) {
         const w = el.offsetWidth,
           h = el.offsetHeight
         const transform = new DOMMatrixReadOnly(getComputedStyle(el).transform)
@@ -461,13 +542,17 @@ export class Office {
       let pos: T.Vector3 | undefined
       if (key === "board") pos = this.room.notice
       else if (key === "door") pos = this.room.entry
-      else if (key.startsWith("person")) {
+      else if (key.startsWith("wc")) {
+        const c = +key.slice(2)
+        pos = new T.Vector3(xOf(c), this.view.scale > 28 ? 2.12 : 1.86, yOf(c))
+      } else if (key.startsWith("person")) {
         const a = this.actors.get(+key.slice(6))
         if (a?.root.visible) pos = a.label
       } else if (key.startsWith("item")) {
         const f = this.items.get(+key.slice(4))
         if (f) pos = f.model.position.clone().add(new T.Vector3(0, el.dataset.meeting ? 4.08 : 2.035, 0))
       }
+      if (pos && this.view.cutaway && this.view.cutaway[0].distanceToPoint(pos) < 0) pos = undefined
       el.hidden = !pos
       if (pos) {
         const projected = this.view.project(pos)
@@ -476,8 +561,27 @@ export class Office {
         let y = Math.round(Math.max(minY, projected.y))
         const { w, h, dx, dy } = sizes.get(el) ?? { w: el.dataset.crew ? 47 : 34, h: 33, dx: 0, dy: -16 }
         const rect = { x: x + dx, y: y + dy, w, h }
+        if (
+          key.startsWith("wc") &&
+          (x < -40 || y < -40 || x > this.view.width + 40 || y > this.view.height + 40)
+        ) {
+          el.hidden = true
+          return
+        }
         if (sizes.has(el)) {
-          const free = freeSlot(rect, occupied, this.view.width, this.view.height)
+          // Z daleka dymek WC potrafi zakryć cały ekspres lub blat.
+          // Zostaw miejsce na dotknięcie mebla również po obrocie kamery.
+          const avoid = [...occupied]
+          if (key.startsWith("wc") && this.view.scale < 28) {
+            for (const { model, source } of this.items.values()) {
+              if (source.kind === "plant") continue
+              const center = model.position.clone()
+              center.y += 1
+              const target = { ...this.view.project(center), w: 16, h: 16 }
+              if (overlaps(rect, target)) avoid.push(target)
+            }
+          }
+          const free = freeSlot(rect, avoid, this.view.width, this.view.height)
           x = Math.round(free.x - dx)
           y = Math.round(free.y - dy)
           rect.x = x + dx
@@ -550,7 +654,9 @@ export class Office {
       } else if (ui.selected === null || g.phase === "exit" || g.phase === "closed") this.release()
       else this.portrait = null
     }
-    updateDoors(this.room.doors, g.staff, time, this.reduced.matches || g.phase === "closed")
+    const instant = this.reduced.matches || g.phase === "closed"
+    updateDoors(this.room.doors, g.staff, time, instant)
+    this.room.updateFittings(g.staff, time, instant)
     const dayFraction = Math.min(1, (g.tick + fraction) / DAY)
     const hours = B.fromHour + (B.toHour - B.fromHour) * dayFraction
     for (const clock of this.room.clocks) {
@@ -562,8 +668,10 @@ export class Office {
       this.topDown = this.view.overhead
       ui.overheadChanged?.(this.topDown)
     }
-    const walls = this.room.updateView(this.view.azimuth, this.view.pitch)
+    this.view.reveal(this.inspecting)
+    const walls = this.room.updateView(this.view.azimuth, this.view.pitch, this.view.cutaway)
     if (ui.showFacades) for (const side of walls) side.opacity = 1
+    this.walls = walls
     this.ambience()
     this.labels()
     this.finish.render(this.scene, this.view, walls, !!ui.photo && !ui.placement)

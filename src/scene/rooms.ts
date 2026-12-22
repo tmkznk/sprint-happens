@@ -11,19 +11,24 @@ import {
   windowFrame,
   cornerPost,
   cornerRadius,
+  doorHeight,
   jambWidth,
+  officeHeight,
   wall,
+  wallCap,
+  wallCapDepth,
   partition,
+  partitionDoor,
   type Gap,
 } from "./architecture"
 import { cork, wallClock, library, planning, poster, sconce, type Clock } from "./decor"
 import { utility, tools, flag, tire, hardwareShelf, breaker, garageDoor } from "./workshop"
 import { createDoors, doorWidth, type Door } from "./doors"
-import { halfCell } from "./clearance"
+import { wallScale } from "./clearance"
+import { fittings, tiles } from "./bathroom"
 
 // Tak jak ścianki działowe, elewacje stoją na osiach pól ściennych.
 // W lokalnej osi +Z mieszczą się też parapety, półki, tablice i ich wyposażenie.
-const wallScale = halfCell / 0.66
 const sillZ = 0.38
 const bossWindow = { x: 3.006, w: 4.015 }
 const northWindows = [
@@ -32,18 +37,18 @@ const northWindows = [
   [bossWindow, { x: 17.535, w: 3.499 }],
 ] as const
 
-export interface Location {
+export interface Location extends ReturnType<typeof fittings> {
   root: T.Group
   doors: Door[]
   clocks: Clock[]
   notice: T.Vector3
   entry: T.Vector3
-  updateView: (azimuth: number, pitch: number) => WallStack
+  updateView: (azimuth: number, pitch: number, cutaway?: T.Plane[] | null) => WallStack
 }
 
 function vestibule(west: T.Group, chapter: Chapter, d: number, h: number, doors: Door[]) {
   const [, dz] = offices[chapter].doors[0]
-  const entry = { x: -dz, w: doorWidth + jambWidth, bottom: 0, top: 2.661 }
+  const entry = { x: -dz, w: doorWidth + jambWidth, bottom: 0, top: doorHeight }
   const corner: Gap = {
     x: chapter === 1 ? -2.734 : -2.989,
     w: chapter === 1 ? 3.509 : 4.096,
@@ -134,6 +139,7 @@ function company(
     sconce(west, -6.77, 3.03)
   }
   windowFrame(north, lounge, 4)
+  tiles(north, w - 5 + 0.09, 3.75, h)
   blossoms(north, lounge.x - 0.638, lounge.bottom - 0.015, sillZ, 0.542, cream, true)
   blossoms(north, lounge.x + 0.951, lounge.bottom - 0.015, sillZ, 0.459, cream)
   for (const k of big ? [6, 15] : [6]) {
@@ -162,39 +168,49 @@ function partitions(room: T.Group, chapter: 1 | 2, doors: Door[]) {
   const cut = o.doors[1][1]
   const across = group(room, 0, 0, cut)
   const side = group(room)
-  const h = chapter === 1 ? 1.304 : 1.279
-  const sideHeight = chapter === 1 ? 1.861 : 2.119
+  across.name = "office-partitions-across"
+  side.name = "office-partitions-side"
   const end = o.size[0] - 1
   const edge = doorWidth / 2 + jambWidth
   const join = 0.076
+  const capRadius = join + 0.012
   // Osobne zakończenia przy elewacjach, wspólny słupek w każdym złączu T.
-  const post = (x: number, z: number, height: number) => {
-    box(side, x, height / 2, z, join * 2, height, join * 2, 0x28414a, 0.009)
-    box(side, x, height - 0.018, z, join * 2 + 0.014, 0.044, join * 2 + 0.014, 0x395861, 0.008)
+  const post = (x: number, z: number) => {
+    box(side, x, officeHeight / 2, z, join * 2, officeHeight, join * 2, 0x28414a, 0.009)
+    wallCap(side, x, z, 2 * capRadius, 2 * capRadius, 0x395861, 0.008)
   }
   const leftEnd = 0.155 + join
   // Wschodni słupek omija parapet.
   const rightEnd = end - 0.35 - join
-  post(leftEnd, cut, h)
-  post(rightEnd, cut, h)
-  const mount = (from: number, to: number) =>
-    box(side, (from + to) / 2, 0.46, cut, to - from, 0.48, 0.08, 0x28414a)
-  mount(0.08, leftEnd - join)
-  mount(rightEnd + join, end - 0.08)
+  post(leftEnd, cut)
+  post(rightEnd, cut)
+  const mount = (p: T.Group, facade: number, pillar: number) => {
+    const sign = Math.sign(pillar - facade)
+    const from = facade + sign * 0.08
+    const to = pillar - sign * join
+    box(p, (from + to) / 2, officeHeight / 2, 0, Math.abs(to - from), officeHeight, 0.08, 0x28414a)
+    const a = facade + (sign * wallCapDepth * wallScale) / 2
+    const b = pillar - sign * capRadius
+    wallCap(p, (a + b) / 2, 0, Math.abs(b - a), 0.152, 0x28414a)
+  }
+  mount(across, 0, leftEnd)
+  mount(across, end, rightEnd)
   for (let i = 1; i < o.doors.length; i++) {
     const [x, , width] = o.rooms[i]
     const left = i === 1 ? leftEnd : x - 1
-    const right = i === o.rooms.length - 1 ? rightEnd : x + width
+    const bathroom = i === o.rooms.length - 1
+    const right = bathroom ? rightEnd : x + width
     const [doorX] = o.doors[i]
-    partition(across, left + join, doorX - edge, h)
-    partition(across, doorX + edge, right - join, h)
-    door(group(across, doorX), doors[i], h)
+    partition(across, left + join, doorX - edge, bathroom)
+    partition(across, doorX + edge, right - join, bathroom)
+    partitionDoor(group(across, doorX), doors[i], bathroom)
     if (i !== 1) {
       const start = 0.204 + join
-      post(left, start, sideHeight)
-      post(left, cut, sideHeight)
+      post(left, start)
+      post(left, cut)
       const section = group(side, left, 0, 0, -Math.PI / 2)
-      partition(section, start + join, cut - join, sideHeight)
+      mount(section, 0, start)
+      partition(section, start + join, cut - join, bathroom)
     }
   }
   bake(across)
@@ -227,13 +243,16 @@ function reverse(south: T.Group, east: T.Group, ch: Chapter, w: number, d: numbe
       windowFrame(south, gap, 4)
       if (i !== 0) vine(south, a + 0.62, gap.bottom - 0.015, sillZ, 0.528)
     }
-    for (let j = 0; j < 3; j++) {
-      const size = (d - 1 - 2 * cornerRadius) / 3
-      const a = cornerRadius + j * size
+    const cut = offices[ch].doors[1][1]
+    wall(east, cornerRadius, cut, h, [], "warm")
+    tiles(east, cornerRadius, cut - cornerRadius - 0.14, h)
+    for (let j = 0; j < 2; j++) {
+      const size = (d - 1 - cornerRadius - cut) / 2
+      const a = cut + j * size
       const gap: Gap = { x: a + size * 0.5, w: size - 0.721, bottom: 0.976, top: h - 0.322 }
       wall(east, a, a + size, h, [gap], j % 2 ? "warm" : "brick")
       windowFrame(east, gap, 4)
-      if (j === 0) blossoms(east, 1.217, gap.bottom - 0.015, sillZ, 0.56)
+      if (j === 0) blossoms(east, a + 1.217, gap.bottom - 0.015, sillZ, 0.56)
     }
   }
   bake(south, false)
@@ -246,19 +265,20 @@ export function buildLocation(chapter: Chapter): Location {
   const o = offices[chapter]
   const [w, d] = o.size
   const dz = o.doors[0][1]
-  const h = chapter === 0 ? 3.301 : 3.678
+  const h = chapter === 0 ? 3.301 : officeHeight
   const terrain = landscaping(root, chapter, w, d)
   const floor = group(root)
   const styles =
     chapter === 0
       ? (["garage"] as const)
       : chapter === 1
-        ? (["honey", "oak", "kitchen"] as const)
-        : (["carpet", "oak", "slate", "kitchen"] as const)
+        ? (["honey", "oak", "kitchen", "aqua"] as const)
+        : (["carpet", "oak", "slate", "kitchen", "aqua"] as const)
   o.rooms.forEach((rect, i) => flooring(floor, roomFloor(rect), styles[i], i === 0))
   if (!chapter) planter(floor, -0.665, 5.365, 0.875, -Math.PI / 2)
   const dividers = chapter ? partitions(floor, chapter, doors) : undefined
   bake(floor)
+  const bathroom = fittings(root, "fixtures" in o ? o.fixtures : [])
   const north = group(root)
   const west = group(root, 0, 0, 0, Math.PI / 2)
   const east = group(root, w - 1, 0, 0, -Math.PI / 2)
@@ -276,17 +296,25 @@ export function buildLocation(chapter: Chapter): Location {
     cornerPost(root, w - 1, 0, h, !chapter),
   ]
   const walls = elevations(north, west, south, east, corners)
-  const updateView = (a: number, pitch: number) => {
+  const updateView = (a: number, pitch: number, cutaway?: T.Plane[] | null) => {
     const x = Math.sin(a)
     const hide = 1 - T.MathUtils.smoothstep(pitch, 0.428, 0.622)
     terrain.east(1 - T.MathUtils.smoothstep(x, 0.711, 0.947) * hide)
     terrain.west(1 - T.MathUtils.smoothstep(-x, 0.711, 0.947) * hide)
     if (dividers) {
       const opacity = 0.195 + 0.805 * T.MathUtils.smoothstep(pitch, 0.296, 0.591)
-      dividers.side(opacity)
-      dividers.across(opacity)
+      dividers.side(opacity, cutaway)
+      dividers.across(opacity, cutaway)
     }
     return walls(a, pitch)
   }
-  return { root, doors, clocks, notice, entry: new T.Vector3(0.199 * wallScale, 1.769, dz), updateView }
+  return {
+    root,
+    doors,
+    clocks,
+    ...bathroom,
+    notice,
+    entry: new T.Vector3(0.199 * wallScale, 1.769, dz),
+    updateView,
+  }
 }

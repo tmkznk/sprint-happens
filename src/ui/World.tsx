@@ -25,14 +25,18 @@ import {
   Coffee,
   Armchair,
   Cigarette,
+  Toilet,
+  Droplets,
   Wrench,
   Footprints,
   ScanSearch,
 } from "lucide-react"
-import { B } from "../data/balance"
+import { B, eventRules } from "../data/balance"
 import { contracts, people, tips, steps } from "../data/copy"
 import { badge, roleNames } from "../data/labels"
-import { findPlacement, placementError } from "../engine/grid"
+import { bathroomOpen, distance, findPlacement, grid, placementError } from "../engine/grid"
+import { awaitingBathroom, inBathroom } from "../engine/bathrooms"
+import { occupant } from "../engine/toilet"
 import { complete, completed, missingRoles, outstanding } from "../engine/projects"
 import { freeDesks } from "../engine/staff"
 import type { Employee, Project } from "../engine/types"
@@ -40,7 +44,7 @@ import { jobFor } from "../engine/work"
 import { ready as arrived, warning } from "../engine/util"
 import { Office, type SceneUI } from "../scene/office"
 import { IconButton, Gauge } from "./atoms"
-import { energy, firstName, movingIn, progress, status } from "./format"
+import { bathroomSeconds, energy, firstName, movingIn, progress, status } from "./format"
 import { FurnitureDetails, Placing, FurnishHere } from "./Furniture"
 import { Modal } from "./Modal"
 import { QuickBoard, RoleMenu, Shortlist, ScopeStrip, useSwipe } from "./Quick"
@@ -52,6 +56,65 @@ import { useUI } from "./state"
 const previewTip = "Przeciągnij, żeby obracać. Dotknij osoby lub mebla, żeby je przybliżyć."
 const orbitTip = "Przeciągnij, żeby obracać i pochylać widok. Dotknij obrotu ponownie, żeby przesuwać."
 
+function BathroomPins() {
+  const { g, scene } = useUI()
+  const map = grid(g)
+  const { bathrooms } = map
+  if (!bathrooms.length) return null
+  const waiting = g.staff.filter(awaitingBathroom)
+  const counts = new Map<number, number>()
+  for (const person of waiting) {
+    const at = person.target ?? person.cell
+    if (at === null) continue
+    const near = bathrooms.reduce((best, b) => (distance(at, b.door) < distance(at, best.door) ? b : best))
+    counts.set(near.door, (counts.get(near.door) ?? 0) + 1)
+  }
+  return bathrooms.map((b, i) => {
+    const blocked = !bathroomOpen(map, b)
+    const busy = occupant(g, b)
+    const n = counts.get(b.door) ?? 0
+    const info = blocked
+      ? "Brak dojścia do WC"
+      : busy && inBathroom(busy)
+        ? firstName(busy.id) + " · " + status(g, busy)
+        : busy
+          ? "Zajęta"
+          : "Wolna"
+    const title =
+      "Łazienka" +
+      (bathrooms.length > 1 ? " " + (i + 1) : "") +
+      " · " +
+      info +
+      (n ? " · Kolejka do WC · " + n : "")
+    return (
+      <button
+        key={b.door}
+        className={"anchor wc-pin" + (busy || blocked ? " busy" : "")}
+        aria-label={title}
+        title={title + " · Przybliż"}
+        data-anchor={"wc" + b.door}
+        data-priority={busy ? 2.95 : 1.1}
+        onClick={() => scene.current?.showBathroom(b)}
+      >
+        <i aria-hidden="true" /> WC
+        {blocked && <span>Brak dojścia</span>}
+        {busy && arrived(busy) && inBathroom(busy) && (
+          <span>
+            {busy.activity === "pee" ? "Siku" : busy.activity === "poop" ? "Kupa" : <Droplets />}{" "}
+            {bathroomSeconds(busy.activity, busy.elapsed)} s
+          </span>
+        )}
+        {n > 0 && (
+          <b>
+            <UsersRound />
+            {n}
+          </b>
+        )}
+      </button>
+    )
+  })
+}
+
 function WorkTag({ e }: { e: Employee }) {
   const { g, select, active, repairs } = useUI()
   const info = people[e.id]
@@ -61,25 +124,30 @@ function WorkTag({ e }: { e: Employee }) {
     return null
   const job = jobFor(g, e, project)
   const issue = warning(e) || e.pathError || e.desk === null
-  const Icon = issue
-    ? AlertTriangle
-    : repairs
-      ? job === "repair"
-        ? Wrench
-        : Bug
-      : !arrived(e)
-        ? Footprints
-        : e.activity === "coffee"
-          ? Coffee
-          : e.activity === "couch"
-            ? Armchair
-            : e.activity === "smoke"
-              ? Cigarette
-              : job === "repair"
-                ? Wrench
-                : job === "complete"
-                  ? Check
-                  : null
+  const Icon =
+    e.activity === "wash"
+      ? Droplets
+      : inBathroom(e) || awaitingBathroom(e)
+        ? Toilet
+        : issue
+          ? AlertTriangle
+          : repairs
+            ? job === "repair"
+              ? Wrench
+              : Bug
+            : !arrived(e)
+              ? Footprints
+              : e.activity === "coffee"
+                ? Coffee
+                : e.activity === "couch"
+                  ? Armchair
+                  : e.activity === "smoke"
+                    ? Cigarette
+                    : job === "repair"
+                      ? Wrench
+                      : job === "complete"
+                        ? Check
+                        : null
   const amount = energy(e)
   const title = [
     info.name,
@@ -122,6 +190,7 @@ function PersonTag({ e }: { e: Employee }) {
   const stuck = warning(e) || e.pathError || e.desk === null
   const tired = energy(e) <= B.energy.exhausted
   const needs = e.project === null && g.projects.length && people[e.id].role !== "sm"
+  if (!here && (inBathroom(e) || awaitingBathroom(e))) return null
   if (
     !here &&
     ((!stuck && !tired && !needs) ||
@@ -202,6 +271,8 @@ export function World() {
             return
           }
           if (hit && "person" in hit) scene.current?.focus(hit.person)
+          else if (hit && "mirror" in hit) scene.current?.showMirror(hit.mirror)
+          else if (hit && "bathroom" in hit) scene.current?.showBathroom(hit.bathroom)
           else if (hit && "item" in hit) {
             const object = g.furniture.find((f) => f.id === hit.item)
             if (object) scene.current?.showItem(object)
@@ -224,6 +295,10 @@ export function World() {
     }
     try {
       const current = new Office(surface, g.chapter, runtime.read, () => view.current)
+      if (g.level && g.tick === 0 && g.event && eventRules[g.event.id].outbreak) {
+        const first = grid(g).bathrooms[0]
+        if (first) current.showBathroom(first)
+      }
       surface.addEventListener("webglcontextlost", fail)
       setTopDown(false)
       scene.current = current
@@ -323,6 +398,7 @@ export function World() {
         ) : (
           <>
             {marker && <MeetingPin />}
+            {marker && !repairs && g.chapter > 0 && !movingIn(g) && <BathroomPins />}
             {showOffers && (
               <button
                 data-anchor="board"

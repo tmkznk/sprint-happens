@@ -52,6 +52,8 @@ export function glassMaterial(opacity: number) {
 // Stała warstwa na każdą stronę budynku. Przynależność obiektu i jego
 // cień są niezależne od pozycji kamery. Kolejność na ekranie jest zmienna.
 export const wallLayers = [1, 2, 3, 4] as const
+export const dividerLayer = 5
+export const buildingLayers = [...wallLayers, dividerLayer]
 
 /** Przednia elewacja jest całkowicie przezroczysta już na osi kamery.
  * Przejście odbywa się po stronie tła. Mała tolerancja obsługuje sin(π). */
@@ -108,12 +110,19 @@ export function divider(group: T.Group) {
   const windows = new Map<T.Material, number>()
   group.traverse((o) => {
     if (!(o instanceof T.Mesh)) return
-    if (o.material.vertexColors) o.material = frame
-    else windows.set(o.material, o.material.opacity)
+    o.layers.set(dividerLayer)
+    if (o.material.vertexColors) {
+      o.material = frame
+      // Najpierw pełne bryły i ościeżnice, później szyby bez zapisu głębokości.
+      o.renderOrder = -1
+    } else windows.set(o.material, o.material.opacity)
   })
-  return (amount: number) => {
+  return (amount: number, cutaway: T.Plane[] | null = null) => {
     frame.opacity = amount
-    frame.depthWrite = amount === 1
-    for (const [m, alpha] of windows) m.opacity = amount * alpha
+    frame.clippingPlanes = cutaway
+    for (const [m, alpha] of windows) {
+      m.opacity = amount * alpha
+      m.clippingPlanes = cutaway
+    }
   }
 }

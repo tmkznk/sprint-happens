@@ -81,28 +81,28 @@ describe("Zdarzenia", () => {
     denied(result, { type: "event", option: 1 }, "noPendingEvent")
     expect(advance(result, DAY).game.phase).toBe("closed")
   })
-  it("warunki wszystkich 15 zdarzeń, progi salda, składu, zakresów i rozdziałów", () => {
+  it("warunki wszystkich 16 zdarzeń, progi salda, składu, zakresów i rozdziałów", () => {
     const g = pending(0).game
     const allowed = () => events.flatMap((_, i) => (eligible(g, i) ? [i] : []))
-    expect(allowed()).toEqual([0, 1, 2, 3, 5, 6, 7])
+    expect(allowed()).toEqual([0, 1, 2, 3, 5, 6, 7, 15])
     g.cash = 2999
     g.broken = true
-    expect(allowed()).toEqual([0, 1, 5, 6, 7])
+    expect(allowed()).toEqual([0, 1, 5, 6, 7, 15])
     g.chapter = 2
     g.cash = 800
-    expect(allowed()).toEqual([0, 1, 5, 6, 8, 9, 10, 11, 12, 13, 14])
+    expect(allowed()).toEqual([0, 1, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15])
     g.staff.pop()
     g.cash = 799
     g.projects[0].tech.be.need = 99 * PP
     g.projects[0].tech.fe.need = 29 * PP
     g.projects[0].tech.mobile.need = 10 * PP
-    expect(allowed()).toEqual([0, 6, 9, 14])
+    expect(allowed()).toEqual([0, 6, 9, 14, 15])
     g.cash = 0
     g.projects[0].tech.be.need = 100 * PP
     g.projects[0].tech.fe.need = 30 * PP
-    expect(allowed()).toEqual([0, 5, 6, 9, 13, 14])
+    expect(allowed()).toEqual([0, 5, 6, 9, 13, 14, 15])
     g.cash = -1
-    expect(allowed()).toEqual([0, 5, 9, 13])
+    expect(allowed()).toEqual([0, 5, 9, 13, 15])
     for (const scope of Object.values(g.projects[0].tech)) scope.done = scope.need
     g.event = null
     const d = go({ game: g, speed: 0, preferred: 1 }, { type: "deliver", id: 1 }).game
@@ -131,7 +131,7 @@ describe("Zdarzenia", () => {
     })
     expect(go(pending(9), { type: "event", option: 1 }).game.projects[0].due).toBe(p.due + 2)
   })
-  it("każda z 31 odpowiedzi zgadza się z tabelą salda, reputacji i nastroju", () => {
+  it("każda z 33 odpowiedzi zgadza się z tabelą salda, reputacji i nastroju", () => {
     const changes = [
       [
         [0, 3, 0],
@@ -194,8 +194,12 @@ describe("Zdarzenia", () => {
         [1500, 0, -3],
         [0, -1, 0],
       ],
+      [
+        [-300, 0, 3],
+        [0, 0, -2],
+      ],
     ]
-    expect(events.length).toBe(15)
+    expect(events.length).toBe(16)
     for (const [id, event] of events.entries()) {
       expect(event.options.length).toBe(changes[id].length)
       for (const [option, [cash, rep, mood]] of changes[id].entries()) {

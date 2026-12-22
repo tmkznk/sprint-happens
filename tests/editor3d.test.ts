@@ -2,7 +2,7 @@ import * as T from "three"
 import { describe, expect, it, vi } from "vitest"
 import { emptyLevel, example, gardenExample, inspect } from "../src/editor/model"
 import { at, cellAt } from "../src/engine/grid"
-import { doorways, features, isWall, type Level } from "../src/engine/level"
+import { doorways, features, isWall, walls, type Level } from "../src/engine/level"
 import { employee } from "../src/engine/staff"
 import { OfficeCamera } from "../src/scene/camera"
 import { halfCell } from "../src/scene/clearance"
@@ -66,6 +66,107 @@ function marginViolations(l: Level) {
   return [...bad]
 }
 describe("Geometria edytowanego biura", () => {
+  it.each(walls)(
+    "działówki z materiału %s kończą się na wysokości elewacji, także nad oknami i drzwiami",
+    (wall) => {
+      const level = emptyLevel(15, 13)
+      for (let x = 1; x < 14; x++) level.tiles[6][x] = { wall }
+      for (let y = 1; y < 12; y++) level.tiles[y][7] = { wall }
+      level.tiles[6][3] = { wall, feature: "door" }
+      level.tiles[6][11] = { wall, feature: "door" }
+      level.tiles[3][7] = { wall, feature: "door" }
+      level.tiles[9][7] = { wall, feature: "window" }
+      expect(inspect(level).issues).toEqual([])
+      const { root, doors } = buildLevel(level)
+      root.updateMatrixWorld(true)
+      const ray = new T.Raycaster()
+      ray.layers.enableAll()
+      const top = (x: number, z: number) => {
+        ray.set(new T.Vector3(x, 10, z), new T.Vector3(0, -1, 0))
+        return ray.intersectObject(root, true)[0].point.y
+      }
+      const facade = top(4, 0)
+      expect(facade).toBeGreaterThan(3.5)
+      for (const [x, z] of [
+        [0.2, 6],
+        [13.8, 6],
+        [7, 0.2],
+        [7, 11.8],
+        [4, 6],
+        [7, 2],
+        [7, 6],
+        [7, 9],
+        [7, 3],
+        [3, 6],
+        [11, 6],
+      ]) {
+        expect(top(x, z)).toBeCloseTo(facade, 5)
+      }
+      for (const d of doors) {
+        const leaf = new T.Box3().setFromObject(d.panel, true)
+        expect(leaf.max.y).toBeGreaterThan(2.5)
+        expect(leaf.max.y).toBeLessThan(facade - 0.8)
+      }
+    },
+  )
+
+  it("lustro znika z właściwą elewacją, a na wewnętrznej ścianie mieści się pod listwą", () => {
+    const l = emptyLevel()
+    l.fixtures = [
+      { kind: "sink", x: 4, y: 1, rotation: 0 },
+      { kind: "sink", x: 1, y: 4, rotation: 270 },
+      { kind: "sink", x: 4, y: 10, rotation: 180 },
+      { kind: "sink", x: 14, y: 4, rotation: 90 },
+      { kind: "sink", x: 6, y: 6, rotation: 0 },
+      { kind: "sink", x: 9, y: 6, rotation: 0 },
+    ]
+    for (let x = 5; x <= 10; x++) l.tiles[5][x] = { wall: x < 8 ? "timber" : "glass" }
+    expect(inspect(l).issues).toEqual([])
+    const { root } = buildLevel(l)
+    root.updateMatrixWorld()
+    const panels = root.getObjectsByProperty("name", "wc-mirror")
+    expect(panels).toHaveLength(6)
+    for (const [i, panel] of panels.entries()) {
+      const layer = wallLayers.at(i) ?? 0
+      panel.traverse((o) => expect(o.layers.isEnabled(layer)).toBe(true))
+      if (layer === 0) {
+        const bounds = new T.Box3().setFromObject(panel, true)
+        expect(bounds.min.y).toBeGreaterThan(1.2)
+        expect(bounds.max.y).toBeLessThan(2.5)
+      }
+    }
+  })
+  it.each(walls)("umywalka i tafla przylegają do obu stron działówki z materiału %s", (wall) => {
+    const level = emptyLevel()
+    for (let x = 4; x < 11; x++) level.tiles[5][x] = { wall }
+    level.fixtures = [
+      { kind: "sink", x: 7, y: 6, rotation: 0 },
+      { kind: "sink", x: 7, y: 4, rotation: 180 },
+    ]
+    const { root, mirrors } = buildLevel(level)
+    root.updateMatrixWorld()
+    const partition = root.getObjectByName("level-partitions")!
+    expect(mirrors).toHaveLength(2)
+    for (const mirror of mirrors) {
+      const back = mirror.getWorldDirection(new T.Vector3()).negate()
+      const face = mirror.getWorldPosition(new T.Vector3())
+      const frame = new T.Box3().setFromObject(mirror.parent!, true)
+      const basin = new T.Box3().setFromObject(mirror.parent!.parent!, true)
+      // Próbki na szerokości ramy uwzględniają fugi i przerwy między lamelami.
+      const distances = []
+      for (let i = -10; i <= 10; i++) {
+        const from = face.clone()
+        from.x += 0.031 * i
+        const ray = new T.Raycaster(from, back)
+        ray.layers.enableAll()
+        const hit = ray.intersectObject(partition, true)[0]
+        if (hit) distances.push(hit.distance)
+      }
+      const z = face.z + back.z * Math.min(...distances)
+      expect(Math.abs((back.z < 0 ? frame.min.z : frame.max.z) - z)).toBeLessThan(0.012)
+      expect(Math.abs((back.z < 0 ? basin.min.z : basin.max.z) - z)).toBeLessThan(0.018)
+    }
+  })
   it("biuro L ma sześć narożników, taras, popielniczkę i dokładnie tyle roślin, ile na planie", () => {
     const l = gardenExample()
     const { root, doors, updateView } = buildLevel(l)

@@ -23,9 +23,11 @@ export interface Furniture {
   y: number
   rotation: Rotation
 }
-export type Activity = "idle" | "desk" | "coffee" | "couch" | "smoke" | "meeting" | "exit" | "floor"
+export type Visit = "pee" | "poop"
+export type Activity =
+  "idle" | "desk" | "coffee" | "couch" | "smoke" | "meeting" | "exit" | "floor" | Visit | "wash" | "wcQueue"
 export interface QueueEntry {
-  kind: "coffee" | "couch" | "any" | "smoke"
+  kind: "coffee" | "couch" | "any" | "smoke" | Visit
   item: number | null
   index: number
   manual: boolean
@@ -54,6 +56,7 @@ export interface Employee {
   orderedRest: boolean
   nextSmoke: number
   smokeDue: boolean
+  nextBathroom?: number
   daily: boolean
 }
 export interface Scope {
@@ -176,6 +179,7 @@ export interface Game {
   event: PendingEvent | null
   eventDays: Record<number, number>
   broken: boolean
+  outbreak?: boolean
   blockedUntil: number
   sprint: Sprint | null
   meeting: Meeting | null

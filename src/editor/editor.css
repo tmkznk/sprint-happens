@@ -419,6 +419,9 @@
   background-size: 13px 13px;
   background-position: center;
 }
+.swatch.aqua {
+  background: conic-gradient(#d6eeea 25%, #87c9cc 0 50%, #d6eeea 0 75%, #87c9cc 0) 0 0/50% 50%;
+}
 .swatch.carpet {
   background-image: repeating-linear-gradient(145deg, #3167514d 0 1px, transparent 1px 3px);
 }
@@ -667,6 +670,21 @@
 }
 .studio-foot .ready {
   color: var(--green);
+}
+.studio-foot .test-wc {
+  border-radius: 9px;
+  padding: 5px 9px;
+  color: #15555c;
+  background: #d3f0e9;
+  white-space: nowrap;
+}
+.studio-foot .test-wc:hover {
+  background: #b6e4dc;
+}
+@media (max-width: 470px) {
+  .studio-foot:has(.test-wc) > span[title] {
+    display: none;
+  }
 }
 .studio-foot .sketch {
   color: #265a69;

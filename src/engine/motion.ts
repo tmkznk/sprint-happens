@@ -1,8 +1,10 @@
 import type { Activity, Cell, Employee, Game } from "./types"
 import { B, offices } from "../data/balance"
+import { inBathroom } from "./bathrooms"
 import {
   at,
   blockedTarget,
+  canStand,
   direction,
   distance,
   facingAt,
@@ -34,7 +36,8 @@ export function home(g: Game, e: Employee) {
     // Po zakończonej przerwie, nawet bez biurka, trzeba zwolnić miejsce.
     const from = e.next ?? e.cell,
       map = grid(g)
-    const mustMove = from !== null && (!map.floor.has(from) || map.seats.has(from))
+    const mustMove =
+      from !== null && (!map.floor.has(from) || map.seats.has(from) || map.privateArea.has(from))
     aim(e, "idle", mustMove ? nearestStop(g, e, from) : from)
   }
 }
@@ -44,8 +47,24 @@ function nearestStop(g: Game, e: Employee, from?: Cell) {
   const reserved = new Set(g.staff.filter((a) => a !== e).map((a) => a.target))
   const origin = from ?? map.entry
   const allowed = [...flood(map, origin)].filter(
-    (c) => map.floor.has(c) && map.lanes.has(c) && !reserved.has(c) && (!busy.has(c) || busy.get(c) === e),
+    (c) =>
+      map.floor.has(c) &&
+      !map.privateArea.has(c) &&
+      map.lanes.has(c) &&
+      !reserved.has(c) &&
+      (!busy.has(c) || busy.get(c) === e),
   )
+  if (from !== undefined && map.privateArea.has(from)) {
+    const empty = new Set<Cell>()
+    const spot = allowed.find(
+      (c) =>
+        !map.swings.has(c) &&
+        !map.doors.some((d) => distance(d, c) <= 1) &&
+        canStand(map, empty, c) &&
+        canStand(map, reserved, c),
+    )
+    if (spot !== undefined) return spot
+  }
   // Osoby bez biurka zostawiają przejście dla kolejnych wchodzących.
   return (
     allowed.find((c) => distance(map.entry, c) > 2 && !map.doors.some((d) => distance(d, c) <= 1)) ??
@@ -69,6 +88,7 @@ export function spawnCell(g: Game) {
       distance(c, map.entry) <= B.entryRadius &&
       !busy.has(c) &&
       map.lanes.has(c) &&
+      !map.privateArea.has(c) &&
       (map.floor.has(c) || c === map.entry || map.outdoor.has(c)),
   )
 }
@@ -84,7 +104,7 @@ export function restoreAccess(g: Game) {
     if (isolated) {
       const taken = occupied(g.staff)
       const from = e.cell
-      const free = [...map.lanes].filter((c) => map.floor.has(c) && !taken.has(c))
+      const free = [...map.lanes].filter((c) => map.floor.has(c) && !map.privateArea.has(c) && !taken.has(c))
       const closest = free.sort((a, b) => distance(a, from) - distance(b, from))[0]
       if (closest === undefined) return false
       e.cell = closest
@@ -158,7 +178,7 @@ function route(
 }
 
 function stationary(e: Employee) {
-  return ready(e) && ["desk", "coffee", "couch", "smoke", "meeting"].includes(e.activity)
+  return ready(e) && (inBathroom(e) || ["desk", "coffee", "couch", "smoke", "meeting"].includes(e.activity))
 }
 function priority(a: Employee, b: Employee) {
   return b.wait - a.wait || a.id - b.id
@@ -198,7 +218,7 @@ function makeRoom(
     const from = a.cell!
     const free: Cell[] = []
     for (const c of map.neighbors.get(from)!) {
-      if (map.chairs.has(c)) continue
+      if (map.chairs.has(c) || (map.privateArea.has(c) && !map.privateArea.has(from))) continue
       const other = busy.get(c)
       if (!other) {
         if (map.lanes.has(c) || map.seats.has(c)) free.push(c)
@@ -317,10 +337,12 @@ export function resetMorning(g: Game) {
   g.phase = g.staff.length ? "arrival" : "work"
   g.payroll = g.staff.map((e) => e.id)
   g.broken = false
+  delete g.outbreak
   g.blockedUntil = 0
   for (const e of g.staff) {
     e.cell = e.next = null
     e.moving = e.nextSmoke = 0
+    delete e.nextBathroom
     e.crunch = e.smokeDue = e.daily = false
     e.energy = B.cap * E
     aim(e, "idle", null)
@@ -331,7 +353,7 @@ export function resetMorning(g: Game) {
 export function finishArrival(g: Game, movingIn = false) {
   const map = grid(g)
   const reserved = new Set<Cell>()
-  const pool = [...map.lanes].filter((c) => map.floor.has(c))
+  const pool = [...map.lanes].filter((c) => map.floor.has(c) && !map.privateArea.has(c))
   if (movingIn && g.chapter === 2) {
     // Po przeprowadzce rozstaw ludzi luźno przy wejściu. Środek biura
     // pozostaje wolny na przeniesione biurka i ich miejsca korzystania.
@@ -347,7 +369,7 @@ export function finishArrival(g: Game, movingIn = false) {
       : e.cell !== null && !reserved.has(e.cell) && pool.includes(e.cell)
         ? e.cell
         : (pool.find((c) => !reserved.has(c)) ??
-          [...map.reachable].find((c) => !reserved.has(c) && !map.seats.has(c)))
+          [...map.reachable].find((c) => !reserved.has(c) && !map.seats.has(c) && !map.privateArea.has(c)))
     if (cell !== undefined) {
       e.cell = cell
       reserved.add(cell)

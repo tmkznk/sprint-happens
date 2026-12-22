@@ -17,6 +17,7 @@ import {
 } from "../engine/level"
 import type { Cell } from "../engine/types"
 import type { Brush, Edit, Loss, Tool } from "./model"
+import { fixtureFits } from "./bathroom"
 
 export type Landscape = Plant | "ashtray"
 export type Surface = "building" | "grass" | "deck"
@@ -112,6 +113,13 @@ function autoAshtray(l: Level) {
 }
 
 export function keepItems(level: Level, removed: Loss[]) {
+  if (level.fixtures) {
+    level.fixtures = level.fixtures.filter((f) => {
+      if (fixtureFits(level, f)) return true
+      removed.push({ kind: f.kind, point: f })
+      return false
+    })
+  }
   level.furniture = level.furniture.filter((f) => {
     if ([...footprint(f), ...seats(f)].every((c) => typeof level.tiles[yOf(c)]?.[xOf(c)] === "string"))
       return true

@@ -27,7 +27,7 @@ PW_BROWSER=webkit npm run test:e2e
 
 ```sh
 npm test -- replay foundation
-npm test -- office needs scrum
+npm test -- office needs scrum bathroom
 npm test -- editor
 PW_SCREEN=desktop SHOTS=1 npm run test:e2e -- editor.spec.ts
 PW_SCREEN=pocket SHOTS=1 npm run test:e2e -- editor.spec.ts
@@ -40,7 +40,7 @@ PW_OFFLINE=1 BOARD_ONLY=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run t
 PW_PORTABLE=1 PW_SCREEN=pocket BOT_LOG=1 npm run test:e2e -- route.spec.ts
 PW_PORTABLE=1 PW_SCREEN=desktop BOT_LOG=1 npm run test:e2e -- route.spec.ts
 PW_PORTABLE=1 PW_SCREEN=pocket PW_BROWSER=webkit BOT_LOG=1 npm run test:e2e -- route.spec.ts
-npm test -- clearance desk animation acting gestures viewport
+npm test -- clearance mirror desk animation acting gestures viewport
 SHOTS=1 npm run test:e2e -- locations.spec.ts orbit.spec.ts viewport.spec.ts tutorial.spec.ts
 SERIES=72 npm run balance
 ```
@@ -50,8 +50,27 @@ SERIES=72 npm run balance
 ## Edytor biur
 
 - [editor.test.ts](tests/editor.test.ts) sprawdza zamykanie obrysów, marginesy przy działówkach i elewacjach, szablony obu biur, meble, rośliny, zmianę rozmiaru i odczyt plików. Symulacja obejmuje drogę pracownika do popielniczki i z powrotem.
-- [editor3d.test.ts](tests/editor3d.test.ts) porównuje modele drzwi i podłoża z siatką, sprawdza prześwit, rośliny oraz kadr dla skrajnych proporcji działki.
+- [editor3d.test.ts](tests/editor3d.test.ts) porównuje modele drzwi i podłoża z siatką, sprawdza prześwit, rośliny oraz kadr dla skrajnych proporcji działki. Dla każdego materiału mierzy wysokość działówek i elewacji, w tym skrzyżowania ścian i odcinki nad oknami oraz drzwiami. [clearance.test.ts](tests/clearance.test.ts) sprawdza również wysokości w obu gotowych biurach.
+- W [editor.spec.ts](tests/browser/editor.spec.ts) kamera przechodzi przez kąt, przy którym górny fragment działówki znikał za tylną elewacją. Test śledzi ten sam punkt turkusowej ściany na trzech zrzutach z WebGL i porównuje kolor z tłem.
 - [editor.spec.ts](tests/browser/editor.spec.ts) przechodzi od pustego trawnika przez ręcznie rysowane biuro w kształcie L do testu gry. Sprawdza też działki 5 × 5 i 48 × 48, wznowienie niezamkniętego obrysu, obsługę dotyku, cofanie, eksport JSON przy wyłączonej pamięci lokalnej, powrót do kampanii i działanie samodzielnego pliku HTML bez sieci.
+
+## Łazienki
+
+- [editor.test.ts](tests/editor.test.ts) sprawdza ręczne wydzielanie pokoju, przesuwanie i obracanie urządzeń, montaż lustra na wolnej ścianie, działanie bez umywalki oraz zachowanie planu po zmianie wymiarów i imporcie.
+- [bathroom.test.ts](tests/bathroom.test.ts) obejmuje czas wizyt, mycie rąk, powrót do pracy, obsługę dwóch łazienek, ruch w wąskich przejściach i wznowienie kolejki w trakcie jelitówki. [vault.test.ts](tests/vault.test.ts) sprawdza odczyt starych zapisów z meblami przy dawnej ścianie.
+- [clearance.test.ts](tests/clearance.test.ts) mierzy modele urządzeń po czterech obrotach, ostatni krok pracownika i położenie dłoni pod kranem w obu biurach. Promienie sprawdzają białe dno umywalki, wysokość odpływu i środek zamkniętej klapy. Dla obu rodzajów wizyt test śledzi ruch klapy, pauzę, wznowienie wizyty i niezależność drugiej toalety. Osobny test sprawdza odstęp między długimi włosami a klapą oraz płynność wstawania i obrotu w stronę umywalki.
+- [editor3d.test.ts](tests/editor3d.test.ts) sprawdza przyleganie ceramiki i ramy lustra do obu stron działówki z każdego materiału.
+- [mirror.test.ts](tests/mirror.test.ts) sprawdza geometrię odbicia w czterech kierunkach, oddzielne obrazy kilku luster, pomijanie niewidocznych tafli i wybieranie obiektów przed lustrem.
+- [editor.spec.ts](tests/browser/editor.spec.ts) przechodzi od postawienia ścian i urządzeń do symulacji kolejki i mycia rąk. Wariant bez umywalki korzysta z tych samych drzwi. Osobny scenariusz porównuje widok 3D przed kliknięciem lustra, w zbliżeniu i po powrocie do poprzedniego kadru.
+- W obu biurach kampanii [clearance.test.ts](tests/clearance.test.ts) sprawdza materiał i położenie kafelków przy podłodze, na wysokości lustra, w miejscu dawnej listwy i tuż pod sufitem.
+
+### Wyniki po dodaniu łazienek, odbić i poprawkach widoczności działówek
+
+Po przedłużeniu kafelków do sufitu przeszło 268 testów Vitest w 24 plikach oraz 10 scenariuszy Playwright dotyczących biur i kamery w Chrome.
+
+Wcześniej przeszło 76 scenariuszy Playwright w Chrome. Na ekranach 320 × 568 i 1280 × 720 sprawdziliśmy dodatkowo po 17 scenariuszy edytora, lokacji i obsługi ekspresu.
+
+W serii `SERIES=72 npm run balance` gracz testowy ukończył i wygrał wszystkie 72 kampanie. Mediana dnia zakończenia wyniosła 55. Silnik odczytał 5 843 zapisy. Przy ocenie kolejnych zleceń [gracz testowy](tests/player.ts) zostawia dzień odbioru na poprawki i nieplanowane przerwy zespołu. To wynik tej strategii dla ziaren od 1 do 72.
 
 ## Sprawdzenie kolizji
 
@@ -59,7 +78,9 @@ SERIES=72 npm run balance
 - Testy wykorzystują te same [sceny](tools/podglad/moments.json) co podgląd biur. Obejmują m.in. osiem sekund gestów przy tablicy, podnoszenie kubka po dojściu z boku, poduszkę między dwiema osobami oraz wstawanie i siadanie przy stoliku, biurku i stole konferencyjnym. Na trasie od stołu do ośmiu biurek i z powrotem co krok symulacji sprawdzamy odstępy między postaciami na różnych wysokościach.
 - [office.test.ts](tests/office.test.ts) sprawdza zakaz przechodzenia przez fotel, rezerwację obu końców kroku i wyjście z ciasnej wnęki. [vault.test.ts](tests/vault.test.ts) odtwarza dawne zapisy z osobą odciętą za fotelem i krokiem bezpośrednio między fotelami.
 
-Po zmianach przeszły 162 testy Vitest w 20 plikach, w tym 27 testów geometrii i ruchu w `clearance.test.ts`. W serii `SERIES=72 npm run balance` gracz testowy wygrał wszystkie 72 kampanie. Silnik odczytał 6 372 zapisy. Najdłuższy zaobserwowany odcinek drogi do tego samego celu wynosił 30 s. Bot sprawdza ruch co 10 s czasu gry, więc wynik jest dolną granicą czasu dojścia.
+### Wyniki po zmianach w kolizjach, przed dodaniem łazienek
+
+Przeszły 162 testy Vitest w 20 plikach, w tym 27 testów geometrii i ruchu w `clearance.test.ts`. W serii `SERIES=72 npm run balance` gracz testowy wygrał wszystkie 72 kampanie. Silnik odczytał 6 372 zapisy. Najdłuższy zaobserwowany odcinek drogi do tego samego celu wynosił 30 s. Bot sprawdza ruch co 10 s czasu gry, więc wynik jest dolną granicą czasu dojścia.
 
 W Chrome przeszło 66 scenariuszy Playwright. Dodatkowo kampania 3D z pliku `portable/Sprint Happens!.html` przy rozdzielczości 1280 × 720 i ziarnie 123 zakończyła się offline w 60. dniu. Wszystkie 61 rozliczeń, w tym jedno w garażu, zgadzało się ze stanem silnika. W `portable/Biura-3D.html` bez sieci otworzyły się wszystkie trzy lokacje.
 

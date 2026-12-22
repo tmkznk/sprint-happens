@@ -71,7 +71,7 @@ it("treści D–H · każda decyzja ma opis, efekt i zgodną regułę, 8 częśc
   expect(Object.values(refusals).every((v) => v.length > 10)).toBe(true)
   expect(faqIntro).toContain("40 slajdów")
   expect(faq).toHaveLength(8)
-  expect(faq.flatMap((s) => s.items)).toHaveLength(31)
+  expect(faq.flatMap((s) => s.items)).toHaveLength(32)
   for (const q of faq.flatMap((s) => s.items)) expect(q.q && q.a[0]).toBeTruthy()
   expect(JSON.parse(readFileSync("package.json", "utf8")).version).toBe(version)
 })

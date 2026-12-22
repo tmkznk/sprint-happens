@@ -1,6 +1,12 @@
-import type { Furniture } from "./types"
+import type { Furniture, Rotation } from "./types"
 
-export const floors = ["oak", "honey", "carpet", "kitchen", "slate"] as const
+export const floors = ["oak", "honey", "carpet", "kitchen", "slate", "aqua"] as const
+export const fixtureKinds = ["toilet", "sink"] as const
+export type FixtureKind = (typeof fixtureKinds)[number]
+export interface Fixture extends Point {
+  kind: FixtureKind
+  rotation: Rotation
+}
 export const walls = ["glass", "warm", "brick", "teal", "timber"] as const
 export const features = [
   "door",
@@ -34,6 +40,7 @@ export interface Level {
   depth: number
   tiles: Tile[][]
   furniture: Furniture[]
+  fixtures?: Fixture[]
   yard?: Yard
 }
 export interface Point {
@@ -72,15 +79,24 @@ export function wallSide(l: Level, x: number, y: number, vertical: boolean) {
   if (after) return vertical ? "west" : "north"
 }
 
-// Lokalna oś X biegnie wzdłuż ściany, Z wskazuje wnętrze budynku.
-// Przy działówkach dodatnia strona to południe lub wschód.
-export function mounting(l: Level, x: number, y: number) {
+// Ciągła ściana może mieć drugą warstwę za plecami. Okna i drzwi
+// wymagają dodatkowo wolnego miejsca po właściwych stronach muru.
+export function wallAxis(l: Level, x: number, y: number) {
   const horizontal = solid(l.tiles[y]?.[x - 1]) && solid(l.tiles[y]?.[x + 1])
   const vertical = solid(l.tiles[y - 1]?.[x]) && solid(l.tiles[y + 1]?.[x])
   if (horizontal === vertical) return
   const face = wallSide(l, x, y, vertical)
   if (!face || face !== wallSide(l, x - Number(horizontal), y - Number(vertical), vertical)) return
-  const nx = horizontal ? 0 : face === "east" ? -1 : 1
+  return { face, vertical } as const
+}
+
+// Lokalna oś X biegnie wzdłuż ściany, Z wskazuje wnętrze budynku.
+// Przy działówkach dodatnia strona to południe lub wschód.
+export function mounting(l: Level, x: number, y: number) {
+  const axis = wallAxis(l, x, y)
+  if (!axis) return
+  const { face, vertical } = axis
+  const nx = !vertical ? 0 : face === "east" ? -1 : 1
   const ny = vertical ? 0 : face === "south" ? -1 : 1
   const front = l.tiles[y + ny]?.[x + nx],
     back = l.tiles[y - ny]?.[x - nx]

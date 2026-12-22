@@ -1,4 +1,6 @@
 import { offices } from "../data/balance"
+import { access, connectedFloor } from "../engine/bathrooms"
+import { editFixture, fixtureAt, fixtureFits, isFixture } from "./bathroom"
 import {
   adjacent,
   at,
@@ -23,6 +25,7 @@ import {
   yardOf,
   type Block,
   type Feature,
+  type FixtureKind,
   type Floor,
   type Level,
   type Point,
@@ -93,10 +96,13 @@ export function template(chapter: 1 | 2): Level {
   const l = emptyLevel(width, depth)
   l.name = big ? "Duże biuro" : "Małe biuro"
   l.furniture = makeFurniture(chapter)
-  const styles: Floor[] = big ? ["carpet", "oak", "slate", "kitchen"] : ["honey", "oak", "kitchen"]
+  l.fixtures = office.fixtures.map((f) => ({ ...f }))
+  const styles: Floor[] = big
+    ? ["carpet", "oak", "slate", "kitchen", "aqua"]
+    : ["honey", "oak", "kitchen", "aqua"]
   l.tiles = l.tiles.map((row, y) =>
     row.map((_, x) => {
-      if (!edge(l, x, y)) return { wall: "glass" }
+      if (!edge(l, x, y)) return { wall: x >= width - 5 && y <= office.doors[1][1] ? "teal" : "glass" }
       if (x === 0) return { wall: big ? "teal" : "brick" }
       if (y === 0 && x <= 6) return { wall: big ? "warm" : "brick" }
       if (big && y === 0 && x < 15) return { wall: "timber" }
@@ -110,12 +116,12 @@ export function template(chapter: 1 | 2): Level {
     const t = l.tiles[y][x]
     if (isWall(t)) l.tiles[y][x] = { ...t, feature, flip }
   }
-  office.doors.forEach(([x, y], i) => add(x, y, "door", i === 1))
+  office.doors.forEach(([x, y], i) => add(x, y, "door", i === 1 || i === office.doors.length - 1))
   for (let x = 1; x <= 5; x++) add(x, 0, "window")
   for (let x = big ? 16 : 9; x < (big ? 20 : 12); x++) add(x, 0, "window")
   for (let y = 1; y <= 4; y++) add(0, y, "window")
   for (let y = 1; y < depth - 1; y++) {
-    if (y !== office.doors[1][1] && y !== 10) add(width - 1, y, "window")
+    if (y > office.doors[1][1] && y !== 10) add(width - 1, y, "window")
   }
   for (let x = 1; x < width - 1; x++) if (x % 5) add(x, depth - 1, "window")
   add(0, office.doors[0][1] - 2, "board")
@@ -152,11 +158,7 @@ export function example() {
 }
 
 export function roomAt(l: Level, start: Cell) {
-  const floor = levelGrid(l).floor
-  const room = new Set<Cell>()
-  if (floor.has(start)) room.add(start)
-  for (const c of room) for (const n of adjacent(c)) if (floor.has(n)) room.add(n)
-  return room
+  return connectedFloor(levelGrid(l).floor, start)
 }
 
 // Błędy budowy blokują pojedynczy ruch i import. Braki w dojściach są
@@ -194,6 +196,16 @@ export function structureError(l: Level): string | undefined {
   if (outside) return outside
   const taken = new Set<Cell>(),
     ids = new Set<number>()
+  for (const f of l.fixtures ?? []) {
+    if (!fixtureFits(l, f))
+      return f.kind === "sink"
+        ? "Umywalka z lustrem wymaga wolnej ściany oraz pola przed urządzeniem."
+        : "Zostaw wolne pole przed toaletą."
+    for (const c of [cellAt(f), access(f)]) {
+      if (taken.has(c)) return "Każde urządzenie łazienkowe potrzebuje osobnego pola i dojścia."
+      taken.add(c)
+    }
+  }
   for (const f of l.furniture) {
     if (ids.has(f.id)) return "Powtarzający się identyfikator mebla."
     ids.add(f.id)
@@ -222,7 +234,7 @@ export function inspect(l: Level) {
     rooms.push(room)
     for (const n of room) pending.delete(n)
   }
-  const issues: Issue[] = []
+  const issues: Issue[] = [...map.bathroomIssues]
   const add = (message: string, cells: Cell[]) => issues.push({ message, cells })
   const unfinished: Cell[] = []
   for (const [y, row] of l.tiles.entries())
@@ -239,16 +251,30 @@ export function inspect(l: Level) {
       (d.exterior ? inside(l, d.leaf) && !map.outdoor.has(leaf) : !map.floor.has(leaf)) ||
       map.objects.has(leaf) ||
       map.seats.has(leaf) ||
+      map.fixtures.has(leaf) ||
       wings.has(leaf)
     )
       add("Brak miejsca na skrzydło drzwi. Zaznacz drzwi i obróć je klawiszem R.", [cellAt(d), leaf])
     wings.add(leaf)
   }
   if (map.entry !== -1) {
+    for (const b of map.bathrooms) {
+      if (![b.wc, b.outside].every((c) => map.lanes.has(c)))
+        add("Zapewnij dojście do toalety oraz wolne pole przed drzwiami.", [b.wc, b.door])
+    }
+    const officeItems = l.furniture
+      .filter((f) => f.kind !== "plant")
+      .flatMap((f) => [...footprint(f), ...seats(f)])
+      .filter((c) => map.privateArea.has(c))
+    if (officeItems.length) add("Przenieś wyposażenie biurowe poza łazienkę.", officeItems)
+    for (const f of map.fixtures.values()) {
+      if (f.kind === "sink" && !map.lanes.has(access(f)))
+        add("Zapewnij dojście do umywalki.", [cellAt(f), access(f)])
+    }
     const blocked = map.doors.filter((c) => blockedDoor(map, c))
     if (blocked.length) add("Odblokuj przejście po obu stronach drzwi.", blocked)
-    const seats = [...map.seats.keys()].filter((c) => blockedSeat(map, c))
-    if (seats.length) add("Zapewnij dojście do zaznaczonych miejsc przy meblach.", seats)
+    const blockedSeats = [...map.seats.keys()].filter((c) => blockedSeat(map, c))
+    if (blockedSeats.length) add("Zapewnij dojście do zaznaczonych miejsc przy meblach.", blockedSeats)
     for (const room of rooms) {
       if (![...room].some((c) => map.lanes.has(c)))
         add("Brak dojścia do pomieszczenia. Dodaj drzwi lub usuń przeszkodę.", [...room])
@@ -267,7 +293,18 @@ export function inspect(l: Level) {
 }
 
 export type Tool =
-  "select" | "pan" | "erase" | "wall" | "room" | "floor" | "facade" | Surface | Landscape | Feature | Item
+  | "select"
+  | "pan"
+  | "erase"
+  | "wall"
+  | "room"
+  | "floor"
+  | "facade"
+  | Surface
+  | Landscape
+  | FixtureKind
+  | Feature
+  | Item
 export interface Brush {
   tool: Tool
   floor: Floor
@@ -293,7 +330,7 @@ function line(from: Point, to: Point, box: boolean) {
 }
 
 export interface Loss {
-  kind: Feature | Item | Landscape | "deck" | "facade"
+  kind: Feature | Item | Landscape | FixtureKind | "deck" | "facade"
   point: Point
 }
 export interface Edit {
@@ -324,6 +361,17 @@ export function edit(l: Level, brush: Brush, from: Point, to = from): Edit {
     end = cellAt(to)
   const fail = (error: string, cells = [end]): Edit => ({ level: l, error, cells })
   if (!inside(l, to) || !inside(l, from)) return fail("Wybierz pole wewnątrz planu.")
+  const moving = tool === "select" && start !== end ? fixtureAt(l, from) : undefined
+  if (moving || isFixture(tool)) {
+    const result = editFixture(
+      l,
+      moving ? moving.kind : (tool as FixtureKind),
+      to,
+      moving?.rotation ?? rotation,
+      moving,
+    )
+    return { ...result, error: result.error ?? structureError(result.level) }
+  }
   if (tool === "facade") {
     const result = drawExterior(l, brush, line(from, to, false), to)
     if (result.error) return result
@@ -366,6 +414,10 @@ export function edit(l: Level, brush: Brush, from: Point, to = from): Edit {
   } else if (tool === "erase") {
     cells = line(from, to, false)
     level.yard = eraseFromGarden(l, new Set(cells))
+    if (l.fixtures) {
+      const area = new Set(cells)
+      level.fixtures = l.fixtures.filter((f) => !area.has(cellAt(f)))
+    }
     const removed = new Set<number>()
     for (const c of cells) {
       const p = point(c),
@@ -427,6 +479,11 @@ export function edit(l: Level, brush: Brush, from: Point, to = from): Edit {
 }
 
 export function rotate(l: Level, p: Point): Edit {
+  const fixture = fixtureAt(l, p)
+  if (fixture) {
+    const result = editFixture(l, fixture.kind, p, nextRotation(fixture.rotation), fixture)
+    return { ...result, error: result.error ?? structureError(result.level) }
+  }
   const f = itemAt(l, p)
   if (f) return editItem(l, { ...f, rotation: nextRotation(f.rotation) })
   const tile = tileAt(l, p)
@@ -475,6 +532,7 @@ export function resizePlot(l: Level, width: number, depth: number): Resize {
       Array.from({ length: width }, (_, x) => l.tiles[y - dy]?.[x - dx] ?? { ground: "grass" }),
     ),
     furniture: l.furniture.map(move),
+    fixtures: l.fixtures?.map(move),
     yard: { plants: [] },
   }
   const removed: Loss[] = []
@@ -545,6 +603,7 @@ export function resize(l: Level, buildingWidth: number, buildingDepth: number): 
       }),
     ),
     furniture: l.furniture.map((f) => ({ ...f, x: f.x + left - b.left, y: f.y + top - b.top })),
+    fixtures: l.fixtures?.map((f) => ({ ...f, x: f.x + left - b.left, y: f.y + top - b.top })),
   }
   for (const [y, row] of level.tiles.entries())
     for (const [x, t] of row.entries()) {

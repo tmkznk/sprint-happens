@@ -1,4 +1,5 @@
 import { B, cardRules } from "../data/balance"
+import { inBathroom } from "./bathrooms"
 import { adjacent, distance, flood, grid, seats, standing } from "./grid"
 import { aim, home } from "./motion"
 import { projectError } from "./projects"
@@ -109,7 +110,14 @@ function invite(g: Game, m: Meeting) {
   for (const [index, id] of m.invited.entries()) {
     if (m.excluded.includes(id)) continue
     const a = g.staff.find((e) => e.id === id)
-    if (!a || a.queue || a.cell === null || ["coffee", "couch", "smoke"].includes(a.activity)) continue
+    if (
+      !a ||
+      a.queue ||
+      a.cell === null ||
+      inBathroom(a) ||
+      ["coffee", "couch", "smoke"].includes(a.activity)
+    )
+      continue
     const cell = m.places[index]
     if (a.activity !== "meeting" || a.target !== cell || a.item !== m.table) aim(a, "meeting", cell, m.table)
   }

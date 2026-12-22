@@ -1132,6 +1132,21 @@ export const events = [
       },
     ],
   },
+  {
+    name: "Jelitówka w pracy",
+    body: "Na czacie padło pytanie, kto jeszcze jadł sałatkę ze stołówki. Wszyscy. Do końca dnia cały zespół będzie częściej chodzić do toalety. Pod drzwiami może się ustawić kolejka.",
+    condition: "co najmniej dwie osoby w biurze z łazienką",
+    options: [
+      {
+        name: "Zamów zapas miękkiego papieru",
+        effect: "saldo −300 zł, zadowolenie wszystkich +3",
+      },
+      {
+        name: "Dzielimy ostatnią rolkę",
+        effect: "zadowolenie wszystkich −2",
+      },
+    ],
+  },
 ]
 
 export const cards = [
@@ -1393,6 +1408,7 @@ export const refusals = {
   notADesk: "To nie jest stanowisko pracy.",
   deskTaken: "To biurko jest już przypisane innej osobie.",
   employeeAway: "Tej osoby nie ma teraz w biurze.",
+  bathroomBusy: "Poczekaj, aż ta osoba skończy wizytę w łazience.",
   unreachableTarget: "Tam nie da się dojść.",
   noAction: "Z tego nic się nie da zrobić.",
   coffeeBroken: "Ekspres strajkuje — dziś bez kawy.",
@@ -1538,6 +1554,14 @@ export const faq = [
           "Ludzie sami robią sobie przerwy, gdy czują zmęczenie. Kawa to szybki zastrzyk energii, kanapa — dłuższy, porządny odpoczynek dla naprawdę wykończonych.",
           "Za mało ekspresów i kanap oznacza kolejki, a czas w kolejce to czas bez pracy. Kolejka do ekspresu to też najlepsze miejsce na plotki, ale tego akurat gra nie liczy. Przy większym zespole dokup miejsca odpoczynku.",
           "Niektórzy wychodzą też na papierosa na taras — to przerwa, która energii nie dodaje, ale bez niej się nie da.",
+        ],
+      },
+      {
+        q: "Skąd kolejka do łazienki?",
+        a: [
+          "Z łazienki korzysta jedna osoba naraz. Siku trwa 4 sekundy, a kupa 12 sekund czasu symulacji. Jeśli w pokoju jest umywalka, mycie rąk trwa jeszcze 3 sekundy. Do tego dolicz dojście i powrót.",
+          "Zwykle pracownik wychodzi raz dziennie, gdy WC się zwolni. Po przerwie odzyskuje 10 energii.",
+          "Jelitówka w pracy zwiększa częstotliwość wizyt całego zespołu do końca dnia. Pracownicy czekają przed drzwiami w kolejności zgłoszeń i nie odzyskują wtedy energii. W edytorze możesz dodać kolejną łazienkę.",
         ],
       },
       {

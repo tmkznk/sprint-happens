@@ -711,6 +711,57 @@ main {
   color: #087869;
   transform: translate(-50%, -88%);
 }
+.anchor.wc-pin {
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 850;
+  min-height: 28px;
+  gap: 5px;
+  padding: 4px 7px;
+  border-color: #e9fff7;
+  background: #e9fff7;
+  color: #164451;
+  font-variant-numeric: tabular-nums;
+}
+.wc-pin::after {
+  border-top-color: #e9fff7;
+}
+.wc-pin i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #168d72;
+}
+.anchor.wc-pin.busy {
+  background: #fff5d5;
+  border-color: #fff5d5;
+}
+.wc-pin.busy::after {
+  border-top-color: #fff5d5;
+}
+.wc-pin.busy i {
+  background: #db573e;
+}
+.wc-pin b,
+.wc-pin span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.wc-pin span {
+  border-left: 1px solid #d5c9ab;
+  padding-left: 5px;
+}
+.wc-pin b {
+  background: #1c4855;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+.wc-pin .lucide {
+  width: 14px;
+  height: 14px;
+}
 .person-tag {
   padding: 4px 7px;
   min-width: 28px;

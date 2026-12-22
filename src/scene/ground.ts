@@ -23,7 +23,7 @@ import {
 import { bush, pine, planter } from "./garden"
 import { oak, metal, glaze, turf, stone, surfaceMaterial } from "./surfaces"
 
-type Floor = "garage" | "oak" | "honey" | "deck" | "carpet" | "slate" | "kitchen"
+type Floor = "garage" | "oak" | "honey" | "deck" | "carpet" | "slate" | "kitchen" | "aqua"
 const colors = {
   garage: ["#cbb39a", "#d6bfa6", "#dfcdb5", "#d9c2a7", "#dac5b1"],
   oak: ["#d39964", "#e4ad75", "#d69a60", "#e1a564", "#e8b47b"],
@@ -32,6 +32,7 @@ const colors = {
   carpet: ["#85a69f", "#82a39b", "#8aaca1", "#89a79e", "#90aea5"],
   slate: ["#baaf98", "#c4b8a7", "#cbc1b2", "#c5b7a4", "#bbaea1"],
   kitchen: ["#e5d3b1", "#e4d7ba", "#efdcbc", "#e9d8bd", "#e4d4bd"],
+  aqua: ["#91ced0", "#87c7c7", "#a4dbd4", "#86c2c4", "#97d4cf"],
 }
 // Prostokąty w danych gry opisują pola użytkowe. Sąsiednie posadzki
 // stykają się na osiach ścian, pół pola dalej z każdej strony.
@@ -74,7 +75,10 @@ function drawFloor({ x, z, w, d }: FloorArea, style: Floor, px: number, entrance
       for (let j = first; j * width - off + pad < W; j++) {
         const a = j * width - off + pad,
           b = i * height + pad
-        c.fillStyle = palette[Math.floor(pattern(i * 7 + 1, j + 6) * 5)]
+        c.fillStyle =
+          style === "aqua" && (i + j) % 2 === 0
+            ? "#daefea"
+            : palette[Math.floor(pattern(i * 7 + 1, j + 6) * 5)]
         c.fillRect(a + gap * 0.5, b + gap * 0.5, width - gap, height - gap)
         c.fillStyle = "rgba(255,244,218,.36)"
         c.fillRect(a + gap, b + gap, width - gap * 2, 1.1)

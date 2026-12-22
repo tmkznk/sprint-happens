@@ -263,6 +263,15 @@ export function useInterface(campaign: Campaign) {
       showBoard()
       return
     }
+    if ("mirror" in hit) {
+      scene.current?.showMirror(hit.mirror)
+      return
+    }
+    if ("bathroom" in hit) {
+      if (selected) return toast("Pracownicy sami zgłaszają się do kolejki do WC.")
+      scene.current?.showBathroom(hit.bathroom)
+      return
+    }
     if ("person" in hit) {
       if (lockFor(g, "team")) return toast(locks["Zespół"], true)
       if (selected?.id === hit.person) setFull((v) => !v)

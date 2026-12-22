@@ -36,6 +36,8 @@ export function Preview({ level }: { level: Level }) {
           overheadChanged: setTop,
           setPosition: () => {},
           tap: (hit) => {
+            if (hit && "mirror" in hit) office.current?.showMirror(hit.mirror)
+            if (hit && "bathroom" in hit) office.current?.showBathroom(hit.bathroom)
             if (hit && "item" in hit) {
               const f = level.furniture.find((f) => f.id === hit.item)
               if (f) office.current?.showItem(f)
@@ -102,9 +104,11 @@ export function Preview({ level }: { level: Level }) {
               Przeciągnij, aby {orbit ? "obrócić" : "przesunąć"} kamerę.{" "}
               {facades
                 ? "Ikona domu ponownie odsłania wnętrze."
-                : level.furniture.length
-                  ? "Kliknij mebel, aby go przybliżyć."
-                  : "Wróć do planu 2D, aby kontynuować budowę."}
+                : level.fixtures?.some((f) => f.kind === "sink")
+                  ? "Kliknij lustro, żeby je przybliżyć. Kliknij ponownie, żeby wrócić."
+                  : level.furniture.length
+                    ? "Kliknij mebel, aby go przybliżyć."
+                    : "Wróć do planu 2D, aby kontynuować budowę."}
             </span>
             <div className="tool-group zoom-tools">
               <IconButton label="Oddal" onClick={() => office.current?.zoom(0.8)}>

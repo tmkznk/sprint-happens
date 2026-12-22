@@ -4,7 +4,7 @@ import { hairFinish } from "./surfaces"
 
 export type V3 = [number, number, number]
 type Profile = [number, number, number?, number?, number?]
-function surface(vertices: number[], sides: number, rows: number) {
+export function surface(vertices: number[], sides: number, rows: number, capped = false) {
   const idx: number[] = []
   for (let i = 0; i < rows - 1; i++) {
     for (let j = 0; j < sides; j++) {
@@ -12,6 +12,11 @@ function surface(vertices: number[], sides: number, rows: number) {
         b = i * sides + ((j + 1) % sides)
       idx.push(a, b, a + sides, b, b + sides, a + sides)
     }
+  }
+  if (capped) {
+    // Płaskie, wypukłe końce profilu mają przeciwne zwroty normalnych.
+    const last = (rows - 1) * sides
+    for (let i = 1; i < sides - 1; i++) idx.push(0, i + 1, i, last, last + i, last + i + 1)
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute("position", new T.Float32BufferAttribute(vertices, 3))
@@ -30,6 +35,7 @@ export function loft(
   profile: Profile[],
   color: Shade,
   sides = 20,
+  capped = false,
 ) {
   const points: number[] = []
   for (const [h, rx, rz = rx, offset = 0, shift = 0] of profile) {
@@ -42,7 +48,7 @@ export function loft(
       )
     }
   }
-  return shape(parent, surface(points, sides, profile.length), x, y, z, color)
+  return shape(parent, surface(points, sides, profile.length, capped), x, y, z, color)
 }
 
 /** Rurka o zmiennym promieniu. Układ przekroju przesuwa się wzdłuż krzywej. */

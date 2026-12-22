@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { features, floors, walls, plants, yardOf, type Level } from "../engine/level"
+import { features, fixtureKinds, floors, walls, plants, yardOf, type Level } from "../engine/level"
 import { maxSize, minSize, structureError } from "./model"
 
 const side = z.int().min(minSize).max(maxSize)
@@ -29,6 +29,10 @@ const schema = z.strictObject({
   width: side,
   depth: side,
   tiles: z.array(z.array(tile).max(maxSize)).max(maxSize),
+  fixtures: z
+    .array(point.extend({ kind: z.enum(fixtureKinds), rotation: z.literal([0, 90, 180, 270]) }))
+    .max(area)
+    .optional(),
   yard: z
     .strictObject({
       ashtray: point.optional(),

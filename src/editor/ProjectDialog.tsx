@@ -17,9 +17,9 @@ import {
 export type ProjectMode = "new" | "files" | "rename"
 const options = [
   ["Pusty budynek", "Własne wymiary"],
-  ["Małe biuro", "15 × 15 pól"],
-  ["Duże biuro", "21 × 16 pól"],
-  ["Biuro projektowe", "21 × 16 z meblami"],
+  ["Małe biuro", "19 × 15 pól z łazienką"],
+  ["Duże biuro", "25 × 16 pól z łazienką"],
+  ["Biuro projektowe", "25 × 16 z meblami i łazienką"],
   ["Biuro z ogrodem", "Działka 24 × 20 · budynek L i taras"],
 ] as const
 

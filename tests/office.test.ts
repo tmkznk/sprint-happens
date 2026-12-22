@@ -14,6 +14,8 @@ import {
 } from "../src/engine/grid"
 import { aim, home, motion, resetMorning, startExit } from "../src/engine/motion"
 import { order } from "../src/engine/needs"
+import { startOutbreak } from "../src/engine/toilet"
+import { awaitingBathroom } from "../src/engine/bathrooms"
 import { employee, freeDesks, owner } from "../src/engine/staff"
 import type { Game, Furniture, Placement, Session } from "../src/engine/types"
 import { E, M } from "../src/engine/util"
@@ -24,8 +26,8 @@ const shop = (s: Session, p: Placement = chair) => go(s, { type: "place", placem
 describe("Biuro i zakupy", () => {
   it("współrzędne, taras, wejście i pola po obrocie", () => {
     const g = newGame(11).game
-    expect(grid(g).floor.size).toBe(13 * 8 + 5 * 4 + 7 * 4)
-    expect(grid(g).doors).toEqual([at(0, 10), at(3, 5), at(10, 5)])
+    expect(grid(g).floor.size).toBe(17 * 8 + 5 * 4 + 7 * 4 + 3 * 4)
+    expect(grid(g).doors).toEqual([at(0, 10), at(3, 5), at(10, 5), at(16, 5)])
     expect(grid(g).smoke).toHaveLength(17)
     expect(grid(g).walk.has(at(7, 17))).toBe(false)
     expect(grid(g).walk.has(at(-2, 10))).toBe(true)
@@ -366,6 +368,29 @@ describe("Ruch", () => {
     expect(s.speed).toBe(0)
     expect(s.game.staff.every((a) => a.cell === null)).toBe(true)
   })
+  it("przy jelitówce w pełnym biurze kolejka nie odcina wąskiego przejścia", () => {
+    let s = dense()
+    s = go(s, { type: "speed", speed: 4 })
+    while (s.game.phase === "arrival") s = advance(s)
+    startOutbreak(s.game)
+    const visits = new Map<number, number>()
+    let atDesk = false
+    for (let i = 0; i < 6000; i++) {
+      s = advance(s)
+      disjoint(s.game)
+      for (const e of s.game.staff) {
+        if (e.pathError) throw Error(e.pathError)
+        if (e.activity === "wash" && e.elapsed === 1) visits.set(e.id, (visits.get(e.id) ?? 0) + 1)
+        if (awaitingBathroom(e) && e.cell === e.target && grid(s.game).chairs.has(e.cell!)) atDesk = true
+      }
+    }
+    expect(atDesk).toBe(true)
+    expect(visits.size).toBe(s.game.staff.length)
+    expect(Math.min(...visits.values())).toBeGreaterThanOrEqual(2)
+    expect(s.game.phase).toBe("exit")
+    expect(s.game.staff.every((e) => !e.queue)).toBe(true)
+  })
+
   it("limit 60 sekund, sam ruch, spóźnieni trafiają do celu", () => {
     let s = dense()
     s.game.travel = 599

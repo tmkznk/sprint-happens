@@ -3,7 +3,7 @@ import { offices } from "../data/balance"
 import type { Chapter } from "../engine/types"
 import type { Level } from "../engine/level"
 import { climate } from "./surfaces"
-import { wallLayers } from "./glazing"
+import { buildingLayers } from "./glazing"
 
 /** Antyaliasing wykonujemy raz, na buforze sceny 3D. Na ekran trafia pełna
  * prostokątna płaszczyzna. Rozmiar jej bufora ogranicza koszt ekranów Retina. */
@@ -42,7 +42,7 @@ export function illuminate(scene: T.Scene, chapter: Chapter, level?: Level) {
   key.shadow.radius = chapter ? 1.69 : 2.33
   key.castShadow = true
   key.userData.climate = { chapter: level ? 1 : chapter, soft, sky, fill, distance: Math.max(29, span + 1) }
-  for (const light of [soft, key, sky, fill]) for (const layer of wallLayers) light.layers.enable(layer)
+  for (const light of [soft, key, sky, fill]) for (const layer of buildingLayers) light.layers.enable(layer)
   scene.add(soft, key, key.target, sky, fill)
   daylight(key, 0.25)
   return key

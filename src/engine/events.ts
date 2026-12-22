@@ -1,6 +1,8 @@
 import { B, eventRules, type EventRule, type EventEffect } from "../data/balance"
 import { book } from "./economy"
 import { interruptBreaks } from "./needs"
+import { bathroomOpen, grid } from "./grid"
+import { startOutbreak } from "./toilet"
 import type { Game, Project, Refusal, Session } from "./types"
 import { CHUNK, DAY, PP, clamp, draw, moodAll, pick, ticks } from "./util"
 
@@ -24,6 +26,10 @@ export function eligible(g: Game, id: number): number[] | null {
   if (rule.staff !== undefined && g.staff.length < rule.staff) return null
   if (rule.cash !== undefined && g.cash < rule.cash) return null
   if (rule.coffee && (g.broken || !g.furniture.some((f) => f.kind === "coffee"))) return null
+  if (rule.outbreak) {
+    const map = grid(g)
+    if (g.outbreak || !map.bathrooms.some((b) => bathroomOpen(map, b))) return null
+  }
   if (g.day - g.eventDays[id] < rules.gap) return null
   if (rule.scope) {
     const scope = rule.scope
@@ -75,6 +81,7 @@ export function chooseEvent(s: Session, option: number): Refusal | undefined {
   }
   if (effect.rep) g.rep = clamp(g.rep + effect.rep)
   if (effect.mood) moodAll(g, effect.mood)
+  if (eventRules[event.id].outbreak) startOutbreak(g)
   if (effect.pause) g.blockedUntil = g.tick + ticks(effect.pause)
   if (effect.breakCoffee) {
     g.broken = true

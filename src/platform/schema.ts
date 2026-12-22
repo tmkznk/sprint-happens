@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { B, cardRules, eventRules, terms } from "../data/balance"
 import { people } from "../data/copy"
-import { distance, layoutValid } from "../engine/grid"
+import { bathroomOpen, distance, grid, layoutValid } from "../engine/grid"
+import { awaitingBathroom, inBathroom } from "../engine/bathrooms"
 import { restoreAccess } from "../engine/motion"
 import { techRoles, type Game, type Session } from "../engine/types"
 import { CHUNK, DAY, E, FIX, M, PP, TEST, TILE, ticks } from "../engine/util"
@@ -51,7 +52,20 @@ const employee = z.object({
   next: opt,
   moving: count.lte(TILE),
   facing: rotation,
-  activity: z.enum(["idle", "desk", "coffee", "couch", "smoke", "meeting", "exit", "floor"]),
+  activity: z.enum([
+    "idle",
+    "desk",
+    "coffee",
+    "couch",
+    "smoke",
+    "meeting",
+    "exit",
+    "floor",
+    "pee",
+    "poop",
+    "wash",
+    "wcQueue",
+  ]),
   target: opt,
   item: opt,
   elapsed: count,
@@ -59,12 +73,18 @@ const employee = z.object({
   yieldTicks: count,
   pathError: z.enum(["blocked", "noPath"]).nullable(),
   queue: z
-    .object({ kind: z.enum(["coffee", "couch", "any", "smoke"]), item: opt, index: id, manual: bool })
+    .object({
+      kind: z.enum(["coffee", "couch", "any", "smoke", "pee", "poop"]),
+      item: opt,
+      index: id,
+      manual: bool,
+    })
     .nullable(),
   crunch: bool,
   orderedRest: bool,
   nextSmoke: count,
   smokeDue: bool,
+  nextBathroom: tick.optional(),
   daily: bool,
 })
 const scope = z.object({ need: count, done: count, riskSum: count })
@@ -153,6 +173,7 @@ const game = z.object({
   event: z.object({ id: event, project: opt }).nullable(),
   eventDays: z.record(z.string(), id),
   broken: bool,
+  outbreak: bool.optional(),
   blockedUntil: count,
   sprint: z
     .object({ start: id, goal: opt, pending: bool, delivered: bool, morningDone: bool, retroDone: bool })
@@ -217,7 +238,24 @@ function coherent(g: Game) {
     !unique(g.staff.flatMap((e) => (e.desk === null ? [] : [e.desk])))
   )
     return false
+  const map = grid(g)
+  const active = map.bathrooms.filter((b) => bathroomOpen(map, b))
+  if (g.outbreak && !active.length) return false
+  const claimed = new Set<number>()
+  const positions = g.staff.flatMap((a) => (a.queue ? [a.queue.index] : []))
+  if (!unique(positions) || positions.some((index) => index >= g.nextQueue)) return false
   for (const a of g.staff) {
+    if ((a.activity === "wcQueue") !== awaitingBathroom(a)) return false
+    if (inBathroom(a) || awaitingBathroom(a)) {
+      if (!active.length || a.cell === null || a.target === null || a.item !== null || g.phase !== "work")
+        return false
+      if (inBathroom(a)) {
+        const room = active.find((b) => (a.activity === "wash" ? b.basin : b.wc) === a.target)
+        if (!room || claimed.has(room.door) || a.queue || a.elapsed >= ticks(B.bathroom[a.activity]))
+          return false
+        claimed.add(room.door)
+      } else if (a.queue?.manual || a.queue?.item !== null || map.privateArea.has(a.target)) return false
+    }
     if (!g.payroll.includes(a.id)) return false
     if (a.next !== null && (a.cell === null || distance(a.cell, a.next) !== 1)) return false
     if (a.desk !== null && !g.furniture.some((f) => f.id === a.desk && f.kind === "desk")) return false

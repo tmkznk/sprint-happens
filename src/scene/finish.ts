@@ -1,6 +1,7 @@
 import * as T from "three"
 import type { OfficeCamera } from "./camera"
-import { wallLayers, type WallStack } from "./glazing"
+import { buildingLayers, dividerLayer, type WallStack } from "./glazing"
+import { Reflections, type Mirror } from "./mirror"
 
 // Cztery próbki dwuliniowe obejmują 16 pikseli oryginalnego obrazu.
 // Mały bufor jasnych partii eliminuje czerwone punkty przy ruchu kamery.
@@ -135,6 +136,7 @@ const glazing = /* glsl */ `
   }
 `
 export class Finish {
+  private reflections = new Reflections()
   private target: T.WebGLRenderTarget
   private facade = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
@@ -157,9 +159,12 @@ export class Finish {
   private grade: T.ShaderMaterial
   private pass: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>
   private size = new T.Vector2()
-  constructor(private renderer: T.WebGLRenderer) {
+  constructor(
+    private renderer: T.WebGLRenderer,
+    private mirrors: Mirror[],
+  ) {
     this.rig.matrixAutoUpdate = false
-    for (const layer of wallLayers) this.rig.layers.enable(layer)
+    for (const layer of buildingLayers) this.rig.layers.enable(layer)
     this.target = new T.WebGLRenderTarget(1, 1, {
       depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
       colorSpace: T.SRGBColorSpace,
@@ -252,8 +257,12 @@ export class Finish {
     this.rig.projectionMatrix.copy(camera.view.projectionMatrix)
     const mask = camera.view.layers.mask,
       update = r.shadowMap.autoUpdate,
+      clipping = r.localClippingEnabled,
       clear = r.autoClear
     try {
+      r.localClippingEnabled = false
+      this.reflections.render(r, scene, camera.view, this.mirrors, walls, u.px.value)
+      r.localClippingEnabled = !!camera.cutaway
       r.setRenderTarget(this.target)
       r.render(scene, this.rig)
       r.shadowMap.autoUpdate = false
@@ -283,9 +292,17 @@ export class Finish {
         r.autoClear = false
         r.render(this.plane, this.eye)
       }
+      // Szyby i przygaszone działówki potrzebują gotowego tła wraz z jego
+      // głębokością. W przeciwnym razie elewacja z tyłu zasłania ich górę.
+      if (camera.chapter !== 0) {
+        camera.view.layers.set(dividerLayer)
+        r.autoClear = false
+        r.render(scene, camera.view)
+      }
     } finally {
       camera.view.layers.mask = mask
       r.shadowMap.autoUpdate = update
+      r.localClippingEnabled = clipping
       r.autoClear = clear
     }
     this.pass.material = this.prefilter
@@ -296,6 +313,7 @@ export class Finish {
     r.render(this.plane, this.eye)
   }
   dispose() {
+    this.reflections.dispose()
     this.target.dispose()
     this.facade.dispose()
     this.inside.dispose()

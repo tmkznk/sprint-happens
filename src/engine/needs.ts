@@ -1,6 +1,8 @@
 import { B } from "../data/balance"
 import { people } from "../data/copy"
 import { distance, grid, seats } from "./grid"
+import { inBathroom } from "./bathrooms"
+import { bathroomBreaks } from "./toilet"
 import { aim, home } from "./motion"
 import { changeDesk } from "./staff"
 import type { Cell, Command, Employee, Game, QueueEntry, Refusal } from "./types"
@@ -42,6 +44,7 @@ function serve(g: Game) {
   const waiting = g.staff.filter((a) => a.queue).sort((a, b) => a.queue!.index - b.queue!.index)
   for (const a of waiting) {
     const { kind, item, manual } = a.queue!
+    if (kind === "pee" || kind === "poop") continue
     const places = kind === "any" ? [...spots(g, "coffee"), ...spots(g, "couch")] : spots(g, kind, item)
     if (!places.length) {
       home(g, a)
@@ -53,6 +56,8 @@ function serve(g: Game) {
 }
 function decide(g: Game, e: Employee) {
   const energy = e.energy
+  // Nie zaczynaj kolejnej przerwy tuż przed pilnym wyjściem do WC.
+  if (g.outbreak && e.nextBathroom !== undefined && e.nextBathroom <= g.tick + ticks(5)) return
   if (e.crunch && energy > ec.exhausted * E) return
   if (energy <= ec.light * E) {
     const coffee = spots(g, "coffee")
@@ -90,13 +95,14 @@ function rest(g: Game, e: Employee) {
 }
 
 export function needs(g: Game) {
+  bathroomBreaks(g)
   serve(g)
   for (const e of g.staff) {
     while (times[e.id][e.nextSmoke] <= g.tick && g.chapter !== 0 && grid(g).smoke.length) {
       e.nextSmoke++
       e.smokeDue = true
     }
-    if (!ready(e) || e.queue || e.activity === "meeting") continue
+    if (!ready(e) || e.queue || e.activity === "meeting" || inBathroom(e)) continue
     if (e.activity === "coffee" || e.activity === "couch" || e.activity === "smoke") rest(g, e)
     else decide(g, e)
   }
@@ -118,10 +124,12 @@ export function order(
   target: Extract<Command, { type: "order" }>["target"],
 ): Refusal | undefined {
   if (e.cell === null) return "employeeAway"
+  if (inBathroom(e)) return "bathroomBusy"
   const map = grid(g)
   if ("cell" in target) {
     if (
       !map.reachable.has(target.cell) ||
+      map.privateArea.has(target.cell) ||
       map.chairs.has(target.cell) ||
       g.staff.some(
         (a) => a !== e && (a.cell === target.cell || a.next === target.cell || a.target === target.cell),

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 import { windowFrame } from "../src/scene/architecture"
 import { garageDoor } from "../src/scene/workshop"
 import { OfficeCamera } from "../src/scene/camera"
-import { divider, elevations, wallLayers, wallOpacity } from "../src/scene/glazing"
+import { divider, dividerLayer, elevations, wallLayers, wallOpacity } from "../src/scene/glazing"
 
 const degrees = Math.PI / 180
 
@@ -102,6 +102,13 @@ describe("Przezroczystość ścian podczas obrotu", () => {
     pane.position.set(1, 1.3, 1)
     g.add(frame, pane)
     const adjust = divider(g)
+    expect(frame.layers.mask).toBe(1 << dividerLayer)
+    expect(pane.layers.mask).toBe(1 << dividerLayer)
+    expect(frame.renderOrder).toBeLessThan(pane.renderOrder)
+    for (const amount of [1, 0.99999, 0.6, 0.18, 1]) {
+      adjust(amount)
+      expect(frame.material.depthWrite).toBe(true)
+    }
     adjust(0.3)
     expect(frame.material.opacity).toBeCloseTo(0.3)
     expect(pane.material.opacity).toBeCloseTo(0.096)

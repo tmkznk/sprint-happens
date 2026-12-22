@@ -16,7 +16,7 @@ import {
   type Strip,
 } from "../engine/level"
 import type { Cell } from "../engine/types"
-import { colors, FeatureArt, GardenArt, Piece } from "./art"
+import { colors, FeatureArt, FixtureArt, GardenArt, Piece } from "./art"
 import { itemAt, point, tileAt, type Edit, type inspect } from "./model"
 
 function Inks({ inside }: { inside: string }) {
@@ -60,6 +60,11 @@ function Inks({ inside }: { inside: string }) {
                   opacity=".38"
                 />
               </g>
+            ) : f === "aqua" ? (
+              <>
+                <path d="M0 0H.5V.5H0Z M.5 .5H1V1H.5Z" fill="#d6eeea" />
+                <path d="M0 0H1V1H0ZM.5 0V1M0 .5H1" stroke="#f6fff7" strokeWidth=".027" fill="none" />
+              </>
             ) : f === "carpet" ? (
               <path
                 d="M0 .2L.2 0M0 .6L.6 0M0 1L1 0M.4 1L1 .4M.8 1L1 .8"
@@ -356,6 +361,25 @@ export const Blueprint = memo(function Blueprint({
           </g>
         ))}
       <g className="plan-objects">
+        {l.fixtures?.map((f) => (
+          <g key={cellAt(f)} data-item={f.kind} transform={`translate(${f.x} ${f.y}) rotate(${f.rotation})`}>
+            {grid && (
+              <rect
+                x="-.425"
+                y=".575"
+                width=".85"
+                height=".85"
+                rx=".15"
+                fill="#fffefa"
+                fillOpacity=".3"
+                stroke="#156572"
+                strokeDasharray=".11 .075"
+                strokeWidth=".04"
+              />
+            )}
+            <FixtureArt kind={f.kind} />
+          </g>
+        ))}
         {l.furniture.map((f) => (
           <Piece item={f} key={f.id} />
         ))}

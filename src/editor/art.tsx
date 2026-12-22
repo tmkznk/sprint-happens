@@ -1,6 +1,7 @@
 import { memo } from "react"
 import { furnitureSpec } from "../data/balance"
-import type { Feature, Floor, Wall } from "../engine/level"
+import type { Feature, FixtureKind, Floor, Wall } from "../engine/level"
+import { isFixture } from "./bathroom"
 import { dimensions } from "../engine/grid"
 import type { Furniture, Item } from "../engine/types"
 import { furnishing, type Tool } from "./model"
@@ -12,6 +13,7 @@ export const names: Record<Floor | Wall | Tool, string> = {
   carpet: "Wykładzina",
   slate: "Łupek",
   kitchen: "Płytki",
+  aqua: "Morska mozaika",
   glass: "Szkło",
   warm: "Tynk",
   brick: "Cegła",
@@ -22,6 +24,8 @@ export const names: Record<Floor | Wall | Tool, string> = {
   erase: "Gumka",
   wall: "Ściana działowa",
   room: "Pokój",
+  toilet: "Toaleta",
+  sink: "Umywalka z lustrem",
   floor: "Podłoga",
   door: "Drzwi",
   window: "Okno",
@@ -52,6 +56,7 @@ export const colors: Record<Floor | Wall, string> = {
   carpet: "#91bbb0",
   slate: "#c9bfb1",
   kitchen: "#efdfc2",
+  aqua: "#87c9cc",
   glass: "#9fe6e9",
   warm: "#f4e3c9",
   brick: "#ce734a",
@@ -487,7 +492,38 @@ export function FeatureArt({ type }: { type: Feature }) {
   }
 }
 
+export function FixtureArt({ kind }: { kind: FixtureKind }) {
+  return (
+    <g fill="#fffdf7" stroke="#264955" strokeWidth=".044" strokeLinejoin="round">
+      {kind === "toilet" ? (
+        <>
+          <path d="M-.31-.26 H.31 V.098 A.31.346 0 0 1-.31.098Z" fill="#d2e3e3" />
+          <ellipse cy=".073" rx=".315" ry=".33" fill="white" />
+          <rect x="-.36" y="-.45" width=".72" height=".252" rx=".062" />
+          <circle cy="-.326" r=".055" fill="#abc2c5" strokeWidth=".028" />
+        </>
+      ) : (
+        <>
+          <rect x="-.45" y="-.36" width=".9" height=".7" rx=".115" fill="white" />
+          <ellipse cy=".044" rx=".359" ry=".204" strokeWidth=".031" stroke="#90a5ab" fill="white" />
+          <circle cy=".065" r=".043" fill="#365360" stroke="none" />
+          <rect x="-.368" y="-.467" width=".736" height=".13" rx=".025" fill="#74d2da" />
+          <path d="M-.21-.373L-.11-.434 M-.1-.373L0-.434" stroke="white" strokeWidth=".032" />
+          <rect x="-.047" y="-.3" width=".094" height=".28" rx=".033" fill="#cadbd7" strokeWidth=".03" />
+          <rect x=".24" y="-.31" width=".112" height=".116" rx=".033" fill="#ffb448" strokeWidth=".026" />
+        </>
+      )}
+    </g>
+  )
+}
+
 export function Sample({ tool }: { tool: Tool }) {
+  if (isFixture(tool))
+    return (
+      <svg viewBox="-.65 -.53 1.3 1.06" aria-hidden="true">
+        <FixtureArt kind={tool} />
+      </svg>
+    )
   if (gardenTool(tool))
     return (
       <svg viewBox="-.57 -.57 1.14 1.14" aria-hidden="true">

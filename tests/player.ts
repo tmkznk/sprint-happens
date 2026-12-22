@@ -38,7 +38,7 @@ export class Player {
   }
   decide() {
     if (this.g.event) {
-      const simple = [1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      const simple = [1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]
       this.act({ type: "event", option: simple[this.g.event.id] })
     }
     if (this.g.sprint?.pending)
@@ -72,7 +72,8 @@ export class Player {
       const overlap = techRoles.some((role) => {
         if (!t.tech[role]) return false
         const work = this.g.projects.reduce((w, p) => w + (p.tech[role].need - p.tech[role].done) / PP, 0)
-        return work + t.tech[role] > (t.days + 1) * (role === "be" ? 170 : 100)
+        // Dzień odbioru zostaw na poprawki i nieplanowane przerwy zespołu.
+        return work + t.tech[role] > t.days * (role === "be" ? 170 : 100)
       })
       if (!this.g.projects.length || (!overlap && this.g.projects.length < 3))
         this.act({ type: "accept", id })

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import { B, offices } from "../src/data/balance"
 import { people } from "../src/data/copy"
 import { newGame } from "../src/engine"
+import { access } from "../src/engine/bathrooms"
 import {
   at,
   facingAt,
@@ -17,7 +18,11 @@ import {
   yOf,
 } from "../src/engine/grid"
 import { aim, home, motion } from "../src/engine/motion"
+import { employee } from "../src/engine/staff"
+import { ticks } from "../src/engine/util"
 import type { Cell, Employee, Furniture, Game, Session } from "../src/engine/types"
+import { officeHeight } from "../src/scene/architecture"
+import { fittings } from "../src/scene/bathroom"
 import { createDoors, updateDoors } from "../src/scene/doors"
 import { character, poseAt } from "../src/scene/character"
 import { halfCell } from "../src/scene/clearance"
@@ -159,9 +164,14 @@ describe("Drzwi i narożniki", () => {
         expect(bounds.max[axis]).toBeCloseTo(center + 0.75)
         expect(bounds.getSize(new T.Vector3())[entry ? "x" : "z"]).toBeGreaterThan(0.11)
         const glass = panel.getObjectByName("door-glass") as T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>
-        expect(glass.material).toMatchObject({ map: null, depthWrite: false, transparent: true })
-        expect(glass.material.opacity).toBeGreaterThan(0.15)
-        expect(glass.material.opacity).toBeLessThan(0.4)
+        if (chapter && door === doors.at(-1)) {
+          expect(panel.name).toBe("wc-door")
+          expect(glass).toBeUndefined()
+        } else {
+          expect(glass.material).toMatchObject({ map: null, depthWrite: false, transparent: true })
+          expect(glass.material.opacity).toBeGreaterThan(0.15)
+          expect(glass.material.opacity).toBeLessThan(0.4)
+        }
         const hinge = panel.getWorldPosition(new T.Vector3())
         expect(Math.abs(hinge[axis] - center)).toBeCloseTo(0.75)
         const person = { ...scenes[0].game.staff[0], cell, next: null }
@@ -179,7 +189,7 @@ describe("Drzwi i narożniki", () => {
       .getObjectsByProperty("name", "partition-glass")
       .map((pane) => new T.Box3().setFromObject(pane, true))
       .filter((bounds) => bounds.max.z - bounds.min.z < 1e-6)
-    for (const { panel, cell } of doors.slice(1)) {
+    for (const { panel, cell } of doors.slice(1, -1)) {
       const glass = new T.Box3().setFromObject(panel.getObjectByName("door-glass")!, true)
       const sides = panes.filter(
         (p) => Math.abs(p.min.x - xOf(cell)) < 1 || Math.abs(p.max.x - xOf(cell)) < 1,
@@ -193,6 +203,42 @@ describe("Drzwi i narożniki", () => {
       }
     }
   })
+
+  it.each([1, 2] as const)(
+    "w biurze %i wszystkie działówki i nadproża dochodzą do linii elewacji",
+    (chapter) => {
+      const { root, doors } = buildLocation(chapter)
+      root.updateMatrixWorld(true)
+      const ray = new T.Raycaster()
+      ray.layers.enableAll()
+      const top = (x: number, z: number) => {
+        ray.set(new T.Vector3(x, 10, z), new T.Vector3(0, -1, 0))
+        return ray.intersectObject(root, true)[0].point.y
+      }
+      const height = top(2, 0)
+      expect(height).toBeGreaterThan(3.5)
+      const { size, doors: thresholds } = offices[chapter]
+      const cut = thresholds[1][1]
+      // Krótkie łączniki między ostatnim słupkiem a elewacją.
+      expect(top(0.134, cut)).toBeCloseTo(height, 5)
+      expect(top(size[0] - 1 - 0.24, cut)).toBeCloseTo(height, 5)
+      for (const [i, d] of doors.entries()) {
+        if (d.entry) continue
+        const [x, y] = offices[chapter].doors[i]
+        const [left] = offices[chapter].rooms[i]
+        expect(top(x, y)).toBeCloseTo(height, 5)
+        expect(top(x + 1, y)).toBeCloseTo(height, 5)
+        if (i > 1) {
+          expect(top(left - 1, 0.16)).toBeCloseTo(height, 5)
+          expect(top(left - 1, 2)).toBeCloseTo(height, 5)
+          expect(top(left - 1, cut)).toBeCloseTo(height, 5)
+        }
+        const leaf = new T.Box3().setFromObject(d.panel, true)
+        expect(leaf.max.y).toBeGreaterThan(2.5)
+        expect(leaf.max.y).toBeLessThan(height - 0.8)
+      }
+    },
+  )
 
   it("otwiera się przed przejściem, stoi na pauzie i domyka po odejściu ostatniej osoby", () => {
     const door = createDoors(1)[1]
@@ -280,6 +326,237 @@ describe("Drzwi i narożniki", () => {
       expect(door.amount).toBe(0)
     }
   })
+})
+
+describe("Wyposażenie łazienki", () => {
+  it.each([1, 2] as const)("w biurze %i kafelki na obu ścianach sięgają sufitu", (chapter) => {
+    const { root } = buildLocation(chapter)
+    root.updateMatrixWorld(true)
+    const [north, , , east] = wallLayers
+    const ray = new T.Raycaster()
+    // Patrzymy od strony łazienki, między fugami, omijając sprzęty i lustro.
+    const from = new T.Vector3(offices[chapter].size[0] - 2.84, 0, 1.34)
+    for (const layer of [north, east]) {
+      ray.layers.set(layer)
+      const direction = layer === north ? new T.Vector3(0, 0, -1) : new T.Vector3(1, 0, 0)
+      const sample = (y: number) => {
+        ray.set(from.setY(y), direction)
+        const hit = ray.intersectObject(root, true)[0]
+        const material = (hit.object as T.Mesh).geometry.getAttribute("surface")
+        return { depth: hit.distance, finish: material.getZ(hit.face!.a) }
+      }
+      const bottom = sample(0.25)
+      for (const y of [1.85, 2.55, officeHeight - 0.02]) {
+        const tile = sample(y)
+        expect(tile.finish).toBe(bottom.finish)
+        expect(tile.depth).toBeCloseTo(bottom.depth, 5)
+      }
+    }
+  })
+
+  it.each(["pee", "poop"] as const)(
+    "klapa WC otwiera się przed siadaniem i opada po wstaniu (%s)",
+    (visit) => {
+      const root = new T.Group()
+      const toilet = { kind: "toilet", x: 4, y: 3, rotation: 0 } as const
+      const { updateFittings } = fittings(root, [toilet, { ...toilet, x: 8 }])
+      const [lid, other] = root.getObjectsByProperty("name", "wc-lid")
+      const cell = access(toilet)
+      const e = employee(1)
+      e.cell = at(4, 5)
+      aim(e, visit, cell)
+      updateFittings([e], 0)
+      root.updateMatrixWorld()
+      const above = new T.Raycaster(new T.Vector3(4, 2, 3.116), new T.Vector3(0, -1, 0))
+      const cover = above.intersectObject(lid, true)[0]
+      expect(cover.point.y).toBeGreaterThan(0.59)
+      const color = (cover.object as T.Mesh).geometry.getAttribute("color")
+      expect(new T.Vector3().fromBufferAttribute(color, cover.face!.a).toArray()).toEqual([1, 1, 1])
+      expect(lid.rotation.x).toBeCloseTo(0)
+      e.next = cell
+      updateFittings([e], 0.14)
+      expect(lid.rotation.x).toBeGreaterThan(-Math.PI / 2)
+      expect(lid.rotation.x).toBeLessThan(-0.2)
+      updateFittings([e], 0.31)
+      expect(lid.rotation.x).toBeLessThan(-Math.PI / 2)
+      e.cell = cell
+      e.next = null
+      const end = B.bathroom[visit] + 0.4
+      updateFittings([e], end)
+      root.updateMatrixWorld()
+      expect(above.intersectObject(lid, true)).toHaveLength(0)
+      expect(other.rotation.x).toBeCloseTo(0)
+      aim(e, "wash", at(6, 4))
+      updateFittings([e], end + 0.25)
+      expect(lid.rotation.x).toBeLessThan(-Math.PI / 2)
+      updateFittings([e], end + 0.55)
+      const angle = lid.rotation.x
+      expect(angle).toBeGreaterThan(-Math.PI / 2)
+      expect(angle).toBeLessThan(0)
+      updateFittings([e], end + 0.55)
+      expect(lid.rotation.x).toBe(angle)
+      updateFittings([e], end + 0.8)
+      expect(lid.rotation.x).toBeCloseTo(0)
+      // Po wczytaniu wizyty i przy ograniczeniu ruchu stan ma być od razu właściwy.
+      aim(e, visit, cell)
+      updateFittings([e], 0)
+      expect(lid.rotation.x).toBeLessThan(-Math.PI / 2)
+      updateFittings([], 0, true)
+      expect(lid.rotation.x).toBeCloseTo(0)
+    },
+  )
+
+  it("plecy i długie włosy pozostają przed podniesioną klapą", () => {
+    const g = newGame(1).game
+    g.chapter = 1
+    g.furniture = []
+    const room = grid(g).bathrooms[0]
+    const e = employee(25)
+    e.cell = room.wc
+    aim(e, "poop", room.wc)
+    g.staff = [e]
+    const root = new T.Group()
+    const { updateFittings } = fittings(root, [room.toilet])
+    updateFittings(g.staff, 0)
+    root.updateMatrixWorld()
+    const lid = new T.Box3().setFromObject(root.getObjectByName("wc-lid")!, true)
+    const body = duringAnimation(
+      g,
+      e,
+      (v) => v.y >= lid.min.y && v.y <= lid.max.y && v.x >= lid.min.x && v.x <= lid.max.x,
+    )
+    expect(body.min.z).toBeGreaterThan(lid.max.z)
+    // Pierwsza klatka wstawania powinna kontynuować pochylenie tułowia.
+    const actor = character(people[e.id])
+    const head = actor.root.getObjectByName("head")!
+    actor.pose(g, e, 0, 4.29, false)
+    const before = head.getWorldPosition(new T.Vector3())
+    aim(e, "wash", room.basin!)
+    actor.pose(g, e, 0, 4.3, false)
+    expect(head.getWorldPosition(new T.Vector3()).distanceTo(before)).toBeLessThan(0.01)
+    // Kolejny krok wiedzie w bok. Zmiana kierunku nie może obrócić
+    // postaci skokowo w chwili wybrania nowego pola.
+    e.next = at(room.toilet.x + 1, room.toilet.y + 1)
+    e.moving = 1
+    actor.pose(g, e, 0, 4.4, false)
+    expect(Math.abs(actor.root.rotation.y)).toBeLessThan(0.05)
+    e.moving = 2
+    actor.pose(g, e, 0.4, 4.54, false)
+    expect(actor.root.rotation.y).toBeCloseTo(Math.PI / 2)
+  })
+
+  it("sucha umywalka ma białe ceramiczne dno i osadzony w nim odpływ", () => {
+    const root = new T.Group()
+    const { updateFittings } = fittings(root, [{ kind: "sink", x: 1, y: 2, rotation: 0 }])
+    updateFittings([], 0)
+    root.updateMatrixWorld()
+    const water = root.getObjectByName("wc-water")!
+    expect(water.visible).toBe(false)
+    const ray = new T.Raycaster()
+    const sample = (x: number) => {
+      ray.set(water.localToWorld(new T.Vector3(x, 1, 0.408)), new T.Vector3(0, -1, 0))
+      return ray.intersectObject(root, true).find((h) => h.object.parent !== water)!
+    }
+    const bottom = sample(0.12)
+    expect(bottom.point.y).toBeLessThan(0.855)
+    const color = (bottom.object as T.Mesh).geometry.getAttribute("color")
+    expect(new T.Vector3().fromBufferAttribute(color, bottom.face!.a).toArray()).toEqual([1, 1, 1])
+    expect(Math.abs(sample(0.005).point.y - bottom.point.y)).toBeLessThan(0.01)
+  })
+
+  it.each([0, 90, 180, 270] as const)(
+    "przy obrocie %i° toaleta mieści się na jednym polu, a umywalka wisi przy ścianie",
+    (rotation) => {
+      const root = new T.Group()
+      const toilet = { kind: "toilet", x: 4, y: 3, rotation } as const
+      const sink = { kind: "sink", x: 8, y: 7, rotation } as const
+      fittings(root, [toilet, sink])
+      const wc = new T.Box3().setFromObject(root.getObjectByName("wc-toilet")!, true)
+      expect(wc.min.x).toBeGreaterThan(toilet.x - 0.5)
+      expect(wc.max.x).toBeLessThan(toilet.x + 0.5)
+      expect(wc.min.z).toBeGreaterThan(toilet.y - 0.5)
+      expect(wc.max.z).toBeLessThan(toilet.y + 0.5)
+      expect(wc.max.y).toBeLessThan(1.1)
+
+      // Oś głębokości od pola umywalki do osi ściany. Pod syfonem jest wolna podłoga.
+      const dx = sink.x - xOf(access(sink)),
+        dz = sink.y - yOf(access(sink))
+      const bounds = new T.Box3(),
+        mirror = new T.Box3()
+      const local = (v: T.Vector3) =>
+        new T.Vector3(
+          (v.x - sink.x) * dz - (v.z - sink.y) * dx,
+          v.y,
+          (v.x - sink.x) * dx + (v.z - sink.y) * dz,
+        )
+      vertices(root.getObjectByName("wc-sink")!, (v) => bounds.expandByPoint(local(v)))
+      vertices(root.getObjectByName("wc-mirror")!, (v) => mirror.expandByPoint(local(v)))
+      expect(bounds.min.y).toBeGreaterThan(0.25)
+      expect(bounds.min.x).toBeGreaterThan(-0.5)
+      expect(bounds.max.x).toBeLessThan(0.5)
+      expect(bounds.max.z).toBeLessThan(1)
+      expect(mirror.min.z).toBeGreaterThan(0.65)
+      expect(mirror.min.y).toBeGreaterThan(1.15)
+    },
+  )
+
+  it.each([1, 2] as const)(
+    "w biurze %i postać siada na toalecie, a woda płynie dopiero przy umywalce",
+    (chapter) => {
+      const { root, updateFittings } = buildLocation(chapter)
+      const g = newGame(1).game
+      g.chapter = chapter
+      g.furniture = []
+      const room = grid(g).bathrooms[0]
+      const e = employee(1)
+      const water = root.getObjectByName("wc-water")!
+      e.cell = room.wc
+      aim(e, "poop", room.wc)
+      const sitting = poseAt(g, e, 0)
+      expect(sitting.sitting).toBe(true)
+      expect(sitting.x).toBeCloseTo(room.toilet.x)
+      expect(Math.abs(sitting.z - room.toilet.y)).toBeLessThan(0.2)
+      aim(e, "wash", room.basin!)
+      updateFittings([e], 0)
+      expect(water.visible).toBe(false)
+      e.cell = room.basin!
+      updateFittings([e], 1)
+      expect(water.visible).toBe(true)
+      expect(poseAt(g, e, 0)).toMatchObject({ sitting: false, washing: true, x: room.sink!.x })
+      const actor = character(people[e.id])
+      const stream = new T.Box3().setFromObject(water, true)
+      const center = stream.getCenter(new T.Vector3())
+      const start = new T.Vector3(xOf(e.cell), 0, yOf(e.cell))
+      const last = start.clone()
+      const duration = ticks(B.bathroom.wash)
+      const head = actor.root.getObjectByName("head")!
+      for (let i = 0; i <= 2 * duration; i++) {
+        e.elapsed = Math.floor(i / 2)
+        actor.pose(g, e, (i % 2) / 2, i / 20, false)
+        expect(last.distanceTo(actor.root.position)).toBeLessThan(0.18)
+        last.copy(actor.root.position)
+        if (i === duration) expect(Math.abs(head.getWorldDirection(new T.Vector3()).y)).toBeLessThan(0.08)
+        if (i < 0.4 * duration || i > 1.6 * duration) continue
+        // Dłonie dochodzą do strumienia, tuż pod wylotem baterii.
+        for (const hand of ["wrist.L", "wrist.R"]) {
+          let distance = Infinity
+          let top = -Infinity
+          vertices(actor.root.getObjectByName(hand)!, (v) => {
+            const d = Math.hypot(v.x - center.x, v.z - center.z)
+            distance = Math.min(d, distance)
+            if (d < 0.036) top = Math.max(top, v.y)
+          })
+          expect(distance).toBeLessThan(0.036)
+          expect(top).toBeLessThan(stream.max.y)
+          expect(top).toBeGreaterThan(stream.min.y)
+        }
+      }
+      expect(last.distanceTo(start)).toBeCloseTo(0)
+      home(g, e)
+      updateFittings([e], 4)
+      expect(water.visible).toBe(false)
+    },
+  )
 })
 
 describe("Odstępy między bryłami w biurze", () => {

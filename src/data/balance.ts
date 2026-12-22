@@ -55,6 +55,16 @@ export const B = {
     smokeTime: 12,
     smokeOffset: 0.2,
   },
+  bathroom: {
+    pee: 4,
+    poop: 12,
+    wash: 3,
+    first: 90,
+    spread: 400,
+    energy: 10,
+    outbreakInterval: 65,
+    outbreakSpread: 20,
+  },
   mood: { unit: 600, normal: 70, threshold: 25, tolerate: 60, fall: 2, recover: 1, quit: 600 },
   events: {
     first: 3,
@@ -156,16 +166,22 @@ export const offices = [
     ],
   },
   {
-    size: [15, 15],
+    size: [19, 15],
     rooms: [
-      [1, 6, 13, 8],
+      [1, 6, 17, 8],
       [1, 1, 5, 4],
       [7, 1, 7, 4],
+      [15, 1, 3, 4],
     ],
     doors: [
       [0, 10],
       [3, 5],
       [10, 5],
+      [16, 5],
+    ],
+    fixtures: [
+      { kind: "toilet", x: 15, y: 1, rotation: 0 },
+      { kind: "sink", x: 17, y: 1, rotation: 0 },
     ],
     outdoor: [
       [-2, 10, 2, 5],
@@ -184,18 +200,24 @@ export const offices = [
     ],
   },
   {
-    size: [21, 16],
+    size: [25, 16],
     rooms: [
-      [1, 7, 19, 8],
+      [1, 7, 23, 8],
       [1, 1, 5, 5],
       [7, 1, 8, 5],
       [16, 1, 4, 5],
+      [21, 1, 3, 5],
     ],
     doors: [
       [0, 11],
       [3, 6],
       [11, 6],
       [17, 6],
+      [22, 6],
+    ],
+    fixtures: [
+      { kind: "toilet", x: 21, y: 1, rotation: 0 },
+      { kind: "sink", x: 23, y: 1, rotation: 0 },
     ],
     outdoor: [
       [-2, 11, 2, 5],
@@ -256,6 +278,7 @@ export interface EventRule {
   cash?: number
   staff?: number
   coffee?: boolean
+  outbreak?: boolean
   recent?: number
   scope?: "fe" | "be" | "noMobile"
   minimum?: number
@@ -280,6 +303,7 @@ export const eventRules: EventRule[] = [
   { chapter: 2, staff: 3, options: [{ mood: -3 }, { mood: 3, rep: -1 }] },
   { chapter: 2, scope: "fe", minimum: 30, options: [{ frontendPercent: 30, mood: 3 }, { mood: -2 }] },
   { chapter: 2, cash: 0, options: [{ cash: 1500, mood: -3 }, { rep: -1 }] },
+  { staff: 2, outbreak: true, options: [{ cash: -300, mood: 3 }, { mood: -2 }] },
 ]
 
 export const terms = [

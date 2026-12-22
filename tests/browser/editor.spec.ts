@@ -2,8 +2,11 @@ import { readFileSync, existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { test, expect, type Page } from "@playwright/test"
+import { Vector3 } from "three"
 import { parseLevel } from "../../src/editor/projects"
-import { inspect } from "../../src/editor/model"
+import { emptyLevel, inspect } from "../../src/editor/model"
+import type { Level } from "../../src/engine/level"
+import { OfficeCamera } from "../../src/scene/camera"
 import { atRest, assertFits, button, skipGarage, shot } from "./play"
 
 async function fitEditor(page: Page) {
@@ -138,8 +141,161 @@ test("Własny rozmiar, ściana, drzwi, okna, wyposażenie, próba oraz ponowny i
   expect(errors).toEqual([])
 })
 
+test("Łazienka na planie, jelitówka w biurze, kolejka i mycie rąk", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  const click = (label: string) => button(page, label).click()
+  await page.goto("./#edytor/nowy")
+  await click("Szablony")
+  await click("Utwórz biuro")
+  await expect(button(page, "Łazienka")).toHaveCount(0)
+  await click("Turkus")
+  await draw(page, 8, 0, 8, 5)
+  await draw(page, 8, 5, 12, 5)
+  await draw(page, 12, 5, 12, 0)
+  await click("Drzwi")
+  await draw(page, 10, 5)
+  await click("Morska mozaika")
+  await draw(page, 10, 2)
+  await click("Meble")
+  await click("Toaleta")
+  await draw(page, 10, 2)
+  await expect(button(page, "Test WC")).toBeVisible()
+  await click("Umywalka z lustrem")
+  await draw(page, 10, 3)
+  await expect(page.getByRole("alert")).toContainText("wolnej ściany")
+  await draw(page, 11, 1)
+  await click("Zaznacz (V)")
+  await expect(page.locator('[data-item="toilet"]')).toHaveCount(1)
+  await expect(page.locator('[data-item="sink"]')).toHaveCount(1)
+  await expect(button(page, "Plan poprawny")).toBeVisible()
+  await expect(button(page, "Test WC")).toBeVisible()
+  await fitEditor(page)
+  await shot(page, "wc-plan")
+  await click("Test WC")
+  const dialog = page.getByRole("dialog", { name: "Jelitówka w pracy" })
+  await expect(dialog).toContainText("Do końca dnia")
+  await assertFits(page)
+  await shot(page, "wc-event")
+  await dialog.getByText("Zamów zapas miękkiego papieru").click()
+  const pin = page.locator(".wc-pin")
+  await expect(pin).toHaveAttribute("aria-label", /Kolejka do WC · 3/, { timeout: 15000 })
+  await expect(pin).toContainText(/Kupa [5-9] s/, { timeout: 15000 })
+  await click("Pauza")
+  await expect(pin.locator("b")).toHaveText("3")
+  await assertFits(page)
+  await shot(page, "wc-queue")
+  await click("Tempo 2×")
+  await expect(pin).toHaveAttribute("aria-label", /Myje ręce/, { timeout: 16000 })
+  await shot(page, "wc-wash")
+  await expect(pin).toHaveAttribute("aria-label", /Kolejka do WC · 2/, { timeout: 14000 })
+  await click("Wróć do edytora")
+  await expect(button(page, "Test WC")).toBeVisible()
+  await expect(page.locator('[data-item="desk"]')).toHaveCount(0)
+  await expect(page.locator('[data-item="toilet"]')).toHaveCount(1)
+  await click("Gumka (E)")
+  await draw(page, 11, 1)
+  await click("Zaznacz (V)")
+  await expect(page.locator('[data-item="sink"]')).toHaveCount(0)
+  await expect(button(page, "Test WC")).toBeVisible()
+  await click("Testuj")
+  await page.locator(".wc-pin").click()
+  await shot(page, "wc-only")
+  await click("Wróć do edytora")
+  expect(errors).toEqual([])
+})
+
+async function preview3d(page: Page, plan: Level) {
+  await page.goto("./#edytor/nowy")
+  await button(page, "Moje biura").click()
+  await page.getByLabel("Wczytaj plik JSON").setInputFiles({
+    name: "biuro.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(plan)),
+  })
+  await button(page, "Widok 3D").click()
+  const canvas = page.getByLabel("Biuro 3D", { exact: true })
+  await expect(canvas).toBeVisible()
+  await fitEditor(page)
+  const box = (await canvas.boundingBox())!
+  const camera = new OfficeCamera(2, plan)
+  camera.size(Math.round(box.width), Math.round(box.height))
+  return { canvas, camera, box }
+}
+
+function readPixels(page: Page, png: Buffer, side: number) {
+  return page.evaluate(
+    async ({ data, side }) => {
+      const img = new Image()
+      img.src = "data:image/png;base64," + data
+      await img.decode()
+      const ctx = new OffscreenCanvas(side, side).getContext("2d")!
+      ctx.drawImage(img, 0, 0, side, side)
+      return Array.from(ctx.getImageData(0, 0, side, side).data)
+    },
+    { data: png.toString("base64"), side },
+  )
+}
+
+test("Góra działówki pozostaje przed tylną elewacją podczas obrotu kamery", async ({ page }) => {
+  const plan = emptyLevel(12, 10)
+  for (let y = 1; y <= 6; y++) plan.tiles[y][6] = { wall: "teal" }
+  const { camera, box } = await preview3d(page, plan)
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  for (const dy of [0, -13, 13]) {
+    await page.mouse.move(start.x, start.y + dy)
+    camera.orient(Math.PI / 4, (37 * Math.PI) / 180 + (dy * Math.PI) / Math.max(440, camera.height * 1.42))
+    await atRest(page)
+    // Turkusowe lico powyżej drzwi na tle jasnej tylnej ściany.
+    const p = camera.project(new Vector3(6.109, 3.18, 1.55))
+    const clip = { x: Math.round(box.x + p.x) - 2, y: Math.round(box.y + p.y) - 2, width: 5, height: 5 }
+    const png = await page.screenshot({ clip, scale: "css" })
+    const pixels = await readPixels(page, png, clip.width)
+    let teal = 0
+    for (let i = 0; i < pixels.length; i += 4) teal += pixels[i + 1] - pixels[i]
+    expect(teal / (pixels.length / 4)).toBeGreaterThan(15)
+  }
+  await page.mouse.up()
+})
+
+test("Lustro w podglądzie 3D przybliża umywalkę i przywraca poprzedni widok", async ({ page }) => {
+  const errors: string[] = []
+  page.on("pageerror", (e) => errors.push(e.message))
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text())
+  })
+  const plan = emptyLevel(12, 10)
+  plan.fixtures = [{ kind: "sink", x: 6, y: 1, rotation: 0 }]
+  const { canvas, camera } = await preview3d(page, plan)
+  const center = new Vector3(6, 1.89, 0.217)
+  // Porównaj kadr z tolerancją na wygładzanie krawędzi w WebGL.
+  const frame = async () => readPixels(page, await canvas.screenshot({ scale: "css" }), 48)
+  const start = await frame()
+  const difference = (pixels: number[]) =>
+    pixels.reduce((sum, p, i) => sum + Math.abs(start[i] - p), 0) / pixels.length
+  await canvas.click({ position: camera.project(center) })
+  await atRest(page)
+  await shot(page, "wc-mirror")
+  expect(difference(await frame())).toBeGreaterThan(10)
+  camera.orient(-0.375, 0.69)
+  camera.focus(6, 1.3, center.z + 0.42, Math.min(camera.height / 3.23, camera.width / 3.52))
+  await canvas.click({ position: camera.project(center) })
+  await atRest(page)
+  expect(difference(await frame())).toBeLessThan(1)
+  expect(errors).toEqual([])
+})
+
 test("Uruchomienie z ustawień i powrót nie zastępują zapisanej kampanii", async ({ page }) => {
   await skipGarage(page)
+  await shot(page, "wc-office")
+  const wc = page.getByRole("button", { name: "Łazienka · Wolna" })
+  await expect(wc).toBeVisible()
+  await wc.click()
+  await atRest(page)
+  await shot(page, "wc-close")
+  await button(page, "Sprint Happens! Pokaż biuro").click()
   await button(page, "Ustawienia").click()
   await button(page, "Edytor biur").click()
   await button(page, "Szablony").click()

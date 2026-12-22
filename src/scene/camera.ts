@@ -23,6 +23,7 @@ export const wrapAngle = (angle: number) => Math.atan2(Math.sin(angle), Math.cos
 export class OfficeCamera {
   readonly view = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 180)
   readonly ray = new T.Raycaster()
+  cutaway: T.Plane[] | null = null
   private pan = { x: 0, y: 0 }
   private target: T.Vector3
   private pivotHeight = 1
@@ -69,7 +70,7 @@ export class OfficeCamera {
       this.width === 1 || viewport.width !== this.viewport.width || viewport.height !== this.viewport.height
     if (!this.level && this.autoFrame && reflow && w > 1 && h > 1) {
       this.zoom = 1
-      if (viewport.width < 540 && h > w * 0.85) this.zoom = [1.37, 1.335, 1.31][this.chapter]
+      if (viewport.width < 540 && h > w * 0.85) this.zoom = [1.37, 1.106, 1.1][this.chapter]
       else if (viewport.height > h) this.zoom = this.chapter ? 1.075 : 1.05
     }
     if (this.width > 1 && this.height > 1) {
@@ -192,8 +193,8 @@ export class OfficeCamera {
       const span = Math.hypot(this.level.width, this.level.depth) + 2.8
       return Math.max(0.001, Math.min(w / span, h / (span * Math.sin(pitch) + 4.8 * Math.cos(pitch) + 0.8)))
     }
-    const W = [12.66, 26.48, 31.9][this.chapter]
-    const H = [10.03, 18.05, 21.5][this.chapter]
+    const W = [12.66, 29.45, 34.8][this.chapter]
+    const H = [10.03, 19.95, 23.4][this.chapter]
     const rise = Math.max(0, Math.sin(pitch) - Math.sin(this.initialPitch))
     return Math.max(0.001, Math.min(w / W, h / (H + W * rise * 0.85)))
   }
@@ -215,6 +216,21 @@ export class OfficeCamera {
     a.top = (h / 2 + y) / this.scale
     a.bottom = (-h / 2 + y) / this.scale
     a.updateProjectionMatrix()
+  }
+  // Przekrój dotyczy tylko ścian działowych w widoku gracza. Zwykła
+  // płaszczyzna near przecięłaby też pracownika w drodze do umywalki.
+  reveal(mirror: T.Object3D | null) {
+    if (!mirror || this.overhead) {
+      this.cutaway = null
+      return
+    }
+    const [plane] = (this.cutaway ??= [new T.Plane()])
+    const center = mirror.getWorldPosition(new T.Vector3())
+    // Pionowy przekrój zachowuje całą wysokość widocznych odcinków.
+    const forward = this.view.getWorldDirection(plane.normal)
+    forward.y = 0
+    plane.setFromNormalAndCoplanarPoint(forward.normalize(), center)
+    plane.constant += 2.1
   }
   project(world: T.Vector3) {
     const p = world.clone().project(this.view)
