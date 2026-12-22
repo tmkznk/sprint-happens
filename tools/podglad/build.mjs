@@ -1,6 +1,6 @@
 import { createRequire } from "node:module"
 import { build } from "esbuild"
-import { readFileSync, writeFileSync, readdirSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 const folder = dirname(fileURLToPath(import.meta.url))
@@ -30,37 +30,31 @@ const symbols = Object.fromEntries(
     drill: "Drill",
     clock: "Clock3",
     kanban: "Columns3",
-    monitor: "Monitor",
+    toilet: "Toilet",
     night: "Sunset",
   }).map(([k, name]) => [k, renderToStaticMarkup(createElement(icons[name], { "aria-hidden": true }))]),
 )
 const data = (type, file) => "data:" + type + ";base64," + readFileSync(file).toString("base64")
-const font = () => {
-  const files = readdirSync(resolve(game, "dist/assets"))
-  return ["nunito", "baloo-2"]
+const font = () =>
+  ["nunito", "baloo-2"]
     .map((n) =>
       ["latin", "latin-ext"]
         .map((v) => {
           const url = data(
             "font/woff2",
-            resolve(
-              game,
-              "dist/assets",
-              files.find((f) => f.startsWith(n + "-" + v + "-wght-normal-") && f.endsWith(".woff2")),
-            ),
+            mod.resolve(`@fontsource-variable/${n}/files/${n}-${v}-wght-normal.woff2`),
           )
           return `@font-face{font-family:"${n}";font-weight:300 900;src:url("${url}") format("woff2");${v === "latin-ext" ? "unicode-range:U+0100-024F;" : ""}}`
         })
         .join(""),
     )
     .join("")
-}
-export async function make(kind, out) {
-  const portable = dirname(out) === resolve(game, "portable")
+
+export async function renderTour(portable = false) {
   const bundle = await build({
-    entryPoints: [src(kind + ".js")],
+    entryPoints: [src("viewer.js")],
     bundle: true,
-    define: { ICONS: JSON.stringify(symbols), PORTABLE_TOUR: JSON.stringify(portable) },
+    define: { ICONS: JSON.stringify(symbols) },
     format: "iife",
     write: false,
     target: "es2022",
@@ -71,8 +65,9 @@ export async function make(kind, out) {
   })
   const license = readFileSync(resolve(game, "LICENCJE.txt"), "utf8")
   const script = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")
-  const html = readFileSync(src(kind + ".html"), "utf8")
-    .replace("../Sprint%20Happens!.html", portable ? "Sprint%20Happens!.html" : "../Sprint%20Happens!.html")
+  return readFileSync(src("viewer.html"), "utf8")
+    .replace(/\s*<script id="source-entry">[\s\S]*?<\/script>/, "")
+    .replace("GAME_URL", portable ? "Sprint%20Happens!.html" : "../")
     .replace("/*FONT*/", font())
     .replace(
       "</head>",
@@ -82,8 +77,14 @@ export async function make(kind, out) {
         "</script></head>",
     )
     .replaceAll("ICON_URI", data("image/svg+xml", resolve(game, "public/icon.svg")))
+    .replace("SPEED_LINES_URI", data("image/svg+xml", resolve(game, "src/ui/speed-lines.svg")))
     .replace("<!--APP-->", () => "<script>" + script + "</script>")
+}
+
+if (process.argv[2] === "viewer") {
+  const out = resolve(process.argv[3] || "Biura-3D.html")
+  const html = await renderTour(true)
+  mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, html)
   console.log(out + " · " + (Buffer.byteLength(html) / 1024 / 1024).toFixed(2) + " MiB")
 }
-if (process.argv[2] === "viewer") await make("viewer", resolve(process.argv[3] || "Biura-3D.html"))

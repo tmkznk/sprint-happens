@@ -4,6 +4,7 @@ import { finale, stories } from "../data/copy"
 import { relocate } from "../engine"
 import { Daily } from "./Management"
 import { Modal } from "./Modal"
+import { TourLink } from "./System"
 import { useUI } from "./state"
 
 import { pictures } from "../data/labels"
@@ -38,6 +39,7 @@ export function StoryDialog() {
       <div className="story-art">
         <img src={pictures[page]} alt={locations[page]} />
         <span>{s.stage}</span>
+        {page === 0 && <TourLink compact />}
       </div>
       <div className="story-text">
         <div className="eyebrow">{s.subtitle}</div>

@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#123546" />
     <title>Sprint Happens! • Wycieczka po biurach 3D</title>
+    <meta
+      name="description"
+      content="Zwiedź garaż Janusza, małe biuro i siedzibę JanuszSoftu w 3D. Obracaj kamerę, zmieniaj porę dnia i zobacz zespół w ruchu."
+    />
+    <link rel="canonical" href="https://sprint-happens.fun/biura/" />
+    <meta property="og:title" content="Sprint Happens! • Wycieczka po biurach 3D" />
+    <meta property="og:url" content="https://sprint-happens.fun/biura/" />
+    <meta property="og:image" content="https://sprint-happens.fun/biuro.jpg" />
+    <script id="source-entry">
+      // Po otwarciu szablonu przejdź do wycieczki z osadzoną sceną i fontami.
+      const tour = location.protocol === "file:" ? "../../portable/Biura-3D.html" : "../../biura/"
+      location.replace(tour + location.search + location.hash)
+    </script>
     <link rel="icon" href="ICON_URI" />
     <style>
       /*FONT*/
@@ -163,11 +176,23 @@
         border-radius: 14px;
       }
       .brand strong {
+        position: relative;
+        margin-left: 0.55em;
         font:
-          800 25px/0.79 "baloo-2",
+          800 25px/0.84 "baloo-2",
           sans-serif;
-        letter-spacing: -0.7px;
-        transform: skew(-6deg);
+        letter-spacing: -0.035em;
+        transform: skewX(-5deg);
+      }
+      .brand strong::before {
+        content: "";
+        position: absolute;
+        left: -0.75em;
+        top: -0.045em;
+        width: 2.38em;
+        height: 0.5em;
+        background: currentColor;
+        mask: url("SPEED_LINES_URI") center / contain no-repeat;
       }
       .brand span {
         display: block;
@@ -736,7 +761,7 @@
           aria-label="Ukryj sterowanie"
           data-icon="hide"
         ></button>
-        <a class="start" href="../Sprint%20Happens!.html">Zagraj <span data-icon="arrow"></span></a>
+        <a class="start" href="GAME_URL">Zagraj <span data-icon="arrow"></span></a>
       </div>
     </header>
     <div id="view" class="floater hud" aria-label="Ustawienie kamery">

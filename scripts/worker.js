@@ -72,7 +72,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || !request.url.startsWith(base)) return
   const url = new URL(request.url)
   url.search = ""
-  if (url.href === base) url.pathname += "index.html"
+  if (url.pathname.endsWith("/")) url.pathname += "index.html"
   event.respondWith(
     (async () => {
       try {

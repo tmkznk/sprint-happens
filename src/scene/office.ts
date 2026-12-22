@@ -39,6 +39,7 @@ export interface FrameInfo {
 }
 export interface SceneUI {
   showFacades?: boolean
+  autoRevealMirrors?: boolean
   photo?: boolean
   orbit?: boolean
   overheadChanged?: (on: boolean) => void
@@ -211,16 +212,18 @@ export class Office {
     this.portrait = null
     this.dirty = true
   }
+  private mirrorInFrame(mirror: Mirror, span: number) {
+    const { width, height, scale } = this.view
+    if (scale * span < Math.min(width, height)) return false
+    const { x, y } = this.view.project(mirror.getWorldPosition(new T.Vector3()))
+    if (x < 0 || x > width || y < 0 || y > height) return false
+    const normal = mirror.getWorldDirection(new T.Vector3())
+    return normal.dot(this.view.view.getWorldDirection(new T.Vector3())) < -0.001
+  }
   private adjust = () => {
-    if (this.inspecting) {
-      const { x, y } = this.view.project(this.inspecting.getWorldPosition(new T.Vector3()))
-      const { width, height, scale } = this.view
-      const normal = this.inspecting.getWorldDirection(new T.Vector3())
-      const facing = normal.dot(this.view.view.getWorldDirection(new T.Vector3())) < -0.001
-      if (facing && x >= 0 && x <= width && y >= 0 && y <= height && scale * 5 >= Math.min(width, height)) {
-        this.dirty = true
-        return
-      }
+    if (this.inspecting && this.mirrorInFrame(this.inspecting, 5)) {
+      this.dirty = true
+      return
     }
     this.manual()
   }
@@ -668,7 +671,10 @@ export class Office {
       this.topDown = this.view.overhead
       ui.overheadChanged?.(this.topDown)
     }
-    this.view.reveal(this.inspecting)
+    // W wycieczce ten sam przekrój działa także podczas śledzenia osoby
+    // i po powrocie z rzutu z góry. Przy oddaleniu wracają pełne ścianki.
+    const mirror = ui.autoRevealMirrors ? this.room.mirrors.find((m) => this.mirrorInFrame(m, 7)) : null
+    this.view.reveal(this.inspecting ?? mirror ?? null)
     const walls = this.room.updateView(this.view.azimuth, this.view.pitch, this.view.cutaway)
     if (ui.showFacades) for (const side of walls) side.opacity = 1
     this.walls = walls

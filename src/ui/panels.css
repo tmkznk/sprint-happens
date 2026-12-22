@@ -428,6 +428,12 @@
   border-radius: 13px;
   min-height: 49px;
 }
+a.jump {
+  align-items: center;
+  text-decoration: none;
+  font-weight: 850;
+  line-height: 1.2;
+}
 .jump > span {
   flex: 1;
 }

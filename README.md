@@ -2,7 +2,7 @@
 
 **Małe biuro. Wielkie ambicje!** Prowadzisz JanuszSoft od pierwszego zlecenia w garażu do przeprowadzki i pierwszego sprintu w nowej siedzibie. Gra jest po polsku, wymaga przeglądarki z obsługą WebGL 2 i zapisuje kampanię na urządzeniu.
 
-[Zagraj na sprint-happens.fun](https://sprint-happens.fun/)
+[Zagraj na sprint-happens.fun](https://sprint-happens.fun/) · [Zwiedź biura w 3D](https://sprint-happens.fun/biura/)
 
 Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gałąź `classic`](https://github.com/tmkznk/sprint-happens/tree/classic) zachowuje ostatnie wydanie w Phaserze wraz z historią projektu do [commitu `6895028`](https://github.com/tmkznk/sprint-happens/commit/68950282736d7daf443e0b22e50bfaac7c3ac29c). Obie wersje mają osobne zapisy. Po przejściu na wersję 3D gracz zaczyna nową kampanię.
 
@@ -36,7 +36,9 @@ Pola **Działka** i **Budynek** u góry przybornika zmieniają odpowiednio wymia
 
 ## Kamera 3D
 
-Po `npm run portable` otwórz `portable/Biura-3D.html`, aby od razu obejrzeć garaż, małe i duże biuro. To osobny plik z tą samą sceną 3D i przykładowymi sytuacjami z gry. Nie otwiera bazy zapisów. Suwak pozwala wypróbować światło od 9.00 do 17.00. Przyciski pod sceną prowadzą do zespołu, warsztatu, ekspresu i sali spotkań.
+[Wycieczkę po biurach 3D](https://sprint-happens.fun/biura/) otworzysz też z prologu przyciskiem **Zwiedź biura 3D** lub w trakcie gry przez **Ustawienia → Wycieczka po biurach 3D**. Po pobraniu pakietu gry wycieczka działa offline. W wersji przenośnej otwórz `portable/Biura-3D.html`. Podgląd korzysta z przykładowych scen i nie otwiera bazy zapisów. Suwak zmienia światło od 9.00 do 17.00.
+
+Wybierz **Duże biuro → Toaleta** lub otwórz [ujęcie toalety](https://sprint-happens.fun/biura/#toaleta). Janusz wstaje z WC, podchodzi do umywalki, myje ręce i wraca na WC. Animacja powtarza się do wstrzymania. Przy włączonym ograniczeniu ruchu uruchom ją przyciskiem odtwarzania.
 
 W garażu „Całość” pokazuje początek prologu z jednym biurkiem Janusza. Wybierz „Zespół”, żeby zobaczyć Pawła przy drugim biurku w przeciwległym narożniku. Możesz też otworzyć stanowisko Janusza w rzucie z góry (`Biura-3D.html#biurko`) i użyć przycisku z kratką lub klawisza `T`, aby spojrzeć na nie z boku.
 
@@ -95,7 +97,7 @@ npm run portable
 npm run preview -- --port 5183 --strictPort
 ```
 
-Jeśli pod tym portem już działa gra, użyj istniejącego podglądu albo wybierz inny port dla osobnej partii. Pełny pakiet produkcyjny powstaje w `dist/`. Katalog `portable/` zawiera samodzielną grę `Sprint Happens!.html`, podgląd `Biura-3D.html` i edytor `Edytor-biur.html`. Zachowaj grę obok podglądu, aby działał przycisk przejścia z podglądu do gry. Samo `npm run build` tworzy pakiet PWA, ikony, licencje i listę zasobów offline. Po tym kroku `npm run tour` odbudowuje sam podgląd.
+Jeśli pod tym portem już działa gra, użyj istniejącego podglądu albo wybierz inny port dla osobnej partii. Wycieczka jest dostępna pod ścieżką `/biura/` w obu trybach. Polecenie `npm run build` tworzy w `dist/` pakiet PWA z wycieczką (`biura/index.html`), ikonami, licencjami i listą zasobów offline. Katalog `portable/` zawiera samodzielną grę `Sprint Happens!.html`, podgląd `Biura-3D.html` i edytor `Edytor-biur.html`. Zachowaj grę obok podglądu, aby działały przejścia w obie strony. Polecenie `npm run tour` odbudowuje sam przenośny podgląd.
 
 ### Publikacja
 

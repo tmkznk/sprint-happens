@@ -4,9 +4,11 @@ import {
   DraftingCompass,
   ArrowRight,
   BookOpenCheck,
+  ChevronRight,
   Download,
   HardDrive,
   RefreshCw,
+  Rotate3D,
   RotateCcw,
   SkipForward,
   WifiOff,
@@ -14,6 +16,32 @@ import {
 import type { Campaign } from "../platform/campaign"
 import { Jump, Logo } from "./atoms"
 import { useUI } from "./state"
+
+export function TourLink({ compact = false }: { compact?: boolean }) {
+  const { app, campaign, offline, toast } = useUI()
+  const url = offline.status === "file" ? "./Biura-3D.html" : "./biura/"
+  const separate = app.memory || app.error
+  return (
+    <a
+      className={compact ? "story-tour" : "jump"}
+      href={url}
+      target={separate ? "_blank" : undefined}
+      rel="noopener"
+      onClick={async (event) => {
+        campaign.runtime.pause()
+        if (separate || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        if (await campaign.save()) location.assign(url)
+        else
+          toast("Nie udało się zapisać gry. Kliknij ponownie, żeby otworzyć wycieczkę w nowej karcie.", true)
+      }}
+    >
+      <Rotate3D />
+      <span>{compact ? "Zwiedź biura 3D" : "Wycieczka po biurach 3D"}</span>
+      {!compact && <ChevronRight size={17} />}
+    </a>
+  )
+}
 
 export function StartScreen({ campaign }: { campaign: Campaign }) {
   const state = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
@@ -192,6 +220,7 @@ export function System() {
           </button>
         )}
       </div>
+      <TourLink />
       <Jump
         icon={<DraftingCompass />}
         onClick={() => {

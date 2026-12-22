@@ -27,3 +27,14 @@ test("Bez WebGL 2 gra wyjaśnia wymagania i pozwala ponowić próbę", async ({ 
   await expect(page.locator("canvas")).toHaveCount(0)
   await assertFits(page)
 })
+
+test("Wycieczka bez WebGL 2 podaje poprawny adres gry", async ({ page }) => {
+  await page.goto("./biura/#toaleta")
+  const error = page.locator("#status")
+  await expect(error).toBeVisible()
+  await expect(error).toContainText("WebGL 2")
+  await expect(error.getByRole("link", { name: "Otwórz grę" })).toHaveAttribute(
+    "href",
+    new URL("../", page.url()).href,
+  )
+})

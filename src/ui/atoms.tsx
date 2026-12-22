@@ -3,24 +3,12 @@ import { ChevronRight, Coffee, LockKeyhole, X } from "lucide-react"
 import { people } from "../data/copy"
 import { coffeeURL, shirt } from "../data/labels"
 import type { Person } from "../engine/types"
+import mug from "./mug.svg?inline"
 
 export function Logo() {
   return (
     <div className="logo" role="img" aria-label="Sprint Happens!">
-      <svg viewBox="0 0 64 63" aria-hidden="true">
-        <path
-          d="M17 16q-5-4 0-9m12 8q-5-5 0-11m11 12q-5-4 0-9"
-          fill="none"
-          stroke="#fefff9"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        <path d="M43 25h8q10 0 7 11T42 46" fill="none" stroke="#f99b32" strokeWidth="7" />
-        <path d="M6 22h42v16q0 17-17 17H23Q6 55 6 38Z" fill="#ffb632" />
-        <path d="M8 24h34q0 25-16 25Q10 49 8 38Z" fill="#ffda59" />
-        <path d="M6 21h42M9 57h35" stroke="#ffefae" strokeWidth="4" strokeLinecap="round" />
-        <path d="M24 26h11l-7 10h8L21 51l4-12h-8Z" fill="#123545" />
-      </svg>
+      <img src={mug} alt="" draggable={false} />
       <div>
         <b>Sprint</b>
         <strong>Happens!</strong>

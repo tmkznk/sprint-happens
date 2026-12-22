@@ -14,7 +14,7 @@ every("[data-icon]", (el) => icon(el, el.dataset.icon))
 const words = [
   ["Zespół", "Narzędzia", "team", "drill"],
   ["Zespół", "Przerwa", "team", "coffee"],
-  ["Planowanie", "Stanowiska", "kanban", "monitor"],
+  ["Planowanie", "Toaleta", "kanban", "toilet"],
 ]
 const frames = [
   [
@@ -30,7 +30,7 @@ const frames = [
   [
     [45, 37],
     [34, 25, 11.38, 1.228, 2.646, 159],
-    [-21, 26, 10.037, 1.093, 10.365, 118],
+    [-34, 33, 21.88, 1.3, 1.19, 161, 804],
   ],
 ]
 const narrow = [
@@ -47,7 +47,7 @@ const narrow = [
   [
     [45, 37],
     [35, 25, 11.439, 1.127, 2.847, 121],
-    [-22, 31, 9.694, 1.318, 10.635, 118],
+    [-34, 34, 21.9, 1.33, 1.24, 145],
   ],
 ]
 
@@ -61,13 +61,16 @@ let startMove = false
 const surface = stage(get("#host"), {
   orbit: true,
   photo: true,
+  autoRevealMirrors: true,
   overheadChanged: updateCameraButtons,
   tap: (hit) => {
     if (quiet()) {
       setClean(false)
       return
     }
-    if (hit && "person" in hit) surface.office.focus(hit.person)
+    if (hit && "bathroom" in hit && room === 2) return show(2, 2)
+    if (hit && "mirror" in hit) surface.office.showMirror(hit.mirror)
+    else if (hit && "person" in hit) surface.office.focus(hit.person)
     else if (hit && "item" in hit) {
       const f = surface.frame.game.furniture.find((j) => j.id === hit.item)
       if (f) surface.office.showItem(f)
@@ -189,6 +192,7 @@ function show(m, n) {
     office.zoom(scale / view.scale)
   } else {
     surface.shotAt(specs[room][n], true)
+    if (room === 2 && n === 2 && innerHeight <= 500) surface.view.magnify(0.9)
     if (n === 0 && innerHeight <= 500) surface.view.magnify(0.831)
     else if (n === 0 && surface.view.width >= 580) surface.view.magnify(0.892)
   }
@@ -201,10 +205,8 @@ function fallback() {
   popup.innerHTML =
     '<img alt="" src="' +
     get(".brand img").src +
-    '"><h1>Podgląd 3D potrzebuje WebGL 2</h1><p>Otwórz go w przeglądarce z włączonym przyspieszeniem grafiki.</p>' +
-    (PORTABLE_TOUR
-      ? '<a href="Sprint%20Happens!.html">Otwórz grę</a>'
-      : '<a href="index.html">Przejdź do galerii</a>')
+    '"><h1>Podgląd 3D potrzebuje WebGL 2</h1><p>Otwórz go w przeglądarce z włączonym przyspieszeniem grafiki.</p><a>Otwórz grę</a>'
+  popup.querySelector("a").href = get(".start").href
   popup.hidden = false
 }
 every(
@@ -324,10 +326,17 @@ function play(now) {
   }
   requestAnimationFrame(play)
 }
-try {
+function openAddress() {
   const index = Number(location.hash.at(1)) - 1
   if (location.hash === "#biurko") show(0, 3)
-  else show([0, 1, 2].includes(index) ? index : 0, 0)
+  else if (location.hash === "#toaleta") {
+    interact()
+    show(2, 2)
+  } else show([0, 1, 2].includes(index) ? index : 0, 0)
+}
+try {
+  openAddress()
+  window.addEventListener("hashchange", openAddress)
   timeOfDay()
   pauseMode(stopped)
   requestAnimationFrame(play)

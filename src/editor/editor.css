@@ -54,7 +54,7 @@
 .studio-brand .logo {
   font-size: 23px;
 }
-.studio-brand .logo svg {
+.studio-brand .logo img {
   width: 43px;
   height: 44px;
 }
@@ -1340,7 +1340,7 @@
   .studio-foot {
     height: calc(30px + var(--padB));
   }
-  .studio-brand .logo svg {
+  .studio-brand .logo img {
     height: 34px;
   }
   .tools-row {

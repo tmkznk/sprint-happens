@@ -397,20 +397,38 @@ hr {
   align-items: center;
   gap: 6px;
   text-align: left;
-  font: 800 28px/0.71 var(--heading);
-  letter-spacing: -1.4px;
+  font: 800 28px/0.84 var(--heading);
+  letter-spacing: -0.035em;
   color: #fff9e8;
-  transform: rotate(-2.6deg) skew(-6deg);
   text-shadow: 0 2px #081c2e;
 }
-.logo svg {
+.logo img {
+  flex-shrink: 0;
+  object-fit: contain;
   width: 54px;
   height: 54px;
+}
+.logo > div {
+  transform: skewX(-5deg);
 }
 .logo strong,
 .logo b {
   display: block;
   font-weight: 800;
+}
+.logo b {
+  position: relative;
+}
+/* Smugi przy S i kropce nad i skalują się razem z literami. */
+.logo b::before {
+  content: "";
+  position: absolute;
+  left: -0.75em;
+  top: -0.045em;
+  width: 2.38em;
+  height: 0.5em;
+  background: currentColor;
+  mask: url("./speed-lines.svg") center / contain no-repeat;
 }
 .logo strong {
   color: #ffcd47;

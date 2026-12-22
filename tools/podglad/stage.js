@@ -1,5 +1,7 @@
 import { Office } from "game/src/scene/office"
 import { advance, newGame } from "game/src/engine/index"
+import { B } from "game/src/data/balance"
+import { bathroomLoop } from "./bathroom"
 import images from "./moments.json"
 
 export function stage(host, controls) {
@@ -9,12 +11,15 @@ export function stage(host, controls) {
     shot = -1
   let seconds = 0,
     lastTick = 0,
-    session
+    session,
+    loop
   const get = () => frame
   const ui = { floor: null, selected: null, item: null, placement: null, setPosition: () => {}, ...controls }
   function load(m) {
     if (m === shot) return
     session = m === "start" ? newGame(21, 0) : images[m]
+    loop = m === 2 ? bathroomLoop(session.game) : null
+    if (loop) session = { ...session, game: loop.game }
     lastTick = 0
     seconds = 0
     const same = session.game.chapter === frame?.game.chapter
@@ -40,13 +45,15 @@ export function stage(host, controls) {
   }
   function animate(dt, day, play = false) {
     seconds += dt
-    const ticks = seconds * 10
-    if (play && Math.floor(ticks) > lastTick) {
-      session = advance(session, Math.floor(ticks) - lastTick)
-      lastTick = Math.floor(ticks)
+    const ticks = (seconds * 1000) / B.stepMs
+    const count = Math.floor(ticks) - lastTick
+    if (count > 0 && (loop || play)) {
+      if (loop) for (let i = 0; i < count; i++) loop.step()
+      else session = advance(session, count)
+      lastTick += count
     }
     frame.time = seconds
-    frame.fraction = play ? ticks - lastTick : 0
+    frame.fraction = loop || play ? ticks - lastTick : 0
     frame.game = day === null ? session.game : { ...session.game, tick: day }
     office.invalidate()
   }

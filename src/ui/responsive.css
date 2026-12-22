@@ -134,9 +134,8 @@
   .logo {
     font-size: 22px;
     gap: 4px;
-    letter-spacing: -0.92px;
   }
-  .logo svg {
+  .logo img {
     width: 38px;
     height: 38px;
   }
@@ -451,7 +450,7 @@
   .logo {
     font-size: 20px;
   }
-  .logo svg {
+  .logo img {
     width: 35px;
     height: 35px;
   }
@@ -525,7 +524,8 @@
   }
 }
 @media (max-width: 420px) {
-  .top[data-balance="long"] .logo svg {
+  .top[data-balance="long"] .logo img,
+  .top[data-balance="long"] .logo b::before {
     display: none;
   }
   .top > .grow {
@@ -566,7 +566,7 @@
   .logo {
     font-size: 18px;
   }
-  .logo svg {
+  .logo img {
     width: 29px;
     height: 29px;
   }
