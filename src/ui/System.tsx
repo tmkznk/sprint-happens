@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from "react"
 import {
   AlertTriangle,
+  DraftingCompass,
   ArrowRight,
   BookOpenCheck,
   Download,
@@ -85,7 +86,8 @@ export function StartScreen({ campaign }: { campaign: Campaign }) {
   )
 }
 export function SaveAlert() {
-  const { app, open } = useUI()
+  const { app, open, campaign } = useUI()
+  if (campaign.exitTest) return null
   if (!app.error && !app.memory) return null
   return (
     <button className="storage-alert" role="alert" onClick={() => open("settings")}>
@@ -96,6 +98,15 @@ export function SaveAlert() {
 }
 export function System() {
   const { app, offline, campaign, confirm, restart, toast, g } = useUI()
+  if (campaign.exitTest)
+    return (
+      <>
+        <p>Trwa test poziomu „{g.level?.name}”. Zmiany w trakcie gry nie wpłyną na projekt ani kampanię.</p>
+        <Jump icon={<DraftingCompass />} onClick={campaign.exitTest}>
+          Wróć do edytora
+        </Jump>
+      </>
+    )
   const status = {
     checking: "Pobieranie plików…",
     dev: "Tryb deweloperski",
@@ -181,6 +192,14 @@ export function System() {
           </button>
         )}
       </div>
+      <Jump
+        icon={<DraftingCompass />}
+        onClick={() => {
+          location.hash = "edytor"
+        }}
+      >
+        Edytor biur
+      </Jump>
       <Jump icon={<RotateCcw />} onClick={() => restart(1)}>
         Nowa gra
       </Jump>

@@ -16,6 +16,7 @@ import { taskLighting } from "./practicals"
 import { model, alignModel, updateChairs } from "./props"
 import type { ChairStep } from "./seat"
 import { buildLocation, type Location } from "./rooms"
+import { buildLevel } from "./level"
 import { updateDoors } from "./doors"
 
 export type Hit = { person: number } | { item: number } | { cell: number } | { board: true } | null
@@ -26,6 +27,7 @@ export interface FrameInfo {
   playing: boolean
 }
 export interface SceneUI {
+  showFacades?: boolean
   photo?: boolean
   orbit?: boolean
   overheadChanged?: (on: boolean) => void
@@ -125,12 +127,13 @@ export class Office {
     private read: () => FrameInfo,
     private ui: () => SceneUI,
   ) {
-    this.view = new OfficeCamera(chapter)
+    const { level } = read().game
+    this.view = new OfficeCamera(chapter, level)
     this.renderer = rendererFor(canvas)
     this.finish = new Finish(this.renderer)
-    this.room = buildLocation(chapter)
+    this.room = level ? buildLevel(level) : buildLocation(chapter)
     this.scene.add(this.room.root, this.cue)
-    this.key = illuminate(this.scene, chapter)
+    this.key = illuminate(this.scene, chapter, level)
     this.stop = gestures(canvas, this.view, {
       change: this.manual,
       orbitMode: () => !!this.ui().orbit,
@@ -349,7 +352,7 @@ export class Office {
         this.scene.add(doll.root)
       }
     if (g.furniture === this.current?.furniture) return
-    taskLighting(g.furniture)
+    taskLighting(g.furniture, g.level ? Math.max(25, g.level.width + 4, g.level.depth + 4) : 25)
     for (const [id, f] of this.items)
       if (!g.furniture.includes(f.source)) {
         disposeObject(f.model)
@@ -419,7 +422,7 @@ export class Office {
   private ambience() {
     if (!this.frame) return
     const v = this.view
-    const [w, d] = offices[v.chapter].size
+    const [w, d] = v.level ? [v.level.width, v.level.depth] : offices[v.chapter].size
     const sin = Math.sin(v.azimuth),
       cos = Math.cos(v.azimuth)
     const floor = v.project(new T.Vector3((w - 1) / 2, -1.03, (d - 1) / 2))
@@ -503,6 +506,7 @@ export class Office {
       this.portrait !== null ||
       this.currentUI?.floor !== ui.floor ||
       this.currentUI?.selected !== ui.selected ||
+      this.currentUI?.showFacades !== ui.showFacades ||
       this.currentUI?.item !== ui.item ||
       this.currentUI?.placement !== ui.placement ||
       this.current?.furniture !== g.furniture ||
@@ -559,6 +563,7 @@ export class Office {
       ui.overheadChanged?.(this.topDown)
     }
     const walls = this.room.updateView(this.view.azimuth, this.view.pitch)
+    if (ui.showFacades) for (const side of walls) side.opacity = 1
     this.ambience()
     this.labels()
     this.finish.render(this.scene, this.view, walls, !!ui.photo && !ui.placement)

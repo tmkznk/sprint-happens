@@ -1,7 +1,7 @@
 import * as T from "three"
 import { accessoryMap } from "./contact"
 import { station, conferenceTop } from "./seat"
-import { fixtures, localLightShader } from "./practicals"
+import { fixtures, fixtureSpan, localLightShader } from "./practicals"
 
 /** Wszystkie wykończenia da się połączyć w jeden bufor, również po obrocie mebla.
  * Ostatnia współrzędna materiału jest stała na całym trójkącie. */
@@ -233,6 +233,7 @@ export function surfaceMaterial(mapped?: T.Texture) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       fixtures: { value: fixtures },
+      fixtureSpan,
       contactMap: { value: accessoryMap() },
       patina: { value: grain() },
       sunVector: climate.sun,
@@ -244,7 +245,13 @@ export function surfaceMaterial(mapped?: T.Texture) {
       varyings +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n vPlace=(modelMatrix*vec4(position,1.)).xyz;\n vSurface=" +
+        `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vPlace=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+          #else
+            vPlace=(modelMatrix*vec4(position,1.)).xyz;
+          #endif
+          vSurface=` +
           (mapped ? "vec3(vPlace.xz,18.)" : "surface") +
           ";",
       )

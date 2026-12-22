@@ -1,6 +1,7 @@
 import * as T from "three"
 import { offices } from "../data/balance"
 import type { Chapter } from "../engine/types"
+import type { Level } from "../engine/level"
 import { climate } from "./surfaces"
 import { wallLayers } from "./glazing"
 
@@ -23,8 +24,8 @@ export function rendererFor(canvas: HTMLCanvasElement) {
   renderer.shadowMap.type = T.PCFShadowMap
   return renderer
 }
-export function illuminate(scene: T.Scene, chapter: Chapter) {
-  const [w, d] = offices[chapter].size
+export function illuminate(scene: T.Scene, chapter: Chapter, level?: Level) {
+  const [w, d] = level ? [level.width, level.depth] : offices[chapter].size
   const soft = new T.HemisphereLight(0xfffaff, 0xffc48e, 1.43)
   const key = new T.DirectionalLight(0xffefd7, 2.38)
   const sky = new T.DirectionalLight(0xc9e6ff, 0.82)
@@ -32,15 +33,15 @@ export function illuminate(scene: T.Scene, chapter: Chapter) {
   sky.position.set(-5.3, 4.2, 2.7)
   fill.position.set(6, 4.2, 6)
   key.target.position.set(w / 2 - 0.6, 1, d / 2)
-  const span = [6.65, 13.2, 16.9][chapter]
-  key.shadow.camera = new T.OrthographicCamera(-span, span, span, -span, 0.2, 65)
+  const span = level ? Math.hypot(w, d) / 2 + 3 : [6.65, 13.2, 16.9][chapter]
+  key.shadow.camera = new T.OrthographicCamera(-span, span, span, -span, 0.2, Math.max(65, span * 2 + 5))
   key.shadow.bias = -0.00015
   key.shadow.normalBias = chapter ? 0.018 : 0.009
   const pixels = window.innerWidth < 650 ? 1536 : 2048
   key.shadow.mapSize.set(pixels, pixels)
   key.shadow.radius = chapter ? 1.69 : 2.33
   key.castShadow = true
-  key.userData.climate = { chapter, soft, sky, fill }
+  key.userData.climate = { chapter: level ? 1 : chapter, soft, sky, fill, distance: Math.max(29, span + 1) }
   for (const light of [soft, key, sky, fill]) for (const layer of wallLayers) light.layers.enable(layer)
   scene.add(soft, key, key.target, sky, fill)
   daylight(key, 0.25)
@@ -67,5 +68,5 @@ export function daylight(key: T.DirectionalLight, progress: number) {
   fill.color.lerpColors(fillLight, lampLight, dusk)
   fill.intensity = 1.03 - 0.1 * high - 0.035 * dusk
   const dir = climate.sun.value.set(0.82 - 1.42 * progress, 0.92 + 0.43 * high - 0.41 * dusk, -1).normalize()
-  key.position.copy(key.target.position).addScaledVector(dir, 29)
+  key.position.copy(key.target.position).addScaledVector(dir, key.userData.climate.distance)
 }

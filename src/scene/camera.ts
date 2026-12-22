@@ -1,5 +1,6 @@
 import * as T from "three"
 import { offices } from "../data/balance"
+import type { Level } from "../engine/level"
 import type { Chapter } from "../engine/types"
 
 const rad = Math.PI / 180
@@ -37,14 +38,18 @@ export class OfficeCamera {
   // Wymiary płótna i początek wolnego kadru w pikselach CSS.
   // Współrzędne gestów, etykiet i środka obrotu pozostają lokalne dla kadru.
   viewport = { width: 1, height: 1, x: 0, y: 0 }
-  constructor(readonly chapter: Chapter) {
-    const [w, d] = offices[chapter].size
+  constructor(
+    readonly chapter: Chapter,
+    readonly level?: Level,
+  ) {
+    const [w, d] = level ? [level.width, level.depth] : offices[chapter].size
     this.initialPitch = this.pitch = (chapter ? 37 : 34.8) * rad
     this.target = new T.Vector3(
       (w - 1) / 2 - (chapter ? 1.065 : 0),
       chapter ? 0.77 : 0.97,
       (d - 1) / 2 + (chapter ? 1.08 : 0.04),
     )
+    if (level) this.target.set((w - 1) / 2, 1.22, (d - 1) / 2)
     this.updatePose()
   }
   private updatePose() {
@@ -62,7 +67,7 @@ export class OfficeCamera {
     // nie ustawił wcześniej własnego kadru.
     const reflow =
       this.width === 1 || viewport.width !== this.viewport.width || viewport.height !== this.viewport.height
-    if (this.autoFrame && reflow && w > 1 && h > 1) {
+    if (!this.level && this.autoFrame && reflow && w > 1 && h > 1) {
       this.zoom = 1
       if (viewport.width < 540 && h > w * 0.85) this.zoom = [1.37, 1.335, 1.31][this.chapter]
       else if (viewport.height > h) this.zoom = this.chapter ? 1.075 : 1.05
@@ -183,6 +188,10 @@ export class OfficeCamera {
     this.shift(this.width / 2 - pos.x, this.height / 2 - pos.y)
   }
   private fit(w: number, h: number, pitch = this.pitch) {
+    if (this.level) {
+      const span = Math.hypot(this.level.width, this.level.depth) + 2.8
+      return Math.max(0.001, Math.min(w / span, h / (span * Math.sin(pitch) + 4.8 * Math.cos(pitch) + 0.8)))
+    }
     const W = [12.66, 26.48, 31.9][this.chapter]
     const H = [10.03, 18.05, 21.5][this.chapter]
     const rise = Math.max(0, Math.sin(pitch) - Math.sin(this.initialPitch))
@@ -193,7 +202,10 @@ export class OfficeCamera {
       w = this.width,
       h = this.height
     this.scale = this.fit(w, h) * this.zoom
-    const reach = [6.32, 13.4, 16.3][this.chapter] * this.scale
+    const reach =
+      (this.level
+        ? Math.hypot(this.level.width, this.level.depth) / 2 + 2.6
+        : [6.32, 13.4, 16.3][this.chapter]) * this.scale
     const maxX = Math.max(w * 0.22, reach - w * 0.155)
     const maxY = Math.max(h * 0.18, reach * Math.sin(this.pitch) + this.scale * 1.6 - h * 0.136)
     const x = (this.pan.x = T.MathUtils.clamp(this.pan.x, -maxX, maxX))

@@ -5,14 +5,15 @@ import { station } from "./seat"
 
 /** Na każdą komórkę mapy światła przypadają tylko dwa źródła. Koszt cieniowania
  * pojedynczego piksela nie rośnie przy dokupowaniu kolejnych biurek. */
+export const fixtureSpan = { value: 25 }
 const size = 160,
-  span = 25,
   origin = -3
 const pixels = new Float32Array(size * size * 4)
 export const fixtures = new T.DataTexture(pixels, size, size, T.RGBAFormat, T.FloatType)
 fixtures.magFilter = fixtures.minFilter = T.NearestFilter
 fixtures.generateMipmaps = false
-export function taskLighting(items: readonly Furniture[]) {
+export function taskLighting(items: readonly Furniture[], span = 25) {
+  fixtureSpan.value = span
   pixels.fill(-64)
   const plot = (x: number, z: number, channel: 0 | 2, angle?: number) => {
     const toIndex = (n: number) => Math.max(0, Math.min(size - 1, Math.floor(((n - origin) * size) / span)))
@@ -54,6 +55,7 @@ export function taskLighting(items: readonly Furniture[]) {
 
 export const localLightShader = /* glsl */ `
 uniform sampler2D fixtures;
+uniform float fixtureSpan;
 vec3 contribution(vec3 origin,vec3 p,vec3 n,vec3 eye,float gloss,float gleam,vec3 albedo,float strength){
   vec3 ray=origin-p;
   float fall=dot(ray,ray);
@@ -64,7 +66,7 @@ vec3 contribution(vec3 origin,vec3 p,vec3 n,vec3 eye,float gloss,float gleam,vec
   return (albedo*(diffuse+.077)+reflection)*reach*strength;
 }
 vec3 localLights(vec3 p,vec3 n,vec3 eye,float gloss,float gleam,vec3 albedo) {
-  vec4 positions=texture2D(fixtures,(p.xz+3.)/25.);
+  vec4 positions=texture2D(fixtures,(p.xz+3.)/fixtureSpan);
   vec3 result=vec3(0.);
   if(positions.x>-20.){
     vec3 lamp=vec3(positions.x,1.465,positions.y);

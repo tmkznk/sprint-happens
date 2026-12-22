@@ -1,5 +1,6 @@
 import * as T from "three"
 import { offices } from "../data/balance"
+import { floorStrips, type Level, type Strip } from "../engine/level"
 import type { Chapter } from "../engine/types"
 import { doorWidth } from "./doors"
 import {
@@ -51,12 +52,11 @@ function terraceFloor(chapter: 1 | 2): FloorArea[] {
   ]
 }
 
-export function flooring(p: T.Group, { x, z, w, d }: FloorArea, style: Floor, entrance = false) {
+function drawFloor({ x, z, w, d }: FloorArea, style: Floor, px: number, entrance: boolean) {
   const garage = style === "garage",
     deck = style === "deck"
   const wood = style === "oak" || style === "honey" || deck
-  const px = garage ? 152 : w > 10 ? 72 : 96
-  const tex = texture(w * px, d * px, (c) => {
+  return (c: CanvasRenderingContext2D) => {
     const W = w * px,
       H = d * px,
       palette = colors[style]
@@ -126,12 +126,82 @@ export function flooring(p: T.Group, { x, z, w, d }: FloorArea, style: Floor, en
     }
     if (!deck && z === 0) shadeEdge(0, px * 1.36)
     if (!deck && x === 0 && !entrance) shadeEdge(px * 1.36, 0)
-  })
+  }
+}
+export function flooring(p: T.Group, area: FloorArea, style: Floor, entrance = false) {
+  const { w, d } = area
+  const px = style === "garage" ? 152 : w > 10 ? 72 : 96
+  const tex = texture(w * px, d * px, drawFloor(area, style, px, entrance))
+  floorPanel(p, area, tex, style === "deck")
+}
+
+// Jedna geometria dla wnętrza i jedna dla podestu. Puste ćwiartki
+// pozostają otwarte na trawnik, również po wycięciu narożnika budynku.
+function stripMesh(p: T.Group, area: FloorArea, tex: T.Texture, deck: boolean, strips: Strip[]) {
+  const mesh = floorPanel(p, area, tex, deck)
+  const { w, d } = area
+  const positions: number[] = [],
+    uv: number[] = [],
+    index: number[] = []
+  for (const strip of strips) {
+    const x = strip.x - area.x,
+      z = strip.y - area.z
+    const base = positions.length / 3
+    for (const [u, v] of [
+      [x, z],
+      [x, z + 0.5],
+      [x + strip.width, z + 0.5],
+      [x + strip.width, z],
+    ]) {
+      positions.push(u - w / 2, d / 2 - v, 0)
+      uv.push(u / w, 1 - v / d)
+    }
+    index.push(base, base + 1, base + 2, base, base + 2, base + 3)
+  }
+  const geo = mesh.geometry
+  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3))
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2))
+  geo.deleteAttribute("normal")
+  geo.setIndex(index)
+  geo.computeVertexNormals()
+}
+export function levelFloor(p: T.Group, level: Level) {
+  const area = { x: 0, z: 0, w: level.width - 1, d: level.depth - 1 }
+  const px = 72
+  const bands = floorStrips(level)
+  const deck = bands.get("deck")
+  bands.delete("deck")
+  bands.delete("grass")
+  if (bands.size) {
+    const tex = texture(area.w * px, area.d * px, (c) => {
+      for (const [style, strips] of bands) {
+        if (style === "grass" || style === "deck") continue
+        c.save()
+        c.beginPath()
+        for (const { x, y, width } of strips) c.rect(x * px, y * px, width * px, px / 2)
+        c.clip()
+        drawFloor(area, style, px, true)(c)
+        c.restore()
+      }
+    })
+    stripMesh(p, area, tex, false, [...bands.values()].flat())
+  }
+  if (deck) {
+    const x = Math.min(...deck.map((s) => s.x)),
+      z = Math.min(...deck.map((s) => s.y))
+    const w = Math.max(...deck.map((s) => s.x + s.width)) - x,
+      d = Math.max(...deck.map((s) => s.y + 0.5)) - z
+    const bounds = { x, z, w, d }
+    stripMesh(p, bounds, texture(w * px, d * px, drawFloor(bounds, "deck", px, false)), true, deck)
+  }
+}
+function floorPanel(p: T.Group, { x, z, w, d }: FloorArea, tex: T.Texture, deck: boolean) {
   const floor = panel(p, tex, x + w / 2, 0.003, z + d / 2, w, d, true, true)
   floor.name = deck ? "terrace-floor" : "room-floor"
   floor.material.transparent = false
   floor.material.depthWrite = true
   floor.material.side = T.FrontSide
+  return floor
 }
 function grassPatch(p: T.Group, x: number, z: number, w: number, d: number, seed: number) {
   const vertices: number[] = [],
@@ -154,7 +224,7 @@ function grassPatch(p: T.Group, x: number, z: number, w: number, d: number, seed
   geo.computeVertexNormals()
   shape(p, geo, 0, -0.211, 0, turf(0x82a737))
 }
-function meadow(p: T.Group, w: number, d: number, chapter: Chapter) {
+export function meadow(p: T.Group, w: number, d: number, chapter: Chapter) {
   const cx = (w - 1) / 2,
     cz = (d - 1) / 2
   const land = group(p)
@@ -218,13 +288,19 @@ function terrace(p: T.Group, ch: 1 | 2) {
   const clearance = 0.125
   fence(right, deck.z + rim + clearance, deck.d - clearance, true)
   fence(left, front, right - left, false)
-  const bin = group(p, ashtray[0], 0, ashtray[1])
+  ashtrayAt(p, ashtray[0], ashtray[1])
+}
+export function ashtrayAt(p: T.Group, x: number, z: number) {
+  const iron = metal(0x28414b)
+  const bin = group(p, x, 0, z)
+  bin.name = "ashtray"
   cylinder(bin, 0, 0.455, 0, 0.242, 0.871, iron, 0.27, 20)
   cylinder(bin, 0, 0.91, 0, 0.273, 0.112, metal(0xbcbbb0), 0.288, 22)
   cylinder(bin, 0, 0.973, 0, 0.22, 0.031, ink, 0.221, 18)
   ring(bin, 0, 0.991, 0, 0.204, 0.014, metal(0x7f9596)).rotation.x = Math.PI / 2
   bar(bin, [0.061, 0.994, -0.111], [-0.074, 0.994, 0.038], 0.028, white)
   bar(bin, [-0.074, 0.994, 0.038], [-0.126, 0.994, 0.087], 0.029, 0xcf7742)
+  return bin
 }
 // Drobne igły stopniowo znikają z pierwszego planu przy niskiej kamerze.
 // Alpha hash zachowuje poprawną kolejność gałązek i koron w buforze głębokości.

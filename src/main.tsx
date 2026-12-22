@@ -1,28 +1,38 @@
 import { createRoot } from "react-dom/client"
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { Campaign } from "./platform/campaign"
-import { Shell } from "./ui/Shell"
+import { Game } from "./ui/Game"
 import { StartScreen } from "./ui/System"
-import { Context, useInterface } from "./ui/state"
+import { Editor } from "./editor/Editor"
 import "./ui/theme.css"
 import "./ui/panels.css"
 import "./ui/responsive.css"
 import "./ui/story.css"
 import "./ui/quick.css"
+import "./editor/editor.css"
 
-const campaign = new Campaign()
-function Game() {
-  const ui = useInterface(campaign)
-  return (
-    <Context.Provider value={ui}>
-      <Shell />
-    </Context.Provider>
-  )
-}
-function App() {
+function Play({ campaign }: { campaign: Campaign }) {
   const status = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
-  useEffect(() => campaign.start(), [])
   if (status.mode !== "playing") return <StartScreen campaign={campaign} />
-  return <Game key={status.generation} />
+  return <Game key={status.generation} campaign={campaign} />
+}
+
+const isEditor = () => location.hash === "#edytor" || location.hash === "#edytor/nowy"
+function App() {
+  const [editing, setEditing] = useState(isEditor)
+  const [campaign, setCampaign] = useState(() => (isEditor() ? null : new Campaign()))
+  useEffect(() => {
+    function route() {
+      if (isEditor()) campaign?.runtime.pause()
+      else if (!campaign) setCampaign(new Campaign())
+      setEditing(isEditor())
+    }
+    window.addEventListener("hashchange", route)
+    return () => window.removeEventListener("hashchange", route)
+  }, [campaign])
+  // Wejście wprost do edytora nie przejmuje zapisu gry. Po otwarciu
+  // z ustawień zachowujemy zatrzymaną sesję, także tę bez pamięci witryny.
+  useEffect(() => campaign?.start(), [campaign])
+  return editing || !campaign ? <Editor /> : <Play campaign={campaign} />
 }
 createRoot(document.getElementById("root")!).render(<App />)

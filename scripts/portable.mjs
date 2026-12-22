@@ -44,3 +44,11 @@ mkdirSync("portable", { recursive: true })
 const name = "portable/Sprint Happens!.html"
 writeFileSync(name, html)
 console.log(name + " · " + (Buffer.byteLength(html) / 1024 / 1024).toFixed(2) + " MiB")
+
+// Ten sam pakiet działa jako samodzielny edytor, także bez serwera i bez sieci.
+const editor = "portable/Edytor-biur.html"
+writeFileSync(
+  editor,
+  html.replace("</head>", '<script>if(!location.hash)location.hash="edytor"</script></head>'),
+)
+console.log(editor)

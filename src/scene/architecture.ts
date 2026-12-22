@@ -55,6 +55,7 @@ export function wall(
   gaps: Gap[],
   style: "brick" | "warm" | "teal" | "timber",
   garage = false,
+  bothSides = false,
 ) {
   const exposed = style === "brick"
   const fill = stone(
@@ -77,6 +78,7 @@ export function wall(
     end = x + w / 2
   }
   solid(end, to, 0, h)
+  const finish = bothSides && (exposed || style === "timber") ? group(blocks) : blocks
   if (exposed) {
     const rows = Math.ceil(h / 0.184)
     const dy = h / rows,
@@ -91,27 +93,42 @@ export function wall(
           if (a < gap.x - gap.w / 2) b = Math.min(b, gap.x - gap.w / 2)
           else a = Math.max(a, gap.x + gap.w / 2)
         }
-        if (b - a > 0.045) brick(blocks, (a + b) / 2, y, b - a - 0.008, dy - 0.009, pattern(i + 11, j + 24))
+        if (b - a > 0.045) brick(finish, (a + b) / 2, y, b - a - 0.008, dy - 0.009, pattern(i + 11, j + 24))
       }
     }
   }
   if (style === "timber") {
     const n = Math.floor((to - from) / 0.129)
     for (let i = 0; i < n; i++) {
-      upright(
-        box(
-          blocks,
-          from + ((to - from) * (i + 0.5)) / n,
-          h * 0.5,
-          0.135,
-          0.108,
-          h,
-          0.105,
-          oak([0xd99450, 0xc48749, 0xd49b54, 0xc97f3f][i % 4]),
-          0.009,
-        ),
-      )
+      const x = from + ((to - from) * (i + 0.5)) / n
+      const gap = gaps.find((g) => Math.abs(x - g.x) < g.w / 2 + 0.054)
+      const ranges = gap
+        ? [
+            [0, gap.bottom],
+            [gap.top, h],
+          ]
+        : [[0, h]]
+      for (const [low, high] of ranges)
+        if (high > low)
+          upright(
+            box(
+              finish,
+              x,
+              (high + low) * 0.5,
+              0.135,
+              0.108,
+              high - low,
+              0.105,
+              oak([0xd99450, 0xc48749, 0xd49b54, 0xc97f3f][i % 4]),
+              0.009,
+            ),
+          )
     }
+  }
+  if (finish !== blocks) {
+    const reverse = finish.clone()
+    reverse.scale.z = -1
+    blocks.add(reverse)
   }
   box(blocks, (to + from) / 2, h + 0.036, 0, to - from, 0.127, 0.342, garage ? iron : stone(0xffe6c6), 0.022)
   box(

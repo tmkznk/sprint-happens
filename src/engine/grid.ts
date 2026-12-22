@@ -1,4 +1,5 @@
 import { B, furnitureSpec, offices } from "../data/balance"
+import { doorways, isLand, yardOf, type Level, type Point } from "./level"
 import type { Cell, Chapter, Employee, Furniture, Game, Placement, Refusal, Rotation } from "./types"
 
 const stride = 64
@@ -47,6 +48,39 @@ const base = offices.map((o) => {
   const swings = new Set(doors.map((cell, i) => doorSwing(cell, i).leaf))
   return { floor, doors, swings, entry: doors[0], outdoor, smoke: o.smoke.flatMap(rect) }
 })
+
+export const cellAt = ({ x, y }: Point) => at(x, y)
+function levelBase(level: Level) {
+  const floor = new Set<Cell>()
+  const outdoor = new Set<Cell>()
+  const deck = new Set<Cell>()
+  level.tiles.forEach((row, y) =>
+    row.forEach((tile, x) => {
+      if (typeof tile === "string") floor.add(at(x, y))
+      if (isLand(tile) && !tile.line) {
+        outdoor.add(at(x, y))
+        if (tile.ground === "deck") deck.add(at(x, y))
+      }
+    }),
+  )
+  const openings = doorways(level)
+  const entrance = openings.find((d) => d.entry)
+  const { ashtray, plants } = yardOf(level)
+  for (const p of plants) outdoor.delete(cellAt(p))
+  if (ashtray) outdoor.delete(cellAt(ashtray))
+  const hinges = new Set(openings.flatMap((d) => [cellAt(d.front), cellAt(d.leaf)]))
+  const smoke = ashtray
+    ? adjacent(cellAt(ashtray)).filter((c) => deck.has(c) && outdoor.has(c) && !hinges.has(c))
+    : []
+  return {
+    floor,
+    doors: openings.map(cellAt),
+    outdoor,
+    smoke,
+    swings: new Set(openings.map((d) => cellAt(d.leaf))),
+    entry: entrance ? cellAt(entrance) : -1,
+  }
+}
 export const dimensions = (f: Pick<Furniture, "rotation" | "kind">) => {
   const { w, h } = furnitureSpec[f.kind]
   return f.rotation % 180 ? { w: h, h: w } : { w, h }
@@ -85,9 +119,8 @@ export const standing = (f: Furniture) =>
 export const makeFurniture = (chapter: Chapter): Furniture[] =>
   offices[chapter].initial.map(([kind, x, y, rotation], i) => ({ id: i + 1, kind, x, y, rotation }))
 
-function build(chapter: Chapter, items: Furniture[]): Grid {
-  const layout = base[chapter],
-    walk = new Set([...layout.floor, ...layout.doors, ...layout.outdoor])
+function build(layout: (typeof base)[number], items: Furniture[]): Grid {
+  const walk = new Set([...layout.floor, ...layout.doors, ...layout.outdoor])
   const objects = new Map<Cell, number>(),
     use = new Map<Cell, number>(),
     chairs = new Set<Cell>()
@@ -124,13 +157,22 @@ function build(chapter: Chapter, items: Furniture[]): Grid {
   map.lanes = flood(map, map.entry, new Set(use.keys()))
   return map
 }
-// Mapa opiera się wyłącznie na niezmiennej liście mebli. Nie trafia do zapisu.
+// Każdy projekt ma własną pamięć podręczną, nawet gdy edycja ściany zachowała listę mebli.
 const maps = base.map(() => new WeakMap<Furniture[], Grid>())
-export function grid(g: Pick<Game, "furniture" | "chapter">) {
-  const cache = maps[g.chapter]
+const custom = new WeakMap<
+  Level,
+  { layout: ReturnType<typeof levelBase>; cache: WeakMap<Furniture[], Grid> }
+>()
+export function grid(g: Pick<Game, "furniture" | "chapter" | "level">) {
+  let plan = g.level && custom.get(g.level)
+  if (g.level && !plan) {
+    plan = { layout: levelBase(g.level), cache: new WeakMap() }
+    custom.set(g.level, plan)
+  }
+  const cache = plan?.cache ?? maps[g.chapter]
   const found = cache.get(g.furniture)
   if (found) return found
-  const result = build(g.chapter, g.furniture)
+  const result = build(plan?.layout ?? base[g.chapter], g.furniture)
   cache.set(g.furniture, result)
   return result
 }
@@ -171,12 +213,17 @@ export function blockedTarget(map: Grid, e: Employee) {
   )
 }
 
+export const blockedDoor = (map: Grid, c: Cell) =>
+  !map.lanes.has(c) || adjacent(c).some((n) => map.floor.has(n) && !map.lanes.has(n))
+export const blockedSeat = (map: Grid, c: Cell) =>
+  !map.floor.has(c) || !map.walk.has(c) || !adjacent(c).some((n) => map.lanes.has(n))
+
 function clearAccess(map: Grid, staff: Employee[], accessible = map.reachable) {
   // Traktujemy wszystkie obowiązkowe miejsca jako jednocześnie zajęte.
   const path = map.lanes
   if (map.doors.some((c) => !path.has(c))) return false
   for (const seat of map.seats.keys()) {
-    if (!map.floor.has(seat) || !map.walk.has(seat) || !adjacent(seat).some((c) => path.has(c))) return false
+    if (blockedSeat(map, seat)) return false
   }
   return staff.every(
     (e) => (e.cell === null || accessible.has(e.cell)) && (e.next === null || accessible.has(e.next)),
@@ -207,13 +254,14 @@ export function placementError(g: Game, p: Placement): Refusal | undefined {
     if (g.cash < 0) return "inDebt"
     if (g.cash < furnitureSpec[p.kind].price) return "insufficientFunds"
   }
-  const [w, h] = offices[g.chapter].size
+  const [w, h] = g.level ? [g.level.width, g.level.depth] : offices[g.chapter].size
   if (!Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < 0 || p.y < 0 || p.x >= w || p.y >= h)
     return "outOfFloor"
   const f = placed(g, p),
     map = grid(g),
     area = footprint(f)
   if (area.some((c) => !map.floor.has(c))) return "outOfFloor"
+  if (g.level && [...area, ...seats(f)].some((c) => map.swings.has(c))) return "blocksAccess"
   if (
     [...area, ...seats(f)].some((c) =>
       [map.objects.get(c), map.seats.get(c)].some((id) => id !== undefined && id !== p.move),
@@ -224,7 +272,12 @@ export function placementError(g: Game, p: Placement): Refusal | undefined {
   if (area.some((c) => busy.has(c))) return "occupiedByPerson"
   if (hasChairs(f) && seats(f).some((c) => busy.has(c) && map.seats.get(c) !== f.id))
     return "occupiedByPerson"
-  const next = build(g.chapter, [...g.furniture.filter((v) => v.id !== p.move), f])
+  const next = grid({
+    chapter: g.chapter,
+    level: g.level,
+    furniture: [...g.furniture.filter((v) => v.id !== p.move), f],
+  })
+  if (g.level && next.doors.some((c) => blockedDoor(next, c))) return "blocksAccess"
   if (!clearAccess(next, g.staff)) return "blocksAccess"
 }
 export const resale = (f: Furniture) => Math.round((furnitureSpec[f.kind].price * B.resale) / 100)
@@ -258,8 +311,9 @@ export function findPlacement(g: Game, choice: Choice): Placement {
   const initial = g.furniture.find((f) => f.id === choice.move)
   if (initial) return { ...choice, x: initial.x, y: initial.y, rotation: initial.rotation }
   const office = offices[g.chapter]
-  const room =
-    choice.kind === "table" && g.chapter === 2
+  const room = g.level
+    ? [1, 1, g.level.width - 2, g.level.depth - 2]
+    : choice.kind === "table" && g.chapter === 2
       ? offices[2].rooms[2]
       : g.chapter && (choice.kind === "coffee" || choice.kind === "couch")
         ? office.rooms.at(-1)!

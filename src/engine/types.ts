@@ -1,5 +1,6 @@
 import type { B, furnitureSpec } from "../data/balance"
 import type { people, refusals } from "../data/copy"
+import type { Level as OfficeLevel } from "./level"
 
 export type Chapter = 0 | 1 | 2
 export type Speed = (typeof B.speeds)[number]
@@ -144,6 +145,8 @@ export interface Sprint {
 }
 export interface Game {
   chapter: Chapter
+  /** Tylko w odrębnej rozgrywce z edytora. Nie trafia do zapisu kampanii. */
+  level?: OfficeLevel
   seed: number
   day: number
   tick: number

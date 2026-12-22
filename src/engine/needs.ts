@@ -92,7 +92,7 @@ function rest(g: Game, e: Employee) {
 export function needs(g: Game) {
   serve(g)
   for (const e of g.staff) {
-    while (times[e.id][e.nextSmoke] <= g.tick && g.chapter !== 0) {
+    while (times[e.id][e.nextSmoke] <= g.tick && g.chapter !== 0 && grid(g).smoke.length) {
       e.nextSmoke++
       e.smokeDue = true
     }

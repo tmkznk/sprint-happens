@@ -82,6 +82,15 @@ function Confetti() {
 }
 export function ResultDialog() {
   const { g, campaign, app, restart, runtime } = useUI()
+  if (campaign.exitTest)
+    return (
+      <Modal title={g.result === "won" ? "Poziom ukończony!" : "Koniec próby"}>
+        {g.report && <Daily report={g.report} />}
+        <button className="button yellow wide" onClick={campaign.exitTest}>
+          Wróć do edytora
+        </button>
+      </Modal>
+    )
   if (g.result === "tutorial")
     return (
       <Modal title={finale.title} className="celebration">

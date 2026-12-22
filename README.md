@@ -13,6 +13,22 @@ Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gał�
 - **Na telefonie** otwórz stronę gry przez HTTPS i dodaj ją do ekranu głównego. W obsługiwanej przeglądarce pomoże przycisk „Zainstaluj grę”. Na iPhonie użyj w Safari polecenia „Udostępnij” i „Do ekranu początkowego”. Rozpocznij właściwą kampanię w tym samym trybie, w którym chcesz do niej wracać.
 - **Zapis jest lokalny.** Plik, różne porty serwera, profile i urządzenia mogą korzystać z osobnych zapisów. Usunięcie danych witryny usuwa lokalną grę. Serwer uruchomiony na `127.0.0.1` działa na tym samym komputerze.
 
+## Edytor biur
+
+W grze wybierz **Ustawienia → Edytor biur**. Możesz też dopisać `/#edytor` do adresu gry albo po `npm run portable` otworzyć `portable/Edytor-biur.html`. Adres z `/#edytor/nowy` od razu otwiera okno nowego projektu, również wtedy, gdy masz już zapisane biuro.
+
+1. **Utwórz działkę.** Wpisz nazwę i wymiary od 5 do 48 pól na każdym boku. Cała prostokątna działka jest początkowo trawnikiem. Karta **Szablony** zawiera też pusty budynek, układy małego i dużego biura z gry oraz dwa przykłady z wyposażeniem.
+2. **Narysuj ściany zewnętrzne.** Przeciągaj kolejne odcinki poziomo lub pionowo. Żółte kropki wskazują końce ścian. Połącz ostatni narożnik z pierwszym, a edytor wypełni środek podłogą. Możesz w ten sposób narysować np. literę L. Kliknij **Dodaj wejście** i wskaż prosty odcinek elewacji. Kolejne użycie narzędzia **Drzwi** na elewacji przenosi wejście.
+3. **Podziel i urządź wnętrze.** Narysuj działówki lub przeciągnij narzędzie **Pokój** po przekątnej. Drzwi i okna potrzebują prostego odcinka ściany. Okna możesz łączyć przeciągnięciem. Materiał posadzki zastosuj w całym pokoju albo na jednym polu. Kreskowanie pokazuje pół pola między siatką mebli a osią ściany. Przerywane ramki oznaczają miejsca na krzesła i korzystanie z wyposażenia.
+4. **Zaplanuj teren.** Przeciągnij **Taras** po trawniku, zostawiając dojście z biura. Narzędzie **Wyjście** dodaje drzwi na zewnątrz. Na pierwszym tarasie z wystarczającą ilością miejsca pojawia się popielniczka. Możesz ją przesunąć lub usunąć. Sosny i krzewy wymagają trawnika, skrzynki z kwiatami można ustawiać również na tarasie. Narzędzia **Budynek** i **Trawnik** dodają lub odejmują prostokątne fragmenty zabudowy.
+5. **Sprawdź poziom.** Ikona śladów pokazuje dostępne drogi przy zajętych stanowiskach. Przycisk w lewym dolnym rogu wyświetla problemy z dojściem. **Widok 3D** pozwala obracać kamerę, zmieniać porę dnia i obejrzeć wszystkie elewacje ikoną domu. **Testuj** uruchamia osobną rozgrywkę z zasadami drugiego rozdziału. Gdy w biurze jest biurko, przy wejściu pojawia się Janusz. Zmiany w trakcie próby kończą się z chwilą powrotu do edytora. Projekt nie zmienia kampanii.
+
+Pola **Działka** i **Budynek** u góry przybornika zmieniają odpowiednio wymiary całego terenu i obrys biura ze ścianami. Powiększenie działki dodaje trawnik. Przy zmianie wymiarów budynku z ogrodem działka zostaje tej samej wielkości. Gdy budynek zajmuje całą działkę, zmieniają się oba wymiary. Przed usunięciem wyposażenia przy zmianie obrysu edytor wyświetla listę strat.
+
+**Sterowanie.** `V` zaznacza, `E` włącza gumkę, `R` obraca, `G` przełącza siatkę, `Delete` usuwa, `Esc` kończy rysowanie. Przeciągnij zaznaczony element, by go przesunąć. Przytrzymaj spację i przeciągnij, żeby przesunąć plan. Skalę zmienisz kółkiem myszy albo dwoma palcami. `0` dopasowuje rzut do okna. `Ctrl/⌘ Z` cofa zmianę, `Ctrl/⌘ Shift Z` ją ponawia.
+
+**Zapis.** Projekty, także niedokończone obrysy, zapisują się automatycznie w pamięci lokalnej przeglądarki. Po powrocie otwiera się ostatni projekt. **Projekty i import** pozwalają otwierać, kopiować i usuwać biura oraz wczytywać pliki JSON. **Eksportuj JSON** zapisuje kopię, którą można przenieść między komputerami, wersją serwerową a plikiem HTML.
+
 ## Kamera 3D
 
 Po `npm run portable` otwórz `portable/Biura-3D.html`, aby od razu obejrzeć garaż, małe i duże biuro. To osobny plik z tą samą sceną 3D i przykładowymi sytuacjami z gry. Nie otwiera bazy zapisów. Suwak pozwala wypróbować światło od 9.00 do 17.00. Przyciski pod sceną prowadzą do zespołu, warsztatu, ekspresu i sali spotkań.
@@ -74,7 +90,7 @@ npm run portable
 npm run preview -- --port 5183 --strictPort
 ```
 
-Jeśli pod tym portem już działa gra, użyj istniejącego podglądu albo wybierz inny port dla osobnej partii. Pełny pakiet produkcyjny powstaje w `dist/`. Katalog `portable/` zawiera samodzielną grę `Sprint Happens!.html` i osobny podgląd `Biura-3D.html`. Zachowaj oba obok siebie, aby działał przycisk przejścia z podglądu do gry. Samo `npm run build` tworzy pakiet PWA, ikony, licencje i listę zasobów offline. Po tym kroku `npm run tour` odbudowuje sam podgląd.
+Jeśli pod tym portem już działa gra, użyj istniejącego podglądu albo wybierz inny port dla osobnej partii. Pełny pakiet produkcyjny powstaje w `dist/`. Katalog `portable/` zawiera samodzielną grę `Sprint Happens!.html`, podgląd `Biura-3D.html` i edytor `Edytor-biur.html`. Zachowaj grę obok podglądu, aby działał przycisk przejścia z podglądu do gry. Samo `npm run build` tworzy pakiet PWA, ikony, licencje i listę zasobów offline. Po tym kroku `npm run tour` odbudowuje sam podgląd.
 
 ### Publikacja
 
@@ -97,6 +113,8 @@ Gra pobiera nową wersję w tle i czeka na zgodę gracza. Przy kolejnych wydania
 | [src/data/labels.ts](src/data/labels.ts) | Skróty ról, opisy stanów, adres kawy, autor, wersja i obrazki. |
 | [src/engine/index.ts](src/engine/index.ts) | Sesja, polecenia, fazy, krok 100 ms i przeprowadzka. Logika ekonomii, ruchu i pracy jest podzielona na moduły w tym katalogu. |
 | [src/scene/](src/scene/) | Proceduralne modele lokacji i mebli, postacie, kamera, animacja, oświetlenie i gesty. |
+| [src/editor/](src/editor/) | Rysowanie działki i pomieszczeń, historia zmian, walidacja, import i eksport projektów oraz próba poziomu. |
+| [src/engine/level.ts](src/engine/level.ts) i [src/scene/level.ts](src/scene/level.ts) | Wspólna geometria działki, marginesy, orientacja ścian i drzwi oraz budowa edytowanej lokacji 3D. |
 | [src/ui/](src/ui/) | React, interakcje na planszy, samouczek, szczegóły i układy responsywne. |
 | [src/platform/](src/platform/) | Zegar prezentacji, kontrola sesji, walidacja, IndexedDB, ochrona przed dwiema kartami i PWA. |
 | [tools/podglad/](tools/podglad/) | Samodzielna prezentacja lokacji, cztery przykładowe stany gry, sterowanie porą dnia i ujęcia kamery. |

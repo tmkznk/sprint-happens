@@ -70,23 +70,29 @@ const nav = [
 ] as const
 
 function Header() {
-  const { g, panel, open, scene, close, offline, app } = useUI()
+  const { g, panel, open, scene, close, offline, app, campaign } = useUI()
   const balance = money(g.cash)
   const warning = panel !== "finance" && (g.deadline !== null || g.cash < 0)
   const width = balance.length >= 12 ? "long" : balance.length >= 10 ? "wide" : undefined
   return (
     <header className="top" data-balance={width}>
-      <button
-        className="brand"
-        aria-label="Sprint Happens! Pokaż biuro"
-        onClick={() => {
-          close()
-          scene.current?.reset()
-        }}
-      >
-        <Logo />
-      </button>
-      <div className="motto">{motto}</div>
+      {campaign.exitTest ? (
+        <button className="test-return" onClick={campaign.exitTest} aria-label="Wróć do edytora">
+          <ArrowLeft /> Edytor
+        </button>
+      ) : (
+        <button
+          className="brand"
+          aria-label="Sprint Happens! Pokaż biuro"
+          onClick={() => {
+            close()
+            scene.current?.reset()
+          }}
+        >
+          <Logo />
+        </button>
+      )}
+      <div className="motto">{g.level ? "Test · " + g.level.name : motto}</div>
       <div className="grow" />
       <button
         className={"wallet stat " + (g.cash < 0 ? "danger" : "")}
@@ -411,7 +417,9 @@ export function Shell() {
         <div className="clouds" />
       </div>
       <Navigation />
-      <main aria-label={["Garaż", "Małe biuro", "Duże biuro"][g.chapter] + " · JanuszSoft"}>
+      <main
+        aria-label={(g.level?.name ?? ["Garaż", "Małe biuro", "Duże biuro"][g.chapter]) + " · JanuszSoft"}
+      >
         <World />
         <div className="floating">
           <Floating />

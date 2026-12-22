@@ -325,6 +325,7 @@ export function disposeObject(o: Root) {
     }
   }
   o.traverse((child) => {
+    if (child instanceof T.InstancedMesh) child.dispose()
     if (child instanceof T.Mesh || child instanceof T.LineSegments || child instanceof T.Sprite) {
       if (!(child instanceof T.Sprite) && !sharedGeometries.has(child.geometry)) release(child.geometry)
       const materials = Array.isArray(child.material) ? child.material : [child.material]

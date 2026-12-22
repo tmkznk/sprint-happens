@@ -28,6 +28,9 @@ PW_BROWSER=webkit npm run test:e2e
 ```sh
 npm test -- replay foundation
 npm test -- office needs scrum
+npm test -- editor
+PW_SCREEN=desktop SHOTS=1 npm run test:e2e -- editor.spec.ts
+PW_SCREEN=pocket SHOTS=1 npm run test:e2e -- editor.spec.ts
 PW_SCREEN=pocket npm run test:e2e -- layout.spec.ts office.spec.ts quality.spec.ts
 BOARD_ONLY=1 BOT_LOG=1 npm run test:e2e -- route.spec.ts
 BOARD_ONLY=0 PW_SCREEN=desktop npm run test:e2e -- route.spec.ts
@@ -43,6 +46,12 @@ SERIES=72 npm run balance
 ```
 
 `BOARD_ONLY=1` wybiera kampanię z poziomu biura, `BOARD_ONLY=0` ścieżkę przez zakładki. Domyślnie sprawdzane są obie. `BOT_LOG=1` wypisuje zgodność po każdym rozliczeniu. `SHOTS=1` zapisuje obrazy pod `test-results/views` lub `test-results-webkit/views`. Kolejne uruchomienie dla tej samej przeglądarki i rozmiaru czyści jej katalog wyników. Dodatkowe rozmiary kampanii, `PW_SCREEN=pocket` (320 × 568) i `PW_SCREEN=desktop` (1280 × 720), dodają do numeru portu 2 i mają osobne katalogi wyników.
+
+## Edytor biur
+
+- [editor.test.ts](tests/editor.test.ts) sprawdza zamykanie obrysów, marginesy przy działówkach i elewacjach, szablony obu biur, meble, rośliny, zmianę rozmiaru i odczyt plików. Symulacja obejmuje drogę pracownika do popielniczki i z powrotem.
+- [editor3d.test.ts](tests/editor3d.test.ts) porównuje modele drzwi i podłoża z siatką, sprawdza prześwit, rośliny oraz kadr dla skrajnych proporcji działki.
+- [editor.spec.ts](tests/browser/editor.spec.ts) przechodzi od pustego trawnika przez ręcznie rysowane biuro w kształcie L do testu gry. Sprawdza też działki 5 × 5 i 48 × 48, wznowienie niezamkniętego obrysu, obsługę dotyku, cofanie, eksport JSON przy wyłączonej pamięci lokalnej, powrót do kampanii i działanie samodzielnego pliku HTML bez sieci.
 
 ## Sprawdzenie kolizji
 

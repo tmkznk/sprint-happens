@@ -23,6 +23,7 @@ type Packet = { type: "pause" | "yield" | "taken" | "released"; from: string; to
 /** Życie aplikacji jest oddzielone od zegara symulacji. Każdy zapis przechowuje
  * konkretną, niemutowalną klatkę. Karty nie wymieniają danych o rozgrywce. */
 export class Campaign {
+  constructor(readonly exitTest?: () => void) {}
   readonly runtime = new Runtime(newGame(0, 0))
   readonly offline = new Offline()
   private state: Status = {
@@ -258,6 +259,11 @@ export class Campaign {
     this.runtime.onSave = (cmd) => {
       if (cmd?.type === "deliver") this.set({ delivery: cmd.id })
       void this.save()
+    }
+    // Próba poziomu nie otwiera bazy ani kanału komunikacji z kampanią.
+    if (this.exitTest) {
+      this.set({ mode: "playing", memory: true })
+      return stop
     }
     try {
       this.channel = new BroadcastChannel(DB_NAME)
