@@ -11,22 +11,11 @@ import { Player } from "./player"
 describe("Kampania", () => {
   it("prolog, założenie firmy, przeprowadzka i 10 ukończonych zleceń w większym biurze", () => {
     const b = new Player(newGame(123, 0))
-    b.act({ type: "accept", id: 19 })
-    b.act({ type: "assign", id: 0, project: 1 })
-    b.play(5600)
-    b.send()
-    expect(b.buy({ kind: "desk" })).toBe(true)
-    b.add("be", "mid")
-    b.act({ type: "accept", id: 20 })
-    b.assign()
-    b.play(6600)
-    b.act({ type: "settle" })
-    b.act({ type: "nextDay" })
-    b.play(5800)
-    b.send()
+    b.finishPrologue()
     expect(b.g.result).toBe("tutorial")
     expect(b.g.archive).toHaveLength(2)
-    b.s = newGame(123)
+    b.s = relocate(b.s)!
+    b.unpack()
     const first = b.chapter(!!process.env.BOT_LOG)
     expect(first.game.result).toBe("won")
     const old = structuredClone(first)
@@ -75,6 +64,26 @@ describe("Kampania", () => {
     expect(last.game.archive.length).toBe(first.game.archive.length + last.game.delivered)
     denied(last, { type: "nextDay" }, "missionEnded")
     expect(decode(encode({ session: last, story: 3, delivery: null }))?.session).toEqual(last)
+  })
+  it("zostawia nierozpakowany ekspres w magazynie aż do drugiej przeprowadzki", () => {
+    const b = new Player(newGame(123, 0))
+    b.finishPrologue()
+    b.s = relocate(b.s)!
+    const coffee = b.g.storage.find((f) => f.kind === "coffee")!
+    for (const f of b.g.storage.filter((f) => f.kind === "desk")) {
+      expect(b.buy({ kind: f.kind, storage: f.id })).toBe(true)
+    }
+    expect(b.g.cash).toBe(15000)
+    expect(b.g.staff.map((e) => e.desk)).toEqual([1, 3])
+    expect(b.buy({ kind: "couch" })).toBe(true)
+    expect(b.g.storage).toEqual([coffee])
+    const saved = decode(encode({ session: b.s, story: null, delivery: null }))!
+    b.s = saved.session
+    const first = b.chapter()
+    expect(first.game.result).toBe("won")
+    const second = relocate(first)!
+    expect(second.game.storage).toEqual([...first.game.furniture, coffee])
+    expect(decode(encode({ session: second, story: 2, delivery: null }))?.session).toEqual(second)
   })
   it("bankructwo po przeprowadzce i odtworzenie nienaruszonej kopii początku rozdziału", async () => {
     const first = new Player(newGame(123)).chapter()

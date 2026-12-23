@@ -1,12 +1,12 @@
 import { ArrowRight, Award, PartyPopper, RotateCcw } from "lucide-react"
 import type { CSSProperties } from "react"
 import { defaultIdentity, finaleFor, stories, storiesFor } from "../data/copy"
-import { relocate } from "../engine"
 import { player } from "../engine/profile"
 import { ChapterImage } from "./ChapterImage"
+import { movingIn } from "./format"
 import { Daily } from "./Management"
 import { Modal } from "./Modal"
-import { TourLink } from "./System"
+import { ReturnToMenu } from "./System"
 import { useUI } from "./state"
 
 import { pictures } from "../data/labels"
@@ -30,31 +30,28 @@ function CampaignSummary() {
 }
 
 export function StoryDialog() {
-  const { app, campaign, restart, g } = useUI()
+  const { app, campaign, g } = useUI()
   const page = app.story!
   if (page === "end")
     return (
       <Modal title="Kampania ukończona!" className="ending">
         <img className="finish-art" src={pictures[3]} alt={locations[3]} />
         <CampaignSummary />
-        <button className="button yellow wide" onClick={() => restart(1)}>
+        <button className="button yellow wide" onClick={campaign.setup}>
           Nowa gra
         </button>
-        <button className="button ghost wide" onClick={() => restart(0)}>
-          Zagraj w prolog
-        </button>
+        <ReturnToMenu />
         <button className="link" onClick={() => campaign.story(3)}>
           Przeczytaj epilog jeszcze raz
         </button>
       </Modal>
     )
-  const s = storiesFor(player(g))[page]
+  const s = storiesFor(player(g), movingIn(g))[page]
   return (
     <Modal title={s.title} className="story">
       <div className="story-art">
         <ChapterImage page={page} alt={locations[page]} />
         <span>{s.stage}</span>
-        {page === 0 && <TourLink compact />}
       </div>
       <div className="story-text">
         <div className="eyebrow">{s.subtitle}</div>
@@ -64,12 +61,7 @@ export function StoryDialog() {
         ))}
       </div>
       <div className="story-foot">
-        {page === 0 && (
-          <button className="link" onClick={() => restart(1, true)}>
-            Pomiń prolog
-          </button>
-        )}
-        <button className="button yellow" onClick={() => campaign.story(page === 3 ? "end" : null)}>
+        <button className="button yellow wide" onClick={() => campaign.story(page === 3 ? "end" : null)}>
           {s.action}
           <ArrowRight />
         </button>
@@ -98,7 +90,7 @@ function Confetti() {
   )
 }
 export function ResultDialog() {
-  const { g, campaign, app, restart, runtime } = useUI()
+  const { g, campaign, app, restart } = useUI()
   if (campaign.exitTest)
     return (
       <Modal title={g.result === "won" ? "Poziom ukończony!" : "Koniec próby"}>
@@ -121,7 +113,7 @@ export function ResultDialog() {
           <p key={text}>{text}</p>
         ))}
         <p className="note">{finale.summary}</p>
-        <button className="button yellow wide" onClick={() => campaign.fresh(1)}>
+        <button className="button yellow wide" onClick={campaign.nextChapter}>
           {finale.action}
           <ArrowRight />
         </button>
@@ -133,17 +125,18 @@ export function ResultDialog() {
       <Modal title="Bankructwo">
         <p>Minął okres ratunkowy. Po rozliczeniu dnia {g.day} saldo firmy nadal jest ujemne.</p>
         {g.report && <Daily report={g.report} />}
-        {g.chapter === 2 &&
-          (app.canRetry ? (
+        {g.chapter !== 0 &&
+          (app.retryChapter === g.chapter ? (
             <button className="button yellow wide" onClick={campaign.repeat}>
-              <RotateCcw /> Ponów rozdział 2
+              <RotateCcw /> Ponów rozdział {g.chapter}
             </button>
           ) : (
-            <p className="caution">Kopia początku rozdziału 2 jest niedostępna.</p>
+            <p className="caution">Kopia początku rozdziału {g.chapter} jest niedostępna.</p>
           ))}
-        <button className="button ghost wide" onClick={() => restart(g.chapter ? 1 : 0)}>
+        <button className="button ghost wide" onClick={g.chapter ? campaign.setup : restart}>
           {g.chapter ? "Nowa gra" : "Powtórz prolog"}
         </button>
+        <ReturnToMenu />
       </Modal>
     )
   return (
@@ -164,13 +157,7 @@ export function ResultDialog() {
       {g.report && <Daily report={g.report} />}
       <button
         className="button yellow wide"
-        onClick={() => {
-          if (g.chapter === 2) campaign.story(3)
-          else {
-            const next = relocate(runtime.current())
-            if (next) campaign.bigger(next)
-          }
-        }}
+        onClick={g.chapter === 2 ? () => campaign.story(3) : campaign.nextChapter}
       >
         {g.chapter === 1 ? "Dalej: rozdział 2" : "Epilog"}
         <ArrowRight />

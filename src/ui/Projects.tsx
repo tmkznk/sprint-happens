@@ -16,6 +16,7 @@ import {
 import { B, terms } from "../data/balance"
 import { contracts, people } from "../data/copy"
 import { personFor } from "../engine/profile"
+import { prologueInterrupted } from "../engine/prologue"
 import { customer, roleNames } from "../data/labels"
 import {
   complete,
@@ -34,6 +35,7 @@ import { PP, TEST } from "../engine/util"
 import { Avatar, Empty, Gauge, Line, Segments } from "./atoms"
 import { firstName, money, number, percent, points, progress, sign } from "./format"
 import { useUI, type List } from "./state"
+import { RetryPrologue } from "./Tutorial"
 
 export function ProjectTabs() {
   const { g, list, setList } = useUI()
@@ -193,6 +195,7 @@ function TechLine({ p, role }: { p: Project; role: Tech }) {
 
 export function ProjectCard({ p, primary }: { p: Project; primary: boolean }) {
   const { g, deliver, open, setActiveId } = useUI()
+  if (prologueInterrupted(g)) return <RetryPrologue />
   const t = terms[p.template],
     team = g.staff.filter((e) => e.project === p.id)
   const found = p.pieces.filter(outstanding).length

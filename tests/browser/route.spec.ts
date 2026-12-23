@@ -3,20 +3,21 @@ import { resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { expect, test, type Page } from "@playwright/test"
 import { newGame, relocate } from "../../src/engine/index"
+import { defaultProfile } from "../../src/engine/profile"
 import type { Command, Level, Role, Session } from "../../src/engine/types"
 import { B } from "../../src/data/balance"
 import { contracts, people, stories } from "../../src/data/copy"
 import { itemNames } from "../../src/data/labels"
-import { decode } from "../../src/platform/schema"
-import { DB_NAME, STORE } from "../../src/platform/vault"
 import { Player } from "../player"
-import { button, getStarted, atRest, projection } from "./play"
+import { bankrupt, readSave } from "./fixtures"
+import { button, getStarted, atRest, projection, assertFits, shot } from "./play"
 
 type Step =
   { clock: number } | { cmd: Command; title?: string; check?: Session; day: number; chapter: number }
 const seed = 123
 const localFile = process.env.PW_PORTABLE === "1"
 const mode = localFile ? "1" : process.env.BOARD_ONLY
+const address = localFile ? pathToFileURL(resolve("portable/Sprint Happens!.html")).href : "./"
 
 /** Nagraj wybory bota. Przeglądarka dostanie jedynie kliknięcia i upływ
  * czasu, bez wstrzykiwania zapisów, zmian pieniędzy ani wewnętrznych API. */
@@ -97,23 +98,7 @@ async function prepareClock(page: Page) {
 }
 
 async function verifyDay(page: Page, expected: Session) {
-  const payload = await page.evaluate(
-    ({ db, store }) =>
-      new Promise<unknown>((ok, fail) => {
-        const req = indexedDB.open(db)
-        req.onsuccess = () => {
-          const get = req.result.transaction(store).objectStore(store).get("current")
-          get.onsuccess = () => {
-            req.result.close()
-            ok(get.result)
-          }
-          get.onerror = () => fail(get.error)
-        }
-        req.onerror = () => fail(req.error)
-      }),
-    { db: DB_NAME, store: STORE },
-  )
-  const loaded = decode(payload)
+  const loaded = await readSave(page, "current")
   if (!loaded) throw Error("Nieodczytywalny zapis po rozliczeniu")
   for (const key of Object.keys(expected.game) as (keyof Session["game"])[]) {
     if (!isDeepStrictEqual(loaded.session.game[key], expected.game[key])) {
@@ -160,6 +145,7 @@ async function reopenStory(page: Page, index: number) {
     await page.context().setOffline(true)
   }
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(dialog).toBeVisible()
   await installSheetCounter(page)
   const width = await dialog.locator(".story-art img").evaluate(async (img: HTMLImageElement) => {
@@ -383,6 +369,77 @@ async function replay(page: Page, b: Recording, boardOnly: boolean) {
   }
 }
 
+async function finishGarage(page: Page, boardOnly: boolean) {
+  await button(page, "Do garażu").click()
+  await expect(page.locator("canvas")).toHaveAttribute("data-mode", "3d")
+  const prologue = new Recording(newGame(seed, 0))
+  prologue.g.profile = defaultProfile
+  prologue.finishPrologue()
+  await replay(page, prologue, boardOnly)
+  await button(page, "Zakończ prolog").click()
+  return relocate(prologue.s)!
+}
+
+test("Ponów rozdział 1 po bankructwie i zamknięciu gry, także przy drugiej próbie", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000)
+  await prepareClock(page)
+  if (localFile) await context.setOffline(true)
+  await getStarted(page, address)
+  const start = await finishGarage(page, false)
+  await button(page, "Do biura").click()
+  const move = new Recording(start)
+  move.unpack()
+  await replay(page, move, false)
+  await button(page, "Menu").click()
+  await button(page, "Edytuj profil").click()
+  const profile = { ...defaultProfile, name: "Tomek", company: "Kod z garażu" }
+  await page.getByLabel("Imię", { exact: true }).fill(profile.name)
+  await page.getByLabel("Nazwa firmy", { exact: true }).fill(profile.company)
+  await button(page, "Zapisz zmiany").click()
+  const edited = (s: Session) => ({ ...s, game: { ...s.game, profile } })
+  const expected = { session: edited(start), story: null, delivery: null }
+  const attempt = new Recording(edited(move.s))
+  bankrupt(attempt)
+  await replay(page, attempt, false)
+  await expect(button(page, "Ponów rozdział 1")).toBeVisible()
+  await assertFits(page)
+  await shot(page, "retry-small-office")
+  await page.close()
+
+  const reopened = await context.newPage()
+  await prepareClock(reopened)
+  await reopened.goto(address)
+  await button(reopened, "Kontynuuj").click()
+  for (let i = 0; i < 2; i++) {
+    await expect(reopened.getByRole("dialog", { name: "Bankructwo" })).toBeVisible()
+    expect(await readSave(reopened, "chapterStart")).toEqual(expected)
+    await button(reopened, "Ponów rozdział 1").click()
+    await expect(reopened.locator(".unpack")).toContainText("Do ustawienia · 3")
+    await expect(reopened.locator(".day-number")).toHaveText("Dzień 1")
+    await expect(reopened.locator(".time-face strong")).toHaveText("9:00")
+    await expect(reopened.locator(".wallet")).toContainText("15 000 zł")
+    expect(await readSave(reopened, "current")).toEqual(expected)
+    if (i === 0) {
+      await replay(reopened, move, false)
+      await replay(reopened, attempt, false)
+    }
+  }
+  await reopened.reload()
+  await button(reopened, "Kontynuuj").click()
+  await button(reopened, "Zespół").click()
+  await expect(reopened.locator(".employee h3")).toHaveText(["Tomek", "Paweł Schematowski"])
+  await button(reopened, "Menu").click()
+  await button(reopened, "Wróć do menu głównego").click()
+  await button(reopened, "Nowa gra").click()
+  await button(reopened, "Załóż firmę").click()
+  await reopened.getByRole("dialog").getByRole("button", { name: "Nowa gra" }).click()
+  await button(reopened, "Do garażu").click()
+  expect(await readSave(reopened, "chapterStart")).toBeNull()
+})
+
 for (const boardOnly of mode === "1" ? [true] : mode === "0" ? [false] : [false, true]) {
   const offline = localFile || (boardOnly && process.env.PW_OFFLINE === "1")
   const name = boardOnly
@@ -400,30 +457,14 @@ for (const boardOnly of mode === "1" ? [true] : mode === "0" ? [false] : [false,
       })
       await page.context().setOffline(true)
     }
-    await getStarted(page, localFile ? pathToFileURL(resolve("portable/Sprint Happens!.html")).href : "./")
+    await getStarted(page, address)
     if (boardOnly) await installSheetCounter(page)
     if (offline) await reopenStory(page, 0)
-    await button(page, "Do garażu").click()
-    await expect(page.locator("canvas")).toHaveAttribute("data-mode", "3d")
-    const prologue = new Recording(newGame(seed, 0))
-    prologue.act({ type: "accept", id: 19 })
-    prologue.act({ type: "assign", id: 0, project: 1 })
-    prologue.play(5600)
-    prologue.send()
-    prologue.buy({ kind: "desk" })
-    prologue.add("be", "mid")
-    prologue.act({ type: "accept", id: 20 })
-    prologue.assign()
-    prologue.play(6600)
-    prologue.act({ type: "settle" })
-    prologue.act({ type: "nextDay" })
-    prologue.play(5800)
-    prologue.send()
-    await replay(page, prologue, boardOnly)
-    await button(page, "Zakończ prolog").click()
+    const first = new Recording(await finishGarage(page, boardOnly))
     if (offline) await reopenStory(page, 1)
     await button(page, "Do biura").click()
-    const first = new Recording(newGame(seed))
+    expect(await readSave(page, "chapterStart")).toEqual({ session: first.s, story: null, delivery: null })
+    first.unpack()
     first.chapter()
     expect(first.g.result).toBe("won")
     await replay(page, first, boardOnly)
@@ -431,6 +472,7 @@ for (const boardOnly of mode === "1" ? [true] : mode === "0" ? [false] : [false,
     if (offline) await reopenStory(page, 2)
     await button(page, "Przeprowadzka").click()
     const second = new Recording(relocate(first.s)!)
+    expect(await readSave(page, "chapterStart")).toEqual({ session: second.s, story: null, delivery: null })
     second.setupLarge()
     second.chapter()
     expect(second.g.result).toBe("won")

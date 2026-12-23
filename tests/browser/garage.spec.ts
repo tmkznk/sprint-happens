@@ -1,5 +1,75 @@
 import { test, expect } from "@playwright/test"
+import { newGame } from "../../src/engine"
+import { defaultProfile } from "../../src/engine/profile"
+import { pawel } from "../../src/engine/staff"
+import { Player } from "../player"
+import { savedGame } from "./fixtures"
 import { assertFits, button, getStarted, shot } from "./play"
+
+test("Po odejściu Pawła przed oddaniem projektu można powtórzyć prolog z tym samym profilem", async ({
+  page,
+}) => {
+  const b = new Player(newGame(123, 0))
+  b.g.profile = { ...defaultProfile, name: "Łucja", gender: "female", company: "Kod z garażu" }
+  b.losePrologueTeammate(pawel)
+  await savedGame(page, b.s)
+  await expect(button(page, "Powtórz prolog")).toBeVisible()
+  await expect(button(page, "Oddaj projekt")).toHaveCount(0)
+  await assertFits(page)
+  await shot(page, "garage-retry")
+  for (const tab of ["Projekty", "Cel misji"]) {
+    await button(page, tab).click()
+    await expect(button(page, "Powtórz prolog")).toBeVisible()
+    await expect(button(page, "Oddaj projekt")).toHaveCount(0)
+  }
+  await button(page, "Powtórz prolog").click()
+  await page.getByRole("dialog").getByRole("button", { name: "Nowa gra" }).click()
+  await button(page, "Do garażu").click()
+  await expect(page.getByText("Krok 1/8")).toBeVisible()
+  await expect(page.getByRole("main", { name: "Garaż · Kod z garażu" })).toBeVisible()
+  await button(page, "Zobacz zlecenie").click()
+  await button(page, "Przyjmij zlecenie").click()
+  await button(page, "Zespół").click()
+  await expect(page.locator(".employee h3")).toHaveText(["Łucja"])
+})
+
+test("Po prologu założycielka i Paweł rozpakowują meble z garażu bez opłat", async ({ page }) => {
+  const b = new Player(newGame(123, 0))
+  b.g.profile = { ...defaultProfile, name: "Łucja", gender: "female", company: "Kod z garażu" }
+  b.finishPrologue()
+  await savedGame(page, b.s)
+  await button(page, "Zakończ prolog").click()
+  await expect(button(page, "Do biura")).toBeVisible()
+  await page.reload()
+  await button(page, "Kontynuuj").click()
+  await expect(page.getByRole("dialog")).toContainText("Łucja i Paweł")
+  await shot(page, "garage-move-story")
+  await button(page, "Do biura").click()
+  await expect(page.getByRole("main", { name: "Małe biuro · Kod z garażu" })).toBeVisible()
+  await expect(page.locator(".unpack")).toContainText("Do ustawienia · 3")
+  await assertFits(page)
+  await shot(page, "garage-move")
+  await expect(page.locator(".wallet")).toContainText("15 000 zł")
+  await button(page, "Magazyn").click()
+  await expect(page.locator(".sheet .card h3")).toHaveText([
+    "Stanowisko pracy #1",
+    "Ekspres do kawy #2",
+    "Stanowisko pracy #3",
+  ])
+  await button(page, "Sklep").click()
+  await expect(page.locator(".shop-item").first()).toBeVisible()
+  await button(page, "Magazyn 3").click()
+  await button(page, "Rozstaw · 3").click()
+  for (let i = 0; i < 3; i++) await button(page, "Ustaw").click()
+  await expect(page.locator(".placing")).toHaveCount(0)
+  await expect(page.locator(".wallet")).toContainText("15 000 zł")
+  await page.reload()
+  await button(page, "Kontynuuj").click()
+  await button(page, "Zespół").click()
+  await expect(page.locator(".employee h3")).toHaveText(["Łucja", "Paweł Schematowski"])
+  await expect(page.getByLabel("Biurko · Łucja")).toHaveValue("1")
+  await expect(page.getByLabel("Biurko · Paweł Schematowski")).toHaveValue("3")
+})
 
 test("Wszystkie kroki od Mirka do małego biura w rzeczywistym tempie gry", async ({ page }) => {
   test.setTimeout(520_000)

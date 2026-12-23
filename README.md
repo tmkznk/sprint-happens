@@ -8,18 +8,26 @@ Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gał�
 
 ## Zacznij grać
 
-Przy pierwszym uruchomieniu wpisz imię i nazwę firmy albo zostaw domyślne **Janusz** i **JanuszSoft**. Wybierz płeć, twarz, fryzurę, kolor włosów i skóry oraz ubranie. Przeciągnij postać, żeby obejrzeć ją z każdej strony. Przycisk **Załóż firmę** zapisuje profil z kampanią i otwiera prolog.
+Po uruchomieniu gry zobaczysz menu główne. Zanim założysz firmę, możesz zajrzeć do **FAQ** i **O grze**, zwiedzić biura 3D albo uruchomić edytor. W tle widać garaż lub twoje ostatnie biuro. Porusza się tylko kamera. Przycisk w rogu zatrzymuje jej obrót.
 
-W **Ustawieniach → Edytuj profil** możesz zmienić dane i wygląd bez utraty postępów. Starsze zapisy otwierają się z domyślnym profilem. Profil zostaje z tobą po pominięciu prologu, przeprowadzce i rozpoczęciu nowej gry.
+Wybierz **Nowa gra**. Wpisz imię i nazwę firmy albo zostaw domyślne **Janusz** i **JanuszSoft**. Wybierz płeć, twarz, fryzurę, kolor włosów i skóry oraz ubranie. Przeciągnij postać, żeby obejrzeć ją z każdej strony. Przycisk **Załóż firmę** zapisuje profil z kampanią i otwiera prolog.
+
+Jeśli masz zapis, **Kontynuuj** wczyta ostatni moment kampanii na pauzie. Żeby przerwać rozgrywkę, wybierz **Menu → Wróć do menu głównego**. Gra zatrzyma zegar i zapisze stan firmy. Przy błędzie zapisu możesz ponowić próbę. W trybie bez zapisu możesz wracać do menu i kontynuować grę w tej samej karcie do chwili jej zamknięcia lub odświeżenia.
+
+**Edytuj profil** jest dostępne w menu głównym i podczas rozgrywki. Możesz zmienić dane i wygląd bez utraty postępów. Starsze zapisy bez profilu otwierają się z domyślną postacią. Gdy zaczynasz kolejną kampanię, kreator proponuje dotychczasowe dane. Poprzedni zapis zostanie zastąpiony dopiero po wybraniu **Załóż firmę** i potwierdzeniu nowej gry.
+
+**Każda nowa gra zaczyna się od obowiązkowego prologu w garażu.** Po ukończeniu obu zleceń dla Mirka twoja postać i Paweł przenoszą się do małego biura. Wybierz **Rozstaw**, żeby bez opłat ustawić biurka i ekspres z garażu. Każde rozpakowane biurko automatycznie trafia do kolejnej osoby bez stanowiska.
+
+**Po bankructwie możesz ponowić bieżący rozdział.** Gra zapisuje początek każdego biura przed rozstawieniem mebli. Wybierz **Ponów rozdział 1**, żeby wrócić do małego biura na 9:00 pierwszego dnia z 15 000 zł, reputacją 50, zespołem i meblami z garażu. Po kolejnej przeprowadzce dostępne będzie **Ponów rozdział 2** z firmą w stanie z początku dużego biura. Zmiany profilu zostają z tobą. **Nowa gra** usuwa punkt wznowienia i zaczyna kampanię w garażu.
 
 - **Na komputerze** otwórz [stronę gry](https://sprint-happens.fun/) lub zbuduj samodzielny plik poleceniem `npm run portable` i otwórz `portable/Sprint Happens!.html` w Chrome. Wszystkie modele, czcionki, ilustracje fabularne i kod mieszczą się w jednym pliku. Zależnie od przeglądarki dostęp do IndexedDB z pliku lokalnego może być ograniczony.
-- **Do dłuższej kampanii** uruchom produkcyjną wersję z katalogu `dist` pod stałym adresem. Po pierwszym pobraniu w Ustawieniach znajdziesz informację „Gra gotowa offline”.
+- **Do dłuższej kampanii** uruchom produkcyjną wersję z katalogu `dist` pod stałym adresem. Po pierwszym pobraniu u dołu menu głównego znajdziesz informację „Gra gotowa offline”.
 - **Na telefonie** otwórz stronę gry przez HTTPS i dodaj ją do ekranu głównego. W obsługiwanej przeglądarce pomoże przycisk „Zainstaluj grę”. Na iPhonie użyj w Safari polecenia „Udostępnij” i „Do ekranu początkowego”. Rozpocznij właściwą kampanię w tym samym trybie, w którym chcesz do niej wracać.
 - **Zapis jest lokalny.** Plik, różne porty serwera, profile i urządzenia mogą korzystać z osobnych zapisów. Usunięcie danych witryny usuwa lokalną grę. Serwer uruchomiony na `127.0.0.1` działa na tym samym komputerze.
 
 ## Edytor biur
 
-W grze wybierz **Ustawienia → Edytor biur**. Możesz też dopisać `/#edytor` do adresu gry albo po `npm run portable` otworzyć `portable/Edytor-biur.html`. Adres z `/#edytor/nowy` od razu otwiera okno nowego projektu, również wtedy, gdy masz już zapisane biuro.
+W menu głównym wybierz **Edytor biur**. Możesz też dopisać `/#edytor` do adresu gry albo po `npm run portable` otworzyć `portable/Edytor-biur.html`. Adres z `/#edytor/nowy` od razu otwiera okno nowego projektu, również wtedy, gdy masz już zapisane biuro.
 
 1. **Utwórz działkę.** Wpisz nazwę i wymiary od 5 do 48 pól na każdym boku. Cała prostokątna działka jest początkowo trawnikiem. Karta **Szablony** zawiera też pusty budynek, układy małego i dużego biura z gry oraz dwa przykłady z wyposażeniem.
 2. **Narysuj ściany zewnętrzne.** Przeciągaj kolejne odcinki poziomo lub pionowo. Żółte kropki wskazują końce ścian. Połącz ostatni narożnik z pierwszym, a edytor wypełni środek podłogą. Możesz w ten sposób narysować np. literę L. Kliknij **Dodaj wejście** i wskaż prosty odcinek elewacji. Kolejne użycie narzędzia **Drzwi** na elewacji przenosi wejście.
@@ -40,7 +48,7 @@ Pola **Działka** i **Budynek** u góry przybornika zmieniają odpowiednio wymia
 
 ## Kamera 3D
 
-[Wycieczkę po biurach 3D](https://sprint-happens.fun/biura/) otworzysz też z prologu przyciskiem **Zwiedź biura 3D** lub w trakcie gry przez **Ustawienia → Wycieczka po biurach 3D**. Po pobraniu pakietu gry wycieczka działa offline. W wersji przenośnej otwórz `portable/Biura-3D.html`. Podgląd korzysta z przykładowych scen i nie otwiera bazy zapisów. Suwak zmienia światło od 9.00 do 17.00.
+[Wycieczkę po biurach 3D](https://sprint-happens.fun/biura/) otworzysz z menu głównego przyciskiem **Zwiedź biura 3D**. Po pobraniu pakietu gry wycieczka działa offline. W wersji przenośnej otwórz `portable/Biura-3D.html`. Podgląd korzysta z przykładowych scen i nie otwiera bazy zapisów. Suwak zmienia światło od 9.00 do 17.00.
 
 Wybierz **Duże biuro → Toaleta** lub otwórz [ujęcie toalety](https://sprint-happens.fun/biura/#toaleta). Janusz wstaje z WC, podchodzi do umywalki, myje ręce i wraca na WC. Animacja powtarza się do wstrzymania. Przy włączonym ograniczeniu ruchu uruchom ją przyciskiem odtwarzania.
 
@@ -81,8 +89,8 @@ Całą kampanię można przejść z poziomu biura. Na starcie używaj przyciskó
 
 | Miejsce | Warunek przejścia | Co się zmienia |
 | --- | --- | --- |
-| Garaż | 8 kroków i 5 celów, dwa projekty Mirka | Pierwsze prawdziwe biuro zaczyna od zera. |
-| Małe biuro | 6 oddanych projektów, 50 000 zł, 65 reputacji | Zostają pieniądze, ludzie, nastrój, przydziały, umowy, historia i numer dnia. Meble jadą do magazynu. |
+| Garaż | 8 kroków i 5 celów, dwa projekty Mirka | Zespół przechodzi do małego biura, a meble do magazynu. Rozdział 1 zaczyna się od dnia 1 z 15 000 zł, reputacją 50 i nową listą zleceń. |
+| Małe biuro | 6 oddanych projektów, 50 000 zł, 65 reputacji | Zostają pieniądze, ludzie, nastrój, przydziały, umowy, historia i numer dnia. Meble z biura trafiają do magazynu razem z rzeczami, których jeszcze nie rozpakowano. |
 | Duże biuro | 10 oddanych projektów w tym rozdziale, 120 000 zł, 75 reputacji | Stół i Scrum Master z biurkiem włączają 5-dniowe sprinty od kolejnego poranka. Po wygranej czeka epilog. |
 
 ## Uruchomienie ze źródeł
@@ -113,7 +121,7 @@ Przy pierwszej aktualizacji z poprzedniej gry można wybrać **Zapisz i zaktuali
 
 Na własnym serwerze skopiuj zawartość `dist/` do jednego katalogu w witrynie HTTPS. Adres katalogu powinien kończyć się ukośnikiem i zwracać `index.html`. Ścieżki są względne. Serwer powinien zwracać prawidłowe typy MIME dla modułów JavaScript, manifestu, CSS i czcionek. Przy wymianie wydania opublikuj cały nowy pakiet razem, bez długotrwałego buforowania `sw.js` i `index.html`.
 
-Gra pobiera nową wersję w tle i czeka na zgodę gracza. Przy kolejnych wydaniach gry 3D odśwież kartę pod tym samym adresem. Po pobraniu pakietu wybierz **Ustawienia → Dostępna aktualizacja → Zaktualizuj**. Gra zatrzyma zegar i zapisze stan firmy. Przełączy wersję po udanym zapisie. Samodzielną wersję HTML aktualizujesz przez wymianę pliku.
+Gra pobiera nową wersję w tle i czeka na zgodę gracza. Przy kolejnych wydaniach gry 3D odśwież kartę pod tym samym adresem. Po pobraniu pakietu wybierz **Dostępna aktualizacja → Zaktualizuj** w stopce menu głównego lub w panelu **Menu** podczas gry. W trakcie rozgrywki gra zatrzyma zegar i zapisze stan firmy. Przełączy wersję po udanym zapisie. Samodzielną wersję HTML aktualizujesz przez wymianę pliku.
 
 ## Kod i modyfikacje
 
@@ -132,7 +140,7 @@ Gra pobiera nową wersję w tle i czeka na zgodę gracza. Przy kolejnych wydania
 | [scripts/](scripts/) | Budowanie ikon, licencji, pakietu offline i wersji jednoplikowej. |
 | [tests/](tests/) | Testy reguł, boty i scenariusze przeglądarkowe. Komendy i wyniki zebrano w [TESTY.md](TESTY.md). |
 
-Silnik udostępnia `newGame(seed, chapter)` (0 oznacza garaż, 1 małe biuro), `command(session, command)`, `advance(session, ticks)`, `frame(session, milliseconds, remainder)` oraz `relocate(session)`. Publiczna operacja zwraca nowy stan lub kod odmowy, a stan wejściowy pozostaje bez zmian. Moduły pomocnicze pracują na prywatnej kopii. W jednej serii kroków kopiowanie odbywa się raz. Obiekty Three.js, DOM, rekonstrukcja ścieżek i interpolacja ruchu pozostają poza zapisem.
+Silnik udostępnia `newGame(seed, chapter)`, `command(session, command)`, `advance(session, ticks)`, `frame(session, milliseconds, remainder)` oraz `relocate(session)`. Nowa kampania zawsze wywołuje `newGame(seed, 0)` i przechodzi z garażu do biura przez `relocate`. Bezpośrednie tworzenie małego biura przez `newGame(seed, 1)` służy edytorowi i testom. Publiczna operacja zwraca nowy stan lub kod odmowy, a stan wejściowy pozostaje bez zmian. Moduły pomocnicze pracują na prywatnej kopii. W jednej serii kroków kopiowanie odbywa się raz. Obiekty Three.js, DOM, rekonstrukcja ścieżek i interpolacja ruchu pozostają poza zapisem.
 
 ## Przyjęte decyzje
 
@@ -155,7 +163,7 @@ Silnik udostępnia `newGame(seed, chapter)` (0 oznacza garaż, 1 małe biuro), `
 - Generator Mulberry32 korzysta z jednego ziarna w stanie. Nową misję inicjuje czas rozpoczęcia. Modele, animacje i konfetti nie pobierają liczb z generatora rozgrywki.
 - Złotówki są całe. Jeden pp to 6 000 000 jednostek, punkt energii to 100 000 jednostek, punkt zadowolenia to 600 jednostek. Wydajność i ryzyko są zaokrąglane do jednostki obliczeniowej, a wkład w ryzyko do ukończenia fragmentu jest sumą ważoną wykonaną pracą. Zaokrąglenia do najbliższej liczby używają `Math.round`. Wskaźniki postępu obcinają część ułamkową, żeby pokazać 100% dopiero po ukończeniu.
 - Pokrycie oznacza w pełni przetestowane fragmenty × rozmiar fragmentu podzielone przez wykonaną pracę techniczną. Częściowy test jest zachowany. Nowa naprawa może zacząć się w kroku po wykryciu. Nadwyżka pracy QA przechodzi do następnego niezajętego fragmentu. Współczynnik „praca” kart działa też na QA, a osobny współczynnik testów się do niego dodaje. Prawdopodobieństwo błędu jest ograniczone do 0–100%.
-- Garaż zaczyna z reputacją 50, bez czynszu. Twoja postać i Paweł dostają dniówki. Samouczek wymaga wspólnego przydziału przed oddaniem drugiej umowy. Zawsze można wrócić do celów, a po utracie niezbędnej osoby można powtórzyć prolog. Podsumowanie kampanii liczy dni od początku pierwszego prawdziwego biura.
+- Garaż zaczyna z reputacją 50, bez czynszu. Twoja postać i Paweł dostają dniówki. Drugie zlecenie wymaga wspólnego przydziału. Jeśli któreś z was odejdzie przed oddaniem projektu, wybierz **Powtórz prolog**. Zachowasz profil i zaczniesz od pierwszego kroku w garażu. Podsumowanie kampanii liczy dni od początku pierwszego prawdziwego biura.
 - Kapitał początkowy jest wpisem księgi i nie podnosi dziennych przychodów. Koszty obciążają konto przy rozliczeniu. Po wykorzystaniu katalogu gra ponownie proponuje umowy w kolejności ich najdawniejszego ostatniego oddania. Nowe zlecenie dostaje własny identyfikator księgowy.
 - Przy zatrudnianiu szukamy miejsca w promieniu trzech pól od wejścia. Pracownicy bez stanowiska mogą stać w biurze. Po przerwie zwalniają miejsce dla kolejki. Przy rozstawianiu z magazynu każde ustawienie można zmienić przed zatwierdzeniem. Proponowane pierwsze miejsce zwykłego biurka jest w open space, kanapy i ekspresu w pokoju relaksu, stołu w salce, o ile pozwala na to układ.
 - Dojścia są sprawdzane przy założeniu, że wszystkie obowiązkowe miejsca korzystania są zajęte. [Siatka biura](src/engine/grid.ts) rozróżnia miejsca z fotelem i zwykłe pola dostępu. Przy zmianie fotela trzeba najpierw wyjść na podłogę. Pracownik rezerwuje oba końce kroku, więc na żadnym z nich nie można ustawić nowego mebla ani fotela.
@@ -167,7 +175,7 @@ Silnik udostępnia `newGame(seed, chapter)` (0 oznacza garaż, 1 małe biuro), `
 
 ### Odporność zapisu
 
-- Baza IndexedDB `januszsoft-office-3d`, struktura bazy 2, format zapisu 1. Osobne klucze przechowują bieżącą grę, poprzedni różny zapis i początek dużego biura. Przeprowadzka zapisuje stan nowej siedziby i punkt wznowienia w jednej transakcji. Stara wersja gry pozostaje w swojej bazie.
+- Baza IndexedDB `januszsoft-office-3d`, struktura bazy 2, format zapisu 1. Osobne klucze przechowują bieżącą grę, poprzedni różny zapis i początek bieżącego rozdziału. Przeprowadzka zapisuje stan nowej siedziby i punkt wznowienia w jednej transakcji. Starsze zapisy rozdziału 1 bez takiej kopii można wczytać, ale nie da się z nich odtworzyć początku rozdziału.
 - Zapis następuje po ważnych poleceniach, decyzjach, zmianach faz, co 15 sekund rzeczywistych i po ukryciu karty. Sprawdzane są suma kontrolna, typy, limity liczbowe i spójność zależności. Przy uszkodzeniu gracz podejmuje decyzję o użyciu kopii lub zaczęciu od nowa.
 - Przy wczytywaniu starszej rozgrywki osoba odcięta za fotelem trafia na najbliższe wolne przejście. Jeśli zapisano krok wprost między dwoma fotelami, silnik wyznacza drogę ponownie, zachowując przydział stanowiska.
 - Wyłączność zapisu kontroluje unikalny wpis właściciela w transakcji IndexedDB. Web Locks i BroadcastChannel pomagają przejąć sesję. Bez Web Locks znacznik aktywności jest ważny 60 sekund. W razie braku dostępu do bazy można świadomie wybrać grę w pamięci, z utratą postępu po zamknięciu.

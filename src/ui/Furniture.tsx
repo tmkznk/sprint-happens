@@ -137,7 +137,7 @@ export function Store() {
   const available = items.filter((k) => (g.chapter === 0 ? k === "desk" : g.chapter === 2 || k !== "table"))
   return (
     <>
-      {g.chapter === 2 && (
+      {g.chapter > 0 && (
         <Segments
           active={mode}
           onSelect={setMode}

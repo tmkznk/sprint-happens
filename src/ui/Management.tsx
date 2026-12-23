@@ -24,7 +24,7 @@ import { complete } from "../engine/projects"
 import type { DailyReport, Entry, Game } from "../engine/types"
 import { CoffeeLink, Gauge, Jump, Line, Logo, Section } from "./atoms"
 import { ChapterImage } from "./ChapterImage"
-import { money, number, officeAside, percent, progress, sign } from "./format"
+import { money, movingIn, number, officeAside, percent, progress, sign } from "./format"
 import { Deadline } from "./Projects"
 import { TutorialStep } from "./Tutorial"
 import { SprintStatus } from "./Scrum"
@@ -186,7 +186,7 @@ export function Objectives() {
 }
 export function FirstSteps() {
   const { g, open, recruit, needed, active } = useUI()
-  if (g.chapter !== 1 || g.delivered || (g.staff.length && g.projects.length)) return null
+  if (g.chapter !== 1 || g.delivered || movingIn(g) || (g.staff.length && g.projects.length)) return null
   const type = g.staff.length ? 1 : g.projects.length ? 2 : 0
   const [title, body] = tips.firstSteps[type]
   return (
@@ -338,7 +338,7 @@ export function About() {
     </div>
   )
 }
-export function Settings() {
+export function GameMenu() {
   const { open } = useUI()
   return (
     <div className="cards">

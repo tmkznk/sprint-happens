@@ -1,5 +1,6 @@
 import { it, expect } from "vitest"
 import { newGame, relocate } from "../src/engine/index"
+import { janusz, pawel } from "../src/engine/staff"
 import { decode, encode } from "../src/platform/schema"
 import { Player } from "./player"
 
@@ -54,14 +55,26 @@ for (let seed = 1; seed <= total; seed++) {
   it(
     "odczytuje kolejne dni bez utraty spójności, ziarno " + seed,
     () => {
-      const b = new CheckedPlayer(newGame(seed))
+      const b = new CheckedPlayer(newGame(seed, 0))
+      b.finishPrologue()
+      expect(b.g.result).toBe("tutorial")
+      const garage = b.inspect().session
+      b.s = relocate(garage)!
+      b.s = b.inspect().session
+      expect(b.g.staff.map((e) => e.id)).toEqual([janusz, pawel])
+      expect(b.g.storage).toEqual(garage.game.furniture)
+      b.unpack()
+      expect(b.g.staff.every((e) => e.desk !== null)).toBe(true)
+      // Przy wielu losowaniach zostaw więcej czasu na krótkie zlecenia DevOps.
+      b.dailyCapacity.ops = 78
       const first = b.chapter()
       const day = first.game.day
       expect(first.game.result).not.toBeNull()
       if (first.game.result === "won") {
         b.s = relocate(first)!
         b.setupLarge()
-        b.chapter()
+        // W dużym biurze odbudowanie reputacji może potrwać ponad 120 dni.
+        b.chapter(false, 180)
       }
       const g = b.g
       expect(b.snapshots).toBeGreaterThanOrEqual(g.day - 1)

@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test"
+import { newGame, relocate } from "../../src/engine"
 import { Player } from "../player"
-import { firstWin, larger, lastDay, moveIn, planning, savedGame, victory } from "./fixtures"
+import { bankrupt, firstWin, larger, lastDay, moveIn, planning, savedGame, victory } from "./fixtures"
 import { assertFits, button, shot } from "./play"
 
 test("Nowa siedziba i ustawienie kolejnych mebli prosto z biura", async ({ page }) => {
@@ -21,6 +22,7 @@ test("Nowa siedziba i ustawienie kolejnych mebli prosto z biura", async ({ page 
   await expect(page.locator(".storage-alert")).toHaveCount(0)
   await shot(page, "furnished")
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(page.locator(".rail")).toBeVisible()
   await expect(page.locator(".unpack")).toHaveCount(0)
   await button(page, "Cel misji").click()
@@ -34,6 +36,7 @@ test("Wybór celu czytelny po wczytaniu i możliwy tylko raz", async ({ page }) 
   await page.locator(".choice").first().click()
   await button(page, "Pauza").click()
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(page.locator("canvas")).toBeVisible()
   await expect(page.getByRole("dialog")).toHaveCount(0)
 })
@@ -63,21 +66,28 @@ test("Retrospektywa daje trzy karty i po wyborze zapisuje usprawnienie", async (
   await page.locator(".choice").first().click()
   await button(page, "Pauza").click()
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await button(page, "Cel misji").click()
   await expect(page.locator(".sprint-status")).toContainText("Usprawnienia · 1/3")
   await expect(page.locator(".storage-alert")).toHaveCount(0)
 })
+test("Starszy zapis bez kopii rozdziału 1 pozwala zacząć nową grę w garażu", async ({ page }) => {
+  const b = new Player(newGame(123, 0))
+  b.finishPrologue()
+  b.s = relocate(b.s)!
+  b.unpack()
+  await savedGame(page, bankrupt(b))
+  await expect(page.getByRole("dialog", { name: "Bankructwo" })).toBeVisible()
+  await expect(page.getByText("Kopia początku rozdziału 1 jest niedostępna.")).toBeVisible()
+  await expect(button(page, "Ponów rozdział 1")).toHaveCount(0)
+  await button(page, "Nowa gra").click()
+  await button(page, "Załóż firmę").click()
+  await page.getByRole("dialog").getByRole("button", { name: "Nowa gra" }).click()
+  await button(page, "Do garażu").click()
+  await expect(page.getByText("Krok 1/8")).toBeVisible()
+})
 test("Bankructwo i ponowienie ostatniej misji z niezmienionym magazynem", async ({ page }) => {
-  const b = new Player(moveIn())
-  while (!b.g.result && b.g.day < 170) {
-    while (b.g.phase !== "closed") {
-      b.decide()
-      b.play(6600)
-    }
-    b.act({ type: "settle" })
-    if (!b.g.result) b.act({ type: "nextDay" })
-  }
-  await savedGame(page, b.s, moveIn())
+  await savedGame(page, bankrupt(new Player(moveIn())), moveIn())
   await button(page, "Ponów rozdział 2").click()
   await expect(page.locator(".unpack")).toContainText("Do ustawienia · " + moveIn().game.storage.length)
   await expect(page.locator(".day-number")).toHaveText("Dzień " + moveIn().game.day)
@@ -93,8 +103,14 @@ test("Kampania wygrana zgodnie z regułami, epilog i trwały finał", async ({ p
   await button(page, "Zakończ").click()
   await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
   await button(page, "Nowa gra").click()
   await button(page, "Anuluj").click()
   await expect(button(page, "Przeczytaj epilog jeszcze raz")).toBeVisible()
+  await button(page, "Nowa gra").click()
+  await button(page, "Załóż firmę").click()
+  await page.getByRole("dialog").getByRole("button", { name: "Nowa gra" }).click()
+  await button(page, "Do garażu").click()
+  await expect(page.getByText("Krok 1/8")).toBeVisible()
 })

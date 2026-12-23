@@ -2,12 +2,12 @@ import { test, expect } from "@playwright/test"
 import { newGame } from "../../src/engine"
 import { Player } from "../player"
 import { savedGame } from "./fixtures"
-import { atRest, assertFits, button, projection, shot, skipGarage } from "./play"
+import { atRest, assertFits, button, projection, shot, loadSmallOffice } from "./play"
 
 test("Ekspres poza dawną krawędzią kadru można wskazać dotykiem", async ({ page }) => {
   const size = { width: 1440, height: 960 }
   await page.setViewportSize(size)
-  await skipGarage(page)
+  await loadSmallOffice(page)
   const canvas = page.locator(".world canvas")
   const full = { x: 0, y: 0, ...size }
   expect(await canvas.boundingBox()).toEqual(full)
@@ -32,7 +32,7 @@ test("Ekspres poza dawną krawędzią kadru można wskazać dotykiem", async ({ 
   await expect(page.locator(".detail")).toContainText("Ekspres do kawy")
   expect(await canvas.boundingBox()).toEqual(full)
   await button(page, "Zamknij").tap()
-  await button(page, "Ustawienia").tap()
+  await button(page, "Menu").tap()
   await expect(page.locator(".sheet")).toBeVisible()
   expect(await canvas.boundingBox()).toEqual(full)
   await assertFits(page)
@@ -40,7 +40,7 @@ test("Ekspres poza dawną krawędzią kadru można wskazać dotykiem", async ({ 
 
 test("Zbliżenie w zwykłej grze sięga krawędzi bez banera nad biurem", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await skipGarage(page)
+  await loadSmallOffice(page)
   const canvas = page.locator("canvas")
   const clouds = page.locator(".clouds")
   await expect(clouds).toHaveCSS("background-repeat", "no-repeat")
@@ -71,7 +71,7 @@ test("Zbliżenie w zwykłej grze sięga krawędzi bez banera nad biurem", async 
 
 test("W poziomie oferta i pasek projektu zajmują miejsce obok sceny", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await skipGarage(page)
+  await loadSmallOffice(page)
   const verify = async (width: number, height: number) => {
     await page.setViewportSize({ width, height })
     await atRest(page)

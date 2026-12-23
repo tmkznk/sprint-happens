@@ -15,8 +15,12 @@ export function garage(g: Game) {
   g.board = [B.board.garageFirst]
   finishArrival(g)
 }
+export function prologueInterrupted(g: Game) {
+  return g.chapter === 0 && g.departed.some(({ id }) => id === janusz || id === pawel)
+}
 export function locked(g: Game, cmd: Command): Refusal | undefined {
   const step = g.tutorial
+  if (cmd.type === "deliver" && prologueInterrupted(g)) return "prologueTeamLost"
   if (
     cmd.type === "fire" ||
     cmd.type === "sell" ||

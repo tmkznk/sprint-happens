@@ -22,11 +22,13 @@ import {
   legColors,
   legs,
   nameLimit,
+  player,
   skinColors,
   torsoColors,
   torsos,
   type PlayerProfile,
 } from "../engine/profile"
+import type { Campaign } from "../platform/campaign"
 import { profilePreview } from "../scene/profilePreview"
 import { Logo } from "./atoms"
 import { Modal } from "./Modal"
@@ -122,7 +124,7 @@ function Palette<T extends string>({
   )
 }
 
-function Preview({ profile }: { profile: PlayerProfile }) {
+function Preview({ profile, cancel }: { profile: PlayerProfile; cancel: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const studio = useRef<ReturnType<typeof profilePreview> | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -149,7 +151,7 @@ function Preview({ profile }: { profile: PlayerProfile }) {
   }, [profile, unavailable])
   if (unavailable)
     return (
-      <Modal title="Nie udało się wyświetlić postaci" className="webgl-error">
+      <Modal title="Nie udało się wyświetlić postaci" className="webgl-error" close={cancel}>
         <p>Gra wymaga WebGL 2. Zamknij zbędne karty lub włącz przyspieszenie sprzętowe w przeglądarce.</p>
         <button type="button" className="button yellow wide" onClick={() => setUnavailable(false)}>
           Spróbuj ponownie
@@ -185,17 +187,54 @@ function Preview({ profile }: { profile: PlayerProfile }) {
 }
 
 interface Props {
+  creating?: boolean
   initial?: PlayerProfile
   onSave: (profile: PlayerProfile) => void
-  onCancel?: () => void
+  onCancel: () => void
   memory: boolean
 }
 
-export function Profile({ initial = defaultProfile, onSave, onCancel, memory }: Props) {
+export function NewCompany({ campaign }: { campaign: Campaign }) {
+  const { mode, memory, retryChapter } = campaign.snapshot()
+  const [pending, setPending] = useState<PlayerProfile>()
+  const cancel = () => setPending(undefined)
+  return (
+    <>
+      <Profile
+        creating
+        memory={memory}
+        initial={
+          mode === "menu" || mode === "playing" ? player(campaign.runtime.current().game) : defaultProfile
+        }
+        onCancel={campaign.cancelSetup}
+        onSave={mode === "empty" ? campaign.fresh : setPending}
+      />
+      {pending && (
+        <Modal title="Zacząć nową grę?" close={cancel}>
+          <p>
+            Zaczniesz od prologu w garażu. Nowa gra zastąpi {mode === "damaged" ? "uszkodzony" : "bieżący"}{" "}
+            {memory ? "stan gry w tej karcie" : "zapis"}
+            {retryChapter !== null && " i usunie punkt wznowienia rozdziału " + retryChapter}.
+          </p>
+          <div className="modal-actions">
+            <button className="button ghost" onClick={cancel}>
+              Anuluj
+            </button>
+            <button className="button danger" onClick={() => campaign.fresh(pending)}>
+              Nowa gra
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+export function Profile({ creating, initial = defaultProfile, onSave, onCancel, memory }: Props) {
   const [name, setName] = useState(initial.name)
   const [company, setCompany] = useState(initial.company)
   const [look, setLook] = useState(initial)
-  const title = onCancel ? "Edytuj profil" : "Załóż firmę"
+  const title = creating ? "Załóż firmę" : "Edytuj profil"
   const playerName = name.trim() || defaultProfile.name
   const companyName = company.trim() || defaultProfile.company
   function selectGender(gender: PlayerProfile["gender"]) {
@@ -227,7 +266,7 @@ export function Profile({ initial = defaultProfile, onSave, onCancel, memory }: 
       <div className="profile-card">
         <div className="profile-preview">
           <Logo />
-          <Preview profile={look} />
+          <Preview profile={look} cancel={onCancel} />
           <div className="profile-sign">
             <b>{playerName}</b>
             <span>{companyName}</span>
@@ -241,7 +280,7 @@ export function Profile({ initial = defaultProfile, onSave, onCancel, memory }: 
           }}
         >
           <div className="profile-heading">
-            <h1>{onCancel ? title : "Twoja postać"}</h1>
+            <h1>{creating ? "Twoja postać" : title}</h1>
             <button type="button" onClick={randomize}>
               <Dices /> Losuj wygląd
             </button>
@@ -336,13 +375,11 @@ export function Profile({ initial = defaultProfile, onSave, onCancel, memory }: 
             onChange={(legs) => setLook({ ...look, legs })}
           />
           <div className="profile-actions">
-            {onCancel && (
-              <button type="button" className="button ghost" onClick={onCancel}>
-                Anuluj
-              </button>
-            )}
+            <button type="button" className="button ghost" onClick={onCancel}>
+              Anuluj
+            </button>
             <button type="submit" className="button yellow">
-              {onCancel ? (
+              {!creating ? (
                 <>
                   Zapisz zmiany <Check />
                 </>

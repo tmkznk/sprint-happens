@@ -5,7 +5,7 @@ export const defaultIdentity = { name: "Janusz", company: "JanuszSoft", gender: 
 type Identity = Pick<PlayerProfile, keyof typeof defaultIdentity>
 
 // Teksty z dodatków A–H. Wartości liczbowe reguł są w balance.ts.
-export const storiesFor = ({ company, gender }: Identity) => [
+export const storiesFor = ({ name, company, gender }: Identity, fromGarage = true) => [
   {
     stage: "Prolog",
     title: "Na swoim",
@@ -22,9 +22,13 @@ export const storiesFor = ({ company, gender }: Identity) => [
     title: "Teraz jesteśmy firmą",
     subtitle: "Pierwsze prawdziwe biuro",
     body: [
-      "Garaż przechodzi do historii. Dwa zlecenia, jeden pracownik i ekspres, który w końcu nie jest twoim prywatnym. Zrobiło się ciasno — szczególnie odkąd Paweł zaczął przychodzić do pracy codziennie.",
-      `Wynajmujesz pierwsze prawdziwe biuro. W cenie masz open space, gabinet ${gender === "female" ? "szefowej" : "szefa"} i pokój relaksu z kanapą. Czynsz też jest prawdziwy.`,
-      "Od teraz wszystko na poważnie: kontrakty, terminy, pensje i reputacja. Klienci to już nie tylko Mirek z internetu. No, w większości.",
+      fromGarage
+        ? `${name} i Paweł zamykają garaż po dwóch zleceniach dla Mirka. Na kartonie z ekspresem do kawy Paweł napisał „Infrastruktura krytyczna”.`
+        : `Czas na pierwsze biuro firmy ${company}. Biurka już stoją, ekspres działa. Teraz trzeba jeszcze zatrudnić kogoś, kto będzie pił tę kawę.`,
+      `Wynajmujesz pierwsze prawdziwe biuro. W cenie masz open space, gabinet ${gender === "female" ? "szefowej" : "szefa"} i pokój relaksu. Czynsz też jest prawdziwy.`,
+      fromGarage
+        ? "Biurka i ekspres czekają w magazynie. Wybierz „Rozstaw”, żeby ustawić je bez opłat. Potem czas na pierwsze zlecenie w nowym biurze."
+        : "Od teraz liczą się kontrakty, terminy, pensje i reputacja. Pierwsze oferty czekają na tablicy zleceń.",
     ],
     action: "Do biura",
   },
@@ -1420,6 +1424,7 @@ export const refusals = {
   coffeeBroken: "Ekspres strajkuje — dziś bez kawy.",
   notPaused: "Edycja biura wymaga pauzy.",
   prologueLocked: "Dostępne na dalszym etapie prologu.",
+  prologueTeamLost: "Ktoś odszedł z zespołu. Do przeprowadzki potrzebne są obie osoby.",
   notInStorage: "Tego mebla nie ma już w magazynie.",
   scrumMasterExists: "Firma ma już Scrum Mastera. Jeden wystarczy — dwóch zrobiłoby retro z retro.",
   sprintGoalPending: "Najpierw wybierz cel sprintu.",

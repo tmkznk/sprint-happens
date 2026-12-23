@@ -43,6 +43,15 @@ export function connect(id: string, name = DB_NAME): Promise<Vault> {
 }
 const writerKey = (id: string) => "writer:" + id
 
+function readChapterStart(raw: unknown) {
+  const start = decode(raw)
+  if (!start || start.story !== null || start.delivery !== null) return null
+  const g = start.session.game
+  if (g.chapter === 0 || (g.chapter === 1 && g.day !== 1)) return null
+  if (g.phase !== "work" || g.tick !== 0 || g.result || g.furniture.length || g.delivered) return null
+  return start
+}
+
 /** Każda karta zapisuje znacznik pod własnym kluczem, zawsze z tą samą
  * wartością unikalnego indeksu. Zmienić właściciela może wyłącznie acquire.
  * Spóźniona próba zapisu starej karty anuluje transakcję w całości. */
@@ -87,27 +96,20 @@ export class Vault {
           return
         }
         this.owns = true
-        const main = decode(current.result),
-          copy = decode(previous.result),
-          checkpoint = decode(chapter.result)
+        const main = decode(current.result)
         this.last = main ? current.result : undefined
         const blank =
           current.result === undefined && previous.result === undefined && chapter.result === undefined
         resolve({
           status: main ? "ok" : blank ? "empty" : "damaged",
           current: main,
-          previous: copy,
-          chapterStart:
-            checkpoint?.session.game.chapter === 2 &&
-            checkpoint.session.game.phase === "work" &&
-            checkpoint.session.game.tick === 0 &&
-            !checkpoint.session.game.result
-              ? checkpoint
-              : null,
+          previous: decode(previous.result),
+          chapterStart: readChapterStart(chapter.result),
         })
       }
     })
   }
+  /** Pominięcie chapter zachowuje punkt wznowienia, null usuwa go razem z zapisem nowej gry. */
   write(value: Snapshot | null, chapter?: Snapshot | null, release = false): Promise<boolean> {
     if (!this.owns) return Promise.reject(new NotOwner())
     const current = value && encode(value)
@@ -131,6 +133,7 @@ export class Vault {
       try {
         this.renew(store, release)
         if (start) store.put(start, "chapterStart")
+        else if (chapter === null) store.delete("chapterStart")
         if (current) {
           if (old && old.payload !== current.payload) store.put(old, "previous")
           store.put(current, "current")

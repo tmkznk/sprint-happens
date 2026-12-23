@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto"
 import { describe, it, expect } from "vitest"
-import { newGame, advance } from "../src/engine"
+import { newGame, advance, relocate } from "../src/engine"
 import { at, bathroomOpen, grid, layoutValid, seats } from "../src/engine/grid"
 import { aim, home, motion } from "../src/engine/motion"
 import { order } from "../src/engine/needs"
@@ -8,6 +8,7 @@ import { defaultProfile, personFor, player } from "../src/engine/profile"
 import { decode, encode, type Snapshot } from "../src/platform/schema"
 import { connect, NotOwner, STORE } from "../src/platform/vault"
 import { go, run, staffForStarter } from "./helpers"
+import { Player } from "./player"
 
 function initial(): Snapshot {
   return { session: staffForStarter(), story: null, delivery: null }
@@ -165,6 +166,43 @@ describe("Zapis i walidacja", () => {
     expect(await v.acquire()).toMatchObject({ status: "damaged", current: null, previous: s })
     await v.write(s)
     expect(await v.acquire()).toMatchObject({ status: "ok", current: s, previous: s })
+    v.close()
+  })
+  it("przechowuje początek małego biura oddzielnie od autozapisu i zastępuje go przy przeprowadzce", async () => {
+    const b = new Player(newGame(123, 0))
+    b.finishPrologue()
+    const v = await connect("player", "chapter-start")
+    await v.acquire()
+    b.s = relocate(b.s)!
+    const first = { session: b.s, story: null, delivery: null }
+    await v.write({ ...first, story: 1 }, first)
+    b.unpack()
+    await v.write({ ...first, session: b.s })
+    expect((await v.acquire())?.chapterStart).toEqual(first)
+    const second = { ...first, session: relocate(b.chapter())! }
+    await v.write({ ...second, story: 2 }, second)
+    expect((await v.acquire())?.chapterStart).toEqual(second)
+    await v.write({ session: newGame(456, 0), story: 0, delivery: null }, null)
+    expect((await v.acquire())?.chapterStart).toBeNull()
+    v.close()
+  })
+  it("odrzuca w miejscu punktu wznowienia prolog, trwający dzień i częściowo urządzone biuro", async () => {
+    const b = new Player(newGame(123, 0))
+    const garage = b.s
+    b.finishPrologue()
+    b.s = relocate(b.s)!
+    const v = await connect("player", "invalid-chapter-start")
+    await v.acquire()
+    const first = { session: b.s, story: null, delivery: null }
+    const working = run(b.s, 1)
+    const desk = b.g.storage[0]
+    b.buy({ kind: desk.kind, storage: desk.id })
+    for (const session of [garage, working, b.s]) {
+      await v.write(first, { ...first, session })
+      const saved = await v.acquire()
+      expect(saved?.current).toEqual(first)
+      expect(saved?.chapterStart).toBeNull()
+    }
     v.close()
   })
   it("serializuje przejęcie, odrzuca spóźniony zapis starej karty i pozwala wrócić po jej zamknięciu", async () => {

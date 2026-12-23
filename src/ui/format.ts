@@ -69,7 +69,7 @@ export function status(g: Game, e: Employee) {
   ]
 }
 export const movingIn = (g: Game) =>
-  g.chapter === 2 && g.phase === "work" && !g.furniture.length && g.storage.length > 0
+  g.chapter > 0 && g.phase === "work" && !g.furniture.length && g.storage.length > 0
 /** Scenki można przeczytać w celu misji. Zegar i decyzje pozostają w widoku gry. */
 export function officeAside(g: Game) {
   if (g.outbreak && g.phase === "work")

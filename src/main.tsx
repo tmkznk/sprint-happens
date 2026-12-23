@@ -2,7 +2,8 @@ import { createRoot } from "react-dom/client"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { Campaign } from "./platform/campaign"
 import { Game } from "./ui/Game"
-import { Profile } from "./ui/Profile"
+import { NewCompany } from "./ui/Profile"
+import { MainMenu } from "./ui/MainMenu"
 import { StartScreen } from "./ui/System"
 import { Editor } from "./editor/Editor"
 import "./ui/theme.css"
@@ -12,11 +13,12 @@ import "./ui/story.css"
 import "./ui/quick.css"
 import "./editor/editor.css"
 import "./ui/profile.css"
+import "./ui/menu.css"
 
 function Play({ campaign }: { campaign: Campaign }) {
   const status = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
-  if (status.mode === "onboarding")
-    return <Profile memory={status.memory} onSave={(profile) => campaign.fresh(0, profile)} />
+  if (status.creating) return <NewCompany campaign={campaign} />
+  if (status.mode === "empty" || status.mode === "menu") return <MainMenu campaign={campaign} />
   if (status.mode !== "playing") return <StartScreen campaign={campaign} />
   return <Game key={status.generation} campaign={campaign} />
 }
@@ -35,7 +37,7 @@ function App() {
     return () => window.removeEventListener("hashchange", route)
   }, [campaign])
   // Wejście wprost do edytora nie przejmuje zapisu gry. Po otwarciu
-  // z ustawień zachowujemy zatrzymaną sesję, także tę bez pamięci witryny.
+  // z menu zachowujemy zatrzymaną sesję, także tę bez pamięci witryny.
   useEffect(() => campaign?.start(), [campaign])
   return editing || !campaign ? <Editor /> : <Play campaign={campaign} />
 }

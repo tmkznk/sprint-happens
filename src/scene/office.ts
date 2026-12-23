@@ -38,6 +38,7 @@ export interface FrameInfo {
   playing: boolean
 }
 export interface SceneUI {
+  title?: "still" | "moving"
   showFacades?: boolean
   autoRevealMirrors?: boolean
   photo?: boolean
@@ -112,6 +113,7 @@ export class Office {
   private shadow = ""
   private dirty = true
   private last = 0
+  private titleTime = 0
   private walkingUntil = 0
   private current: Game | null = null
   private currentUI: SceneUI | null = null
@@ -150,19 +152,22 @@ export class Office {
     this.finish = new Finish(this.renderer, this.room.mirrors)
     this.scene.add(this.room.root, this.cue)
     this.key = illuminate(this.scene, chapter, level)
-    this.stop = gestures(canvas, this.view, {
-      change: this.adjust,
-      orbitMode: () => !!this.ui().orbit,
-      reset: () => this.reset(),
-      tap: this.tap,
-      startMove: this.startMove,
-      move: this.move,
-    })
+    this.stop = ui().title
+      ? () => {}
+      : gestures(canvas, this.view, {
+          change: this.adjust,
+          orbitMode: () => !!this.ui().orbit,
+          reset: () => this.reset(),
+          tap: this.tap,
+          startMove: this.startMove,
+          move: this.move,
+        })
     this.observer = new ResizeObserver(this.resize)
     this.frame = canvas.closest(".world")
     this.observer.observe(canvas)
     if (this.frame) this.observer.observe(this.frame)
     this.resize()
+    if (ui().title) this.view.reset()
     this.update(0)
   }
   invalidate() {
@@ -636,6 +641,7 @@ export class Office {
     if (document.hidden) return
     const { game: g, time, fraction, playing } = this.read(),
       ui = this.ui()
+    const rotating = ui.title === "moving" && !this.reduced.matches
     const changed =
       this.dirty ||
       this.portrait !== null ||
@@ -647,11 +653,18 @@ export class Office {
       this.current?.furniture !== g.furniture ||
       this.current?.staff.length !== g.staff.length
     if (!changed) {
-      if (!playing && this.current === g) return
+      if (!playing && !rotating && this.current === g) return
+      if (rotating && now - this.last < 40) return
       // Podczas marszu wyświetlamy także klatki pomiędzy kolejnymi
       // pozycjami stóp przy 2× i 4×. Na pauzie nadal pomijamy odrysowania.
       const period = this.reduced.matches ? 95 : now < this.walkingUntil ? 15 : 30
       if (playing && now - this.last < period) return
+    }
+    if (rotating) {
+      // Powolny łuk po otwartej stronie biura. Animacja korzysta z czasu
+      // ekranu, a dzień, pracownicy i wyposażenie pozostają na pauzie.
+      this.titleTime += Math.min(100, Math.max(0, now - this.last)) / 1000
+      this.view.orient(Math.PI / 4 + 0.42 * Math.sin(this.titleTime * 0.095), this.view.pitch)
     }
     if (playing && g.staff.some((e) => e.next !== null)) this.walkingUntil = now + 150
     this.refresh(g)

@@ -104,16 +104,25 @@ Poza scenariuszami Playwright z tabeli powyżej sprawdzono zmianę wydania w Chr
 1. Udostępnij pod `/` zawartość `dist/` z gałęzi [classic](https://github.com/tmkznk/sprint-happens/tree/classic) i zaczekaj, aż gra będzie gotowa offline.
 2. Bez zmiany adresu, portu ani profilu przeglądarki podmień udostępniany pakiet na `dist/` z `main`. Odśwież kartę, aby przeglądarka wykryła aktualizację.
 3. W pierwszej próbie wybierz **Zapisz i zaktualizuj**. W drugiej, zaczynając od czystego profilu, wybierz **Później**, zamknij wszystkie karty gry, a potem otwórz ją ponownie.
-4. W obu próbach pojawia się kreator postaci. Wybierz **Załóż firmę**, żeby otworzyć prolog. Przyjmij pierwsze zlecenie, zapisz grę i po komunikacie **Gra gotowa offline** odłącz sieć. Po odświeżeniu widoczny jest krok 2/8. Nowa gra używa własnej bazy zapisów.
+4. W obu próbach z menu głównego wybierz **Nowa gra**, a w kreatorze postaci **Załóż firmę**, żeby otworzyć prolog. Przyjmij pierwsze zlecenie, zapisz grę i po komunikacie **Gra gotowa offline** odłącz sieć. Po odświeżeniu i wybraniu **Kontynuuj** widoczny jest krok 2/8. Nowa gra używa własnej bazy zapisów.
+
+### Menu główne
+
+- [menu.spec.ts](tests/browser/menu.spec.ts) sprawdza pierwszą wizytę, FAQ, informacje o grze i powrót z kreatora bez utworzenia zapisu. Porównuje układ z zapisem i bez niego w pionie i poziomie.
+- Po powrocie z działającej symulacji test porównuje pełny zapis przed pobytem w menu i po nim. Sprawdza też błąd zapisu, ponowienie próby, edycję profilu i anulowanie nowej kampanii z zachowaniem kopii początku rozdziału.
+- [tour.spec.ts](tests/browser/tour.spec.ts) sprawdza wycieczkę z menu głównego, także offline i bez dostępu do pamięci witryny. [update.spec.ts](tests/browser/update.spec.ts) sprawdza aktualizację ze stopki oraz odmowę przełączenia wersji po błędzie zapisu.
 
 ### Widok biura i samouczek
 
+- [profile.spec.ts](tests/browser/profile.spec.ts) sprawdza brak opcji pominięcia prologu na ekranie startowym, w celu misji i menu gry. Po rozpoczęciu nowej gry, odświeżeniu strony i wybraniu **Kontynuuj** wraca pierwszy krok z wybranym profilem. [chapter.spec.ts](tests/browser/chapter.spec.ts) sprawdza też nową grę po bankructwie w starszym zapisie bez kopii, ponowienie rozdziału 2 i nową grę po epilogu.
+- [garage.test.ts](tests/garage.test.ts) sprawdza, czy odejście którejkolwiek osoby przed oddaniem gotowego projektu uniemożliwia przeprowadzkę. [garage.spec.ts](tests/browser/garage.spec.ts) powtarza prolog po odejściu Pawła i sprawdza zachowanie imienia oraz nazwy firmy.
+- Testy samego małego biura wczytują przygotowany zapis. [route.spec.ts](tests/browser/route.spec.ts) zaczyna od **Nowa gra** w menu głównym i przechodzi przez kreator postaci oraz wszystkie osiem kroków w garażu przed wejściem do biura.
 - [tutorial.spec.ts](tests/browser/tutorial.spec.ts) rozwija i zwija opis pierwszej umowy w zakładce „Projekty” i na tablicy w biurze, a następnie otwiera opis Janusza. Na ekranach 320 × 568, 390 × 844 i 1280 × 800 porównuje położenie czterech krawędzi ramki z przyciskiem, także po przewinięciu. Porównuje też piksele tego samego fragmentu tekstu przed rozjaśnieniem sceny i po nim.
 - [locations.spec.ts](tests/browser/locations.spec.ts) sprawdza widoczność zegara, brak banera w trzech lokacjach oraz nazwę spotkania nad stołem. [office.spec.ts](tests/browser/office.spec.ts) weryfikuje powiadomienie o odejściu, termin spłaty i przejście z salda do finansów. [quality.spec.ts](tests/browser/quality.spec.ts) sprawdza opis napraw i dostęp do odpowiedniej roli.
 
 ### Co sprawdzono w 3D
 
-- [profile.spec.ts](tests/browser/profile.spec.ts) wybiera imię, nazwę firmy i wygląd postaci, odświeża grę w trakcie samouczka i sprawdza edycję profilu oraz przejście do pierwszego biura. Osobna próba sprawdza odczyt starego zapisu, anulowanie edycji i domyślne wartości pustych pól.
+- [profile.spec.ts](tests/browser/profile.spec.ts) wybiera imię, nazwę firmy i wygląd postaci, odświeża grę w trakcie samouczka i sprawdza edycję profilu. Osobna próba sprawdza odczyt starego zapisu, anulowanie edycji i domyślne wartości pustych pól.
 - [no-webgl.spec.ts](tests/browser/no-webgl.spec.ts) sprawdza komunikat i ponowienie próby po uruchomieniu gry bez WebGL 2. [graphics.spec.ts](tests/browser/graphics.spec.ts) sprawdza wczytanie gry w 3D oraz pauzę i odtworzenie biura z zachowaniem przydziałów po utracie kontekstu WebGL.
 - [viewport.test.ts](tests/viewport.test.ts) sprawdza promieniami prześwit przez każdą kwaterę okna biurowego, garażowego oraz cztery szybki w bramie. Za szybami nie może być żadnej płyty ani ilustracji. Test śledzi cztery ściany i ich okna co 5° podczas pełnego obrotu. Sprawdza stałą wysokość, kolejność rysowania, zerowe krycie ścian od strony kamery, płynne odsłonięcie ścian w tle, przejście przez 0° oraz rzut z góry. Sprawdza też położenie zawiasów drzwi wewnętrznych, trafianie w pola poza środkowym kadrem i zachowanie wybranego zbliżenia przy zmianie orientacji telefonu.
 - [viewport.spec.ts](tests/browser/viewport.spec.ts) przesuwa ekspres poza dawną krawędź widoku i otwiera go dotykiem. Sprawdza wymiary płótna pod interfejsem, dostęp do przycisków po zbliżeniu, ułożenie karty projektu i zegara oraz dostęp do oferty w poziomie na ekranach 844 × 390, 667 × 375 i 568 × 320.
@@ -147,25 +156,27 @@ W sekcji „Zespół w ruchu” odtworzyłem cały film i cztery ujęcia do wybo
 
 ### Czy biuro wystarcza do wygranej?
 
-Test [route.spec.ts](tests/browser/route.spec.ts) wykonuje całą drogę od pierwszego włączenia po epilog. Powtarza decyzje testowego gracza przez przyciski i dotyk. Przeglądarka korzysta z kontrolowanego zegara, który pozwala szybko rozegrać 64 dni, przestrzegając ograniczenia 250 ms na klatkę. Test ustala powtarzalne ziarno 123. Nie wstawia zapisu do gry i nie zmienia stanu firmy. Po każdym rozliczeniu sprawdza w IndexedDB wszystkie pola świata, pauzę i zapamiętane tempo.
+Test [route.spec.ts](tests/browser/route.spec.ts) wykonuje całą drogę od pierwszego włączenia po epilog. Powtarza decyzje testowego gracza przez przyciski i dotyk. Przeglądarka korzysta z kontrolowanego zegara z ograniczeniem 250 ms na klatkę. Test ustala powtarzalne ziarno 123. Nie wstawia zapisu do gry i nie zmienia stanu firmy. Po każdym rozliczeniu sprawdza w IndexedDB wszystkie pola świata, pauzę i zapamiętane tempo.
 
 **Przy sterowaniu z biura obserwator DOM nie wykrył ani jednego otwarcia zakładki zarządzania.** Trasa prowadzi przez kopertę ze zleceniami, role na pasku projektu, „Skład”, „Dobierz”, ustawianie mebli po dotknięciu podłogi, rozpakowanie magazynu i oddawanie z paska. Po drodze pojawiają się krótkie karty wyboru, potwierdzenia, decyzje w zdarzeniach i Scrumie, podsumowania oraz przerywniki.
 
 | Etap | Dzień | Saldo po kosztach | Reputacja | Projekty w tym etapie |
 | --- | ---: | ---: | ---: | ---: |
 | Garaż | 2 | — | — | 2 |
-| Małe biuro | 18 | 55 600 zł | 81 | 6 |
-| Duże biuro | 64 | 132 300 zł | 78 | 13 |
+| Małe biuro | 12 | 93 100 zł | 67 | 6 |
+| Duże biuro | 51 | 235 600 zł | 95 | 10 |
 
-Po garażu licznik dni rusza od początku. W przeglądarce porównano 65 rozliczeń, w tym pierwszy dzień w garażu. Drugi dzień w garażu kończy się oddaniem projektu, bez kolejnego rozliczenia. Zwycięstwo w dużym biurze nastąpiło po 13 projektach, bo wcześniej gracz nie spełniał wszystkich warunków jednocześnie. Osobny test [garage.spec.ts](tests/browser/garage.spec.ts) gra w tempie 4× w czasie rzeczywistym, od pierwszej umowy przez drugie biurko aż do przejścia do małego biura.
+Po garażu licznik dni rusza od początku. W Chrome offline porównano 52 rozliczenia, w tym pierwszy dzień w garażu. Drugi dzień w garażu kończy się oddaniem projektu, bez kolejnego rozliczenia. W małym biurze Janusz i Paweł dostają biurka z garażu. [Test przeprowadzki](tests/browser/garage.spec.ts) sprawdza też własny profil gracza, wczytanie przed rozpakowaniem i po nim, przełączanie między sklepem a magazynem oraz bezpłatny przydział stanowisk. [Test kampanii](tests/campaign.test.ts) sprawdza, czy nierozpakowany ekspres dotrze do dużego biura.
 
 ### Pełna kampania offline
 
-Wariant `PW_OFFLINE=1` dotyczy ścieżki z widoku biura. Test czeka na instalację pakietu PWA, odłącza sieć dla testowej przeglądarki jeszcze przed naciśnięciem „Do garażu” i ponownie otwiera stronę. Powtarza wczytanie przy przejściu do małego biura, przy przeprowadzce i po wybraniu epilogu. Przy każdym otwarciu sprawdza tytuł właściwej karty fabularnej i odczyt ilustracji. Przed każdym odświeżeniem sprawdza również liczbę otwartych paneli. Dla tej samej partii nadal obowiązuje porównanie wszystkich 65 rozliczeń z silnikiem.
+Wariant `PW_OFFLINE=1` dotyczy ścieżki z widoku biura. Test czeka na instalację pakietu PWA, odłącza sieć dla testowej przeglądarki jeszcze przed naciśnięciem „Do garażu” i ponownie otwiera stronę. Powtarza wczytanie przy obu przeprowadzkach i po wybraniu epilogu. Przy każdym otwarciu sprawdza tytuł właściwej karty fabularnej i odczyt ilustracji. Przed każdym odświeżeniem sprawdza również liczbę otwartych paneli. Wszystkie rozliczenia porównuje z silnikiem.
 
 Przy ekranie 320 × 568 Chrome i mobilny WebKit dotarły do epilogu bez sieci. W każdym silniku wczytano cztery karty fabularne i potwierdzono zgodność wszystkich rozliczeń. Wariant `PW_PORTABLE=1` otwiera plik HTML bez serwera i powtarza tę samą trasę bez dostępu do sieci. Podczas tej partii liczba żądań HTTP i HTTPS wyniosła zero w obu przeglądarkach. W dodatkowej próbie w Chrome na ekranie 1280 × 720 gra z pliku HTML również dotarła do epilogu bez sieci. Całą kampanię rozegrano z widoku biura, z kartą projektu obok zegara.
 
 ### Zakres sprawdzeń
+
+[route.spec.ts](tests/browser/route.spec.ts) porównuje punkty wznowienia po obu przeprowadzkach ze stanem silnika. W osobnej próbie gracz kończy prolog, urządza małe biuro, edytuje profil i bankrutuje. Po zamknięciu karty i ponownym otwarciu gry dwukrotnie korzysta z **Ponów rozdział 1**. Test sprawdza cały stan po wznowieniu oraz usunięcie kopii po rozpoczęciu nowej gry. [save.spec.ts](tests/browser/save.spec.ts) sprawdza odzyskanie obu rozdziałów po uszkodzeniu głównego zapisu.
 
 | Obszar | Szczegóły |
 | --- | --- |
@@ -181,6 +192,12 @@ Przy ekranie 320 × 568 Chrome i mobilny WebKit dotarły do epilogu bez sieci. W
 [quality.spec.ts](tests/browser/quality.spec.ts) ustawia osobną sytuację testową z czterema rolami technicznymi. Każda ma jeden błąd wykryty i jeden nadal ukryty. Dotknięcie licznika błędów pokazuje pracownika przy stanowisku i umożliwia uzupełnienie brakującej roli. Po usunięciu ostatniego znanego błędu znika oznaczenie, również po wczytaniu. Wskaźnik napraw uwzględnia wcześniej ukończone poprawki. [layout.spec.ts](tests/browser/layout.spec.ts) sprawdza przeniesienie podświetlenia z zakładki na przycisk skrótu w biurze, a następnie odzyskanie miejsca na grę po włączeniu zegara.
 
 ## Jak czytać wyniki balansu
+
+Obecna seria `SERIES=72 npm run balance` zaczyna każdą kampanię w garażu. Test odczytuje zapis przed pierwszą przeprowadzką i po niej, a następnie rozstawia meble z magazynu. Przy planowaniu równoległych zleceń bot zakłada 78 pp DevOps dziennie. Jeśli Paweł ma w zespole backendowca z częstymi przerwami, przy obciążeniu powyżej 600 pp bot zatrudnia trzecią osobę do tej roli. Te decyzje dotyczą wyłącznie gracza testowego.
+
+We wszystkich 72 próbach po wczytaniu do małego biura trafili założyciel i Paweł oraz komplet mebli. Bot wygrał 72 kampanie między 39. a 161. dniem, z medianą 54 dni. Test odczytał 6 086 zapisów. W próbie 35 odbudowa reputacji zajęła ponad 120 dni w dużym biurze, dlatego test daje na rozdział 2 do 180 dni. W samej grze nie ma limitu dni.
+
+### Wcześniejsza seria od małego biura
 
 [Wyniki 72 partii w CSV](BALANS.csv) są zapisem działania jednego algorytmu dla kolejnych ziaren od 1 do 72, zaczynając od małego biura. Gracz testowy zatrudnia specjalistów dla przyjętych ról, przenosi ich między umowami według terminów, korzysta z QA, unika zbyt wielu równoległych projektów i uruchamia Scrum. Nie widzi ukrytych błędów. Szczegóły zawierają [player.ts](tests/player.ts) i [series.test.ts](tests/series.test.ts).
 

@@ -54,7 +54,7 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
     await button(page, "Do garażu").click()
     await button(page, "Zobacz zlecenie").click()
     await button(page, "Przyjmij zlecenie").click()
-    await button(page, "Ustawienia").click()
+    await button(page, "Menu").click()
     await expect(page.getByText("Gra gotowa offline")).toBeVisible()
     await expect(button(page, "Dostępna aktualizacja")).toHaveCount(0)
     newer = true
@@ -68,9 +68,8 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
     await page.close()
     const reopened = await context.newPage()
     await reopened.goto(url)
-    await expect(reopened.getByText("Krok 2/8")).toBeVisible()
+    await expect(button(reopened, "Kontynuuj")).toBeVisible()
     await expect(reopened).not.toHaveTitle(/v2/)
-    await button(reopened, "Ustawienia").click()
     await button(reopened, "Dostępna aktualizacja").click()
     await reopened.evaluate(() => {
       // Tylko ten kontekst przeglądarki. Symuluj chwilowo zajętą pamięć.
@@ -81,18 +80,21 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
       }
     })
     await button(reopened, "Zaktualizuj").click()
-    await expect(reopened.locator(".toast")).toContainText("Aktualizacja nie powiodła się")
+    await expect(reopened.getByRole("dialog", { name: "Aktualizacja nie powiodła się" })).toBeVisible()
+    await button(reopened, "Zamknij").click()
     await expect(reopened).not.toHaveTitle(/v2/)
     await button(reopened, "Dostępna aktualizacja").click()
     await button(reopened, "Zaktualizuj").click()
     await expect(reopened).toHaveTitle(/v2/)
+    await button(reopened, "Kontynuuj").click()
     await expect(reopened.getByText("Krok 2/8")).toBeVisible()
-    await button(reopened, "Ustawienia").click()
+    await button(reopened, "Menu").click()
     await expect(reopened.getByText("Gra gotowa offline")).toBeVisible()
     await expect(button(reopened, "Dostępna aktualizacja")).toHaveCount(0)
     await context.setOffline(true)
     await reopened.reload()
     await expect(reopened).toHaveTitle(/v2/)
+    await button(reopened, "Kontynuuj").click()
     await expect(reopened.getByText("Krok 2/8")).toBeVisible()
   } finally {
     server.close()

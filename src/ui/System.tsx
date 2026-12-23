@@ -1,52 +1,23 @@
 import { useState, useSyncExternalStore } from "react"
 import {
   AlertTriangle,
-  DraftingCompass,
+  CircleCheck,
+  House,
   ArrowRight,
-  BookOpenCheck,
-  ChevronRight,
   Download,
+  DraftingCompass,
   HardDrive,
   RefreshCw,
-  Rotate3D,
-  RotateCcw,
-  SkipForward,
   WifiOff,
 } from "lucide-react"
 import type { Campaign } from "../platform/campaign"
 import { personFor } from "../engine/profile"
 import { Avatar, Jump, Logo } from "./atoms"
+import { Modal } from "./Modal"
 import { useUI } from "./state"
-
-export function TourLink({ compact = false }: { compact?: boolean }) {
-  const { app, campaign, offline, toast } = useUI()
-  const url = offline.status === "file" ? "./Biura-3D.html" : "./biura/"
-  const separate = app.memory || app.error
-  return (
-    <a
-      className={compact ? "story-tour" : "jump"}
-      href={url}
-      target={separate ? "_blank" : undefined}
-      rel="noopener"
-      onClick={async (event) => {
-        campaign.runtime.pause()
-        if (separate || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
-        event.preventDefault()
-        if (await campaign.save()) location.assign(url)
-        else
-          toast("Nie udało się zapisać gry. Kliknij ponownie, żeby otworzyć wycieczkę w nowej karcie.", true)
-      }}
-    >
-      <Rotate3D />
-      <span>{compact ? "Zwiedź biura 3D" : "Wycieczka po biurach 3D"}</span>
-      {!compact && <ChevronRight size={17} />}
-    </a>
-  )
-}
 
 export function StartScreen({ campaign }: { campaign: Campaign }) {
   const state = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
-  const [reset, ask] = useState(false)
   const status = state.mode
   return (
     <main className="startup">
@@ -77,39 +48,27 @@ export function StartScreen({ campaign }: { campaign: Campaign }) {
             </button>
           </>
         )}
-        {status === "damaged" &&
-          (reset ? (
-            <>
-              <h2>Zacząć od nowa?</h2>
-              <p>Nowa misja zastąpi uszkodzony zapis.</p>
-              <button className="button danger wide" onClick={campaign.setup}>
-                Rozpocznij prolog
+        {status === "damaged" && (
+          <>
+            <h2>Nie można wczytać zapisu</h2>
+            <p>Zapis jest uszkodzony lub pochodzi z innej wersji gry.</p>
+            {state.backupDay !== null ? (
+              <button className="button yellow wide" onClick={campaign.backup}>
+                Wczytaj kopię · dzień {state.backupDay}
               </button>
-              <button className="button ghost wide" onClick={() => ask(false)}>
-                Anuluj
+            ) : (
+              <p>Brak poprawnej kopii poprzedniego zapisu.</p>
+            )}
+            {state.retryChapter !== null && (
+              <button className="button ghost wide" onClick={campaign.repeat}>
+                Wróć do początku rozdziału {state.retryChapter}
               </button>
-            </>
-          ) : (
-            <>
-              <h2>Nie można wczytać zapisu</h2>
-              <p>Zapis jest uszkodzony lub pochodzi z innej wersji gry.</p>
-              {state.backupDay !== null ? (
-                <button className="button yellow wide" onClick={campaign.backup}>
-                  Wczytaj kopię · dzień {state.backupDay}
-                </button>
-              ) : (
-                <p>Brak poprawnej kopii poprzedniego zapisu.</p>
-              )}
-              {state.canRetry && (
-                <button className="button ghost wide" onClick={campaign.repeat}>
-                  Wróć do początku rozdziału 2
-                </button>
-              )}
-              <button className="button ghost wide" onClick={() => ask(true)}>
-                Nowa misja
-              </button>
-            </>
-          ))}
+            )}
+            <button className="button ghost wide" onClick={campaign.setup}>
+              Nowa gra
+            </button>
+          </>
+        )}
       </div>
     </main>
   )
@@ -119,14 +78,14 @@ export function SaveAlert() {
   if (campaign.exitTest) return null
   if (!app.error && !app.memory) return null
   return (
-    <button className="storage-alert" role="alert" onClick={() => open("settings")}>
+    <button className="storage-alert" role="alert" onClick={() => open("menu")}>
       <AlertTriangle />
       {app.memory ? "Gra bez zapisu" : "Błąd zapisu · spróbuj ponownie"}
     </button>
   )
 }
 export function System() {
-  const { app, offline, campaign, confirm, restart, toast, g, setEditingProfile } = useUI()
+  const { app, campaign, toast, g, setEditingProfile } = useUI()
   if (campaign.exitTest)
     return (
       <>
@@ -136,15 +95,9 @@ export function System() {
         </Jump>
       </>
     )
-  const status = {
-    checking: "Pobieranie plików…",
-    dev: "Tryb deweloperski",
-    file: "Wszystkie pliki w HTML",
-    ready: "Gra gotowa offline",
-    failed: "Brak pełnego pakietu offline",
-  }
   return (
     <>
+      <ReturnToMenu />
       <div className="card system">
         <div className="row">
           <HardDrive />
@@ -172,54 +125,7 @@ export function System() {
           </button>
         )}
         <hr />
-        <div className="row">
-          <WifiOff />
-          <b>{status[offline.status]}</b>
-        </div>
-        {offline.status === "file" ? (
-          <p className="subtle">
-            To wersja przenośna. Aby zainstalować grę na ekranie głównym, uruchom wersję internetową.
-          </p>
-        ) : offline.install === "installed" ? (
-          <span className="good">Aplikacja zainstalowana</span>
-        ) : offline.install === "native" ? (
-          <button className="button yellow" onClick={campaign.offline.install}>
-            <Download />
-            Zainstaluj grę
-          </button>
-        ) : (
-          <details className="more">
-            <summary>
-              <Download />
-              Jak zainstalować grę?
-            </summary>
-            <p>
-              {offline.install === "ios"
-                ? "W Safari stuknij Udostępnij, wybierz „Do ekranu początkowego”, a potem „Dodaj”."
-                : "Otwórz menu przeglądarki i wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”. Instalacja wymaga obsługiwanej przeglądarki i bezpiecznego połączenia."}
-            </p>
-          </details>
-        )}
-        {offline.update && (
-          <button
-            className="button yellow"
-            disabled={offline.upgrading || app.memory}
-            onClick={() =>
-              confirm({
-                title: "Zaktualizować grę?",
-                body: "Gra przejdzie na pauzę. Po udanym zapisie aplikacja wczyta nową wersję.",
-                label: "Zaktualizuj",
-                action: async () => {
-                  if (!(await campaign.update()))
-                    toast("Aktualizacja nie powiodła się. Gra pozostała w tej wersji.", true)
-                },
-              })
-            }
-          >
-            <RefreshCw />
-            Dostępna aktualizacja
-          </button>
-        )}
+        <DeviceOptions campaign={campaign} />
       </div>
       <Jump
         icon={<Avatar person={personFor(g, 0)} size={36} />}
@@ -230,26 +136,114 @@ export function System() {
       >
         Edytuj profil
       </Jump>
-      <TourLink />
-      <Jump
-        icon={<DraftingCompass />}
-        onClick={() => {
-          location.hash = "edytor"
-        }}
-      >
-        Edytor biur
-      </Jump>
-      <Jump icon={<RotateCcw />} onClick={() => restart(1)}>
-        Nowa gra
-      </Jump>
-      {g.chapter === 0 ? (
-        <Jump icon={<SkipForward />} onClick={() => restart(1, true)}>
-          Pomiń prolog
-        </Jump>
+    </>
+  )
+}
+
+export function ReturnToMenu() {
+  const { campaign, app } = useUI()
+  const [pending, setPending] = useState(false)
+  async function leave() {
+    setPending(true)
+    if (!(await campaign.returnToMenu())) setPending(false)
+  }
+  return (
+    <>
+      <button className="button green wide" onClick={leave} disabled={pending}>
+        <House /> {pending ? "Zapisywanie…" : "Wróć do menu głównego"}
+      </button>
+      {app.error && (
+        <p className="caution" role="alert">
+          Nie udało się zapisać gry. Sprawdź wolne miejsce i spróbuj ponownie.
+        </p>
+      )}
+    </>
+  )
+}
+
+const statusText = {
+  checking: "Pobieranie plików…",
+  dev: "Tryb deweloperski",
+  file: "Wszystkie pliki w HTML",
+  ready: "Gra gotowa offline",
+  failed: "Brak pełnego pakietu offline",
+}
+
+export function DeviceOptions({ campaign, compact = false }: { campaign: Campaign; compact?: boolean }) {
+  const offline = useSyncExternalStore(campaign.offline.subscribe, campaign.offline.snapshot)
+  const { memory, mode } = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
+  const [dialog, show] = useState<"install" | "update" | "failed" | null>(null)
+  const close = () => show(null)
+  const native = offline.install === "native"
+  return (
+    <>
+      <span className="row offline-state" data-state={offline.status}>
+        {offline.status === "ready" || offline.status === "file" ? <CircleCheck /> : <WifiOff />}
+        <b>{statusText[offline.status]}</b>
+      </span>
+      {offline.status === "file" ? (
+        !compact && (
+          <p className="subtle">
+            To wersja przenośna. Aby zainstalować grę na ekranie głównym, uruchom wersję internetową.
+          </p>
+        )
+      ) : offline.install === "installed" ? (
+        !compact && <span className="good">Aplikacja zainstalowana</span>
       ) : (
-        <Jump icon={<BookOpenCheck />} onClick={() => restart(0)}>
-          Zagraj w prolog
-        </Jump>
+        <button
+          className={compact ? "title-install" : native ? "button yellow" : "link"}
+          onClick={native ? campaign.offline.install : () => show("install")}
+        >
+          <Download />
+          {native || compact ? "Zainstaluj grę" : "Jak zainstalować grę?"}
+        </button>
+      )}
+      {offline.update && !memory && (
+        <button
+          className={compact ? "title-update" : "button yellow"}
+          disabled={offline.upgrading}
+          onClick={() => show("update")}
+        >
+          <RefreshCw />
+          Dostępna aktualizacja
+        </button>
+      )}
+      {dialog === "install" && (
+        <Modal title="Jak zainstalować grę?" close={close}>
+          <p>
+            {offline.install === "ios"
+              ? "W Safari stuknij Udostępnij, wybierz „Do ekranu początkowego”, a potem „Dodaj”."
+              : "Otwórz menu przeglądarki i wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”. Instalacja wymaga obsługiwanej przeglądarki i bezpiecznego połączenia."}
+          </p>
+        </Modal>
+      )}
+      {dialog === "update" && (
+        <Modal title="Zaktualizować grę?" close={offline.upgrading ? undefined : close}>
+          <p>
+            {mode === "playing"
+              ? "Gra przejdzie na pauzę. Po udanym zapisie aplikacja wczyta nową wersję."
+              : "Gra uruchomi się ponownie w nowej wersji. Twój postęp zostanie zachowany."}
+          </p>
+          <div className="modal-actions">
+            <button className="button ghost" disabled={offline.upgrading} onClick={close}>
+              Anuluj
+            </button>
+            <button
+              className="button yellow"
+              disabled={offline.upgrading}
+              onClick={async () => {
+                if (!(await campaign.update())) show("failed")
+              }}
+            >
+              Zaktualizuj
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog === "failed" && (
+        <Modal title="Aktualizacja nie powiodła się" close={close}>
+          <p>Gra pozostała w tej wersji. Sprawdź zapis i spróbuj ponownie.</p>
+        </Modal>
       )}
     </>
   )

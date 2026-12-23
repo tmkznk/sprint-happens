@@ -15,7 +15,7 @@ import {
   Hammer,
   Pause,
   Play,
-  Settings2,
+  Menu,
   Star,
   Sun,
   UsersRound,
@@ -33,7 +33,7 @@ import { EventDialog } from "./EventDialog"
 import { Modal } from "./Modal"
 import { GoalDialog, RetroDialog } from "./Scrum"
 import { Store } from "./Furniture"
-import { About, Daily, Debt, Finance, Mission, Plan, Rules, Settings } from "./Management"
+import { About, Daily, Debt, Finance, Mission, Plan, Rules, GameMenu } from "./Management"
 import { Projects, Report, ProjectTabs } from "./Projects"
 import { lockFor, useUI, type Panel } from "./state"
 import { Guidance } from "./Tutorial"
@@ -47,7 +47,7 @@ const views = {
   shop: Store,
   mission: Mission,
   finance: Finance,
-  settings: Settings,
+  menu: GameMenu,
   faq: Rules,
   about: About,
 }
@@ -58,7 +58,7 @@ const titles = {
   shop: "Urządź biuro",
   mission: "Cel misji",
   finance: "Finanse",
-  settings: "Ustawienia",
+  menu: "Menu",
   faq: "Zasady gry",
   about: "O grze",
 }
@@ -143,11 +143,11 @@ function Header() {
         </span>
       </button>
       <IconButton
-        label="Ustawienia"
+        label="Menu"
         className={"gear " + (offline.update || app.error ? "dot" : "")}
-        onClick={() => open("settings")}
+        onClick={() => open("menu")}
       >
-        <Settings2 />
+        <Menu />
       </IconButton>
     </header>
   )
@@ -196,7 +196,7 @@ function PanelView({ name }: { name: Panel }) {
   useEffect(() => {
     if (top.current) top.current.scrollTop = 0
   }, [name, list, filter, active?.id])
-  const back = name === "recruit" ? "team" : name === "about" || name === "faq" ? "settings" : null
+  const back = name === "recruit" ? "team" : name === "about" || name === "faq" ? "menu" : null
   const touch = useRef<number | null>(null)
   return (
     <aside aria-label={titles[name]} className={"sheet " + (expanded ? "expanded" : "")} key={name}>

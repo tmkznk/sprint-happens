@@ -1,15 +1,28 @@
 import { useEffect, useLayoutEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { ArrowRight, BookOpen, ChevronDown, ChevronUp, SkipForward } from "lucide-react"
+import { ArrowRight, BookOpen, ChevronDown, ChevronUp } from "lucide-react"
 import { B } from "../data/balance"
-import { stepsFor } from "../data/copy"
+import { refusals, stepsFor } from "../data/copy"
 import { player } from "../engine/profile"
 import { complete } from "../engine/projects"
-import { pawel } from "../engine/staff"
+import { prologueInterrupted } from "../engine/prologue"
 import { useUI, type UI } from "./state"
 
+export function RetryPrologue({ floating = false }: { floating?: boolean }) {
+  const { restart } = useUI()
+  return (
+    <div className={floating ? "float-card caution" : "caution"}>
+      {refusals.prologueTeamLost}{" "}
+      <button className="link" onClick={restart}>
+        Powtórz prolog
+      </button>
+    </div>
+  )
+}
+
 export function TutorialStep({ mission = false, inline = false }: { mission?: boolean; inline?: boolean }) {
-  const { g, open, shortlist, showBoard, select, begin, compact, setCompact, close, restart } = useUI()
+  const { g, open, shortlist, showBoard, select, begin, compact, setCompact, close } = useUI()
+  if (prologueInterrupted(g)) return <RetryPrologue />
   const step = g.tutorial
   const story = stepsFor(player(g))[step - 1]
   if (!story) return null
@@ -84,12 +97,6 @@ export function TutorialStep({ mission = false, inline = false }: { mission?: bo
           </button>
         </div>
       )}
-      {mission && (
-        <button className="link" onClick={() => restart(1, true)}>
-          <SkipForward />
-          Pomiń prolog
-        </button>
-      )}
     </section>
   )
 }
@@ -101,6 +108,7 @@ function target(ui: UI) {
   if (
     g.result ||
     g.chapter ||
+    prologueInterrupted(g) ||
     app.story !== null ||
     modal ||
     app.delivery !== null ||
@@ -180,18 +188,8 @@ export function Guidance() {
 }
 
 export function GarageHelp() {
-  const { g, open, restart } = useUI()
+  const { g, open } = useUI()
   if (g.chapter || g.result || g.phase !== "work") return null
-  const lost = g.departed.some((e) => e.id === 0 || e.id === pawel)
-  if (lost)
-    return (
-      <div className="float-card caution">
-        Brakuje osoby potrzebnej do zlecenia.
-        <button className="link" onClick={() => restart(0)}>
-          Powtórz prolog
-        </button>
-      </div>
-    )
   if (g.tutorial === 3 || g.tutorial === 8) {
     const missing = g.staff.find((e) => e.project === null || e.desk === null || e.activity === "floor")
     if (missing && !complete(g.projects[0]))

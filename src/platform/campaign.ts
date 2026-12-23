@@ -1,22 +1,23 @@
 import { B } from "../data/balance"
-import { newGame } from "../engine"
-import { player, type PlayerProfile } from "../engine/profile"
-import type { Session } from "../engine/types"
+import { newGame, relocate } from "../engine"
+import type { PlayerProfile } from "../engine/profile"
+import type { Chapter, Session } from "../engine/types"
 import { Offline } from "./offline"
 import { Runtime } from "./runtime"
 import type { Snapshot, Story } from "./schema"
 import { connect, DB_NAME, NotOwner, type Vault } from "./vault"
 
-type Mode = "loading" | "onboarding" | "playing" | "damaged" | "duplicate" | "unavailable"
+type Mode = "loading" | "empty" | "menu" | "playing" | "damaged" | "duplicate" | "unavailable"
 interface Status {
   mode: Mode
+  creating: boolean
   story: Story
   delivery: number | null
   saved: boolean
   error: boolean
   memory: boolean
   backupDay: number | null
-  canRetry: boolean
+  retryChapter: Chapter | null
   generation: number
 }
 type Packet = { type: "pause" | "yield" | "taken" | "released"; from: string; to?: string }
@@ -25,17 +26,18 @@ type Packet = { type: "pause" | "yield" | "taken" | "released"; from: string; to
  * konkretną, niemutowalną klatkę. Karty nie wymieniają danych o rozgrywce. */
 export class Campaign {
   constructor(readonly exitTest?: () => void) {}
-  readonly runtime = new Runtime(newGame(0, 0))
+  readonly runtime = new Runtime()
   readonly offline = new Offline()
   private state: Status = {
     mode: "loading",
+    creating: false,
     saved: false,
     error: false,
     memory: false,
     story: null,
     delivery: null,
     backupDay: null,
-    canRetry: false,
+    retryChapter: null,
     generation: 0,
   }
   private db?: Vault
@@ -116,19 +118,25 @@ export class Campaign {
     this.releaseLock()
     this.active = false
     this.runtime.pause()
-    this.set({ mode: "duplicate" })
+    this.set({ mode: "duplicate", creating: false })
   }
-  private load(value: Snapshot, saved: boolean) {
+  private load(value: Snapshot, saved: boolean, mode: "playing" | "menu" = "playing") {
     this.transition = undefined
+    // Nowa gra lub odzyskanie kopii z innego rozdziału unieważnia stary punkt wznowienia.
+    if (this.chapterStart && this.chapterStart.session.game.chapter !== value.session.game.chapter) {
+      this.chapterStart = null
+      this.unsavedStart = true
+    }
     this.runtime.replace(value.session)
     this.set({
       story: value.story,
       delivery: value.delivery,
-      mode: "playing",
+      mode,
+      creating: false,
       saved,
       generation: this.state.generation + 1,
       error: false,
-      canRetry: !!this.chapterStart,
+      retryChapter: this.chapterStart?.session.game.chapter ?? null,
     })
   }
   private async open(force = false) {
@@ -148,16 +156,17 @@ export class Campaign {
       this.unsavedStart = false
       this.set({
         memory: false,
+        creating: false,
+        error: false,
         backupDay: data.previous?.session.game.day ?? null,
-        canRetry: !!this.chapterStart,
+        retryChapter: this.chapterStart?.session.game.chapter ?? null,
       })
-      if (data.current) this.load(data.current, true)
-      else if (data.status === "empty") this.setup()
-      else this.set({ mode: "damaged" })
+      if (data.current) this.load(data.current, true, force ? "playing" : "menu")
+      else this.set({ mode: data.status === "empty" ? "empty" : "damaged", saved: false })
     } catch {
       this.releaseLock()
       this.active = false
-      this.set({ mode: "unavailable", error: true })
+      this.set({ mode: "unavailable", creating: false, error: true })
     }
   }
   takeOver = async () => {
@@ -183,9 +192,25 @@ export class Campaign {
     void this.open()
   }
   withoutStorage = () => {
-    this.set({ memory: true, mode: "onboarding" })
+    this.set({ memory: true, mode: "empty", saved: false, error: false })
   }
-  setup = () => this.set({ mode: "onboarding" })
+  setup = () => {
+    this.runtime.pause()
+    this.set({ creating: true })
+  }
+  cancelSetup = () => this.set({ creating: false })
+  resume = () => {
+    if (this.state.mode === "menu") this.set({ mode: "playing" })
+  }
+  returnToMenu = async () => {
+    if (this.state.mode !== "playing" || this.exitTest) return false
+    this.runtime.pause()
+    const paused = this.runtime.current()
+    if (!this.state.memory && !(await this.save())) return false
+    if (this.state.mode !== "playing" || this.runtime.current() !== paused) return false
+    this.set({ mode: "menu" })
+    return true
+  }
   backup = () => {
     if (this.previous && this.state.mode === "damaged") {
       this.load(this.previous, false)
@@ -196,12 +221,16 @@ export class Campaign {
     if (!this.db || !this.active || this.state.memory) return false
     const { mode } = this.state
     const { delivery, story } = this.transition ?? this.state
-    const data = mode === "playing" ? { session: this.runtime.current(), delivery, story } : null
-    const start = this.unsavedStart ? this.chapterStart : null
+    // Puste menu pokazuje garaż, ale nigdy nie zapisuje go jako kampanii.
+    // W menu z kampanią zapisujemy tylko zmiany wprowadzone w edytorze profilu.
+    const writeGame = mode === "playing" || (mode === "menu" && !this.state.saved)
+    const data = writeGame ? { session: this.runtime.current(), delivery, story } : null
+    const start = this.unsavedStart ? this.chapterStart : undefined
     try {
       await this.db.write(data, start, release)
-      if (start && start === this.chapterStart) this.unsavedStart = false
+      if (start === this.chapterStart) this.unsavedStart = false
       if (data && (!this.state.saved || this.state.error)) this.set({ saved: true, error: false })
+      else if (!data && this.state.error) this.set({ error: false })
       return true
     } catch (error) {
       if (error instanceof NotOwner) this.deactivate()
@@ -209,16 +238,16 @@ export class Campaign {
       return false
     }
   }
-  fresh = (chapter: 0 | 1, profile = player(this.runtime.current().game)) => {
-    const session = newGame(Date.now(), chapter)
+  fresh = (profile: PlayerProfile) => {
+    const session = newGame(Date.now(), 0)
     session.game.profile = profile
-    this.load({ session, story: chapter, delivery: null }, false)
+    this.load({ session, story: 0, delivery: null }, false)
     void this.save()
   }
   updateProfile = (profile: PlayerProfile) => {
     const apply = (s: Session) => ({ ...s, game: { ...s.game, profile } })
     const current = this.runtime.current()
-    if (current.game.chapter === 2 && this.chapterStart) {
+    if (this.chapterStart?.session.game.chapter === current.game.chapter) {
       this.chapterStart = { ...this.chapterStart, session: apply(this.chapterStart.session) }
       this.unsavedStart = true
     }
@@ -226,11 +255,12 @@ export class Campaign {
     this.set({ saved: false })
     void this.save()
   }
-  bigger = (session: Session) => {
-    if (session.game.chapter !== 2) return
+  nextChapter = () => {
+    const session = relocate(this.runtime.current())
+    if (!session) return
     this.chapterStart = { session, story: null, delivery: null }
     this.unsavedStart = true
-    this.load({ ...this.chapterStart, story: 2 }, false)
+    this.load({ ...this.chapterStart, story: session.game.chapter }, false)
     void this.save()
   }
   repeat = () => {

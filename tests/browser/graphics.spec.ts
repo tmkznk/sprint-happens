@@ -1,20 +1,21 @@
 import { test, expect } from "@playwright/test"
-import { assertFits, button, skipGarage } from "./play"
+import { assertFits, button, loadSmallOffice } from "./play"
 
 test("Biuro działa wyłącznie w 3D, także po wczytaniu gry", async ({ page }) => {
-  await skipGarage(page)
-  await button(page, "Ustawienia").tap()
+  await loadSmallOffice(page)
+  await button(page, "Menu").tap()
   await expect(button(page, "Zapisz teraz")).toBeVisible()
   await expect(page.locator(".sheet")).not.toContainText(/Grafika biura|2D|Włącz 3D/)
   await button(page, "Zapisz teraz").tap()
   await expect(page.getByText("Zapisano grę.")).toBeVisible()
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(page.locator(".world canvas")).toHaveAttribute("data-mode", "3d")
   await expect(button(page, "Obracaj biuro")).toBeVisible()
 })
 
 test("Po utracie WebGL gra pauzuje i odtwarza biuro 3D z przydziałami", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   const canvas = page.locator(".world canvas")
   await page.locator(".offer-pin").tap()
   await button(page, "Przyjmij zlecenie").tap()

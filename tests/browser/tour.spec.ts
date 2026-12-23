@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test"
 import { button, getStarted } from "./play"
 
-test("Z prologu można zwiedzić biura, zatrzymać ujęcie toalety i wrócić do gry", async ({ page }) => {
+test("Z menu głównego można zwiedzić biura, zatrzymać ujęcie toalety i wrócić do gry", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (e) => errors.push(e.message))
-  await getStarted(page)
+  await page.goto("./")
   await page.getByRole("link", { name: "Zwiedź biura 3D" }).click()
   await expect(page).toHaveURL(/\/biura\/$/)
   await expect(page.locator("#host canvas")).toBeVisible()
@@ -32,7 +32,8 @@ test("Z prologu można zwiedzić biura, zatrzymać ujęcie toalety i wrócić do
   await page.goto("./biura/#toaleta")
   await expect(button(page, "Toaleta")).toHaveAttribute("aria-pressed", "true")
   await page.getByRole("link", { name: "Zagraj" }).click()
-  await expect(button(page, "Do garażu")).toBeVisible()
+  await expect(button(page, "Nowa gra")).toBeVisible()
+  await expect(button(page, "Kontynuuj")).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -40,30 +41,36 @@ test("Bez pamięci witryny zwiedzanie otwiera drugą kartę i zachowuje grę", a
   await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }))
   await page.goto("./")
   await button(page, "Graj bez zapisu").click()
+  await button(page, "Nowa gra").click()
   await button(page, "Załóż firmę").click()
+  await button(page, "Do garażu").click()
+  await button(page, "Menu").click()
+  await button(page, "Wróć do menu głównego").click()
   const popup = page.waitForEvent("popup")
   await page.getByRole("link", { name: "Zwiedź biura 3D" }).click()
   const tour = await popup
   await expect(tour.locator("#host canvas")).toBeVisible()
   await tour.close()
-  await button(page, "Do garażu").click()
+  await button(page, "Kontynuuj").click()
   await expect(page.getByRole("alert")).toContainText("Gra bez zapisu")
 })
 
-test("Wycieczka z ustawień działa offline, a powrót zachowuje kampanię", async ({ page, context }) => {
+test("Wycieczka z menu działa offline, a powrót zachowuje kampanię", async ({ page, context }) => {
   await getStarted(page)
   await button(page, "Do garażu").click()
   await button(page, "Zobacz zlecenie").click()
   await button(page, "Przyjmij zlecenie").click()
-  await button(page, "Ustawienia").click()
+  await button(page, "Menu").click()
   await expect(page.getByText("Gra gotowa offline")).toBeVisible()
   await context.setOffline(true)
-  await page.getByRole("link", { name: "Wycieczka po biurach 3D" }).click()
+  await button(page, "Wróć do menu głównego").click()
+  await page.getByRole("link", { name: "Zwiedź biura 3D" }).click()
   await expect(page.locator("#host canvas")).toBeVisible()
   await page.goto("./biura/?tryb=offline#toaleta")
   await expect(button(page, "Duże biuro")).toHaveAttribute("aria-pressed", "true")
   await expect(button(page, "Toaleta")).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator("#status")).toBeHidden()
   await page.getByRole("link", { name: "Zagraj" }).click()
+  await button(page, "Kontynuuj").click()
   await expect(page.getByText("Krok 2/8")).toBeVisible()
 })

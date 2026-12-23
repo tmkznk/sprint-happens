@@ -354,10 +354,10 @@ export function finishArrival(g: Game, movingIn = false) {
   const map = grid(g)
   const reserved = new Set<Cell>()
   const pool = [...map.lanes].filter((c) => map.floor.has(c) && !map.privateArea.has(c))
-  if (movingIn && g.chapter === 2) {
+  if (movingIn && g.chapter !== 0) {
     // Po przeprowadzce rozstaw ludzi luźno przy wejściu. Środek biura
     // pozostaje wolny na przeniesione biurka i ich miejsca korzystania.
-    const arrival = offices[2].welcome.map(([x, y]) => at(x, y))
+    const arrival = offices[g.chapter].welcome.map(([x, y]) => at(x, y))
     pool.unshift(...arrival.filter((c) => pool.includes(c)))
   }
   for (const e of g.staff) {
@@ -372,6 +372,7 @@ export function finishArrival(g: Game, movingIn = false) {
           [...map.reachable].find((c) => !reserved.has(c) && !map.seats.has(c) && !map.privateArea.has(c)))
     if (cell !== undefined) {
       e.cell = cell
+      if (movingIn) e.facing = 270
       reserved.add(cell)
     }
     home(g, e)

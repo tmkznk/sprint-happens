@@ -1,20 +1,21 @@
 import { Vector3 } from "three"
+import { newGame } from "../../src/engine"
 import { OfficeCamera } from "../../src/scene/camera"
 import { expect, type Page } from "@playwright/test"
+import { savedGame } from "./fixtures"
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 export const getStarted = async (page: Page, address = "./") => {
   await page.goto(address)
+  await button(page, "Nowa gra").click()
   await button(page, "Załóż firmę").click()
   await expect(page.getByRole("dialog", { name: "Na swoim" })).toBeVisible()
   await expect(page.locator(".webgl-error")).toHaveCount(0)
   await expect(page.locator("canvas")).toBeAttached()
 }
-export const skipGarage = async (page: Page) => {
-  await getStarted(page)
-  await button(page, "Pomiń prolog").click()
-  await button(page, "Pomiń prolog").click()
-  await button(page, "Do biura").click()
+// Stały układ małego biura do testów kamery, rekrutacji i wyposażenia.
+export const loadSmallOffice = async (page: Page) => {
+  await savedGame(page, newGame(123, 1))
   await expect(page.getByRole("main", { name: "Małe biuro · JanuszSoft" })).toBeVisible()
   await expect(button(page, "Zobacz zlecenia na tablicy")).toBeVisible()
 }

@@ -2,12 +2,14 @@ import { describe, it, expect } from "vitest"
 import { advance, newGame, relocate } from "../src/engine"
 import { people } from "../src/data/copy"
 import { today } from "../src/engine/economy"
-import { at, findPlacement, placementError, seats } from "../src/engine/grid"
+import { at, findPlacement, grid, placementError, seats } from "../src/engine/grid"
+import { defaultProfile, personFor } from "../src/engine/profile"
 import { complete } from "../src/engine/projects"
 import { janusz, pawel } from "../src/engine/staff"
 import { PP } from "../src/engine/util"
 import { decode, encode } from "../src/platform/schema"
 import { denied, go, run } from "./helpers"
+import { Player } from "./player"
 
 describe("Garaż — Na swoim", () => {
   it("odblokowuje polecenia w silniku, tylko Paweł i zlecenia Mirka", () => {
@@ -128,8 +130,79 @@ describe("Garaż — Na swoim", () => {
     expect(advance(s, 6000)).toBe(s)
     denied(s, { type: "hire", id: 1 }, "missionEnded")
     expect(decode(encode({ session: s, story: null, delivery: 2 }))?.session).toEqual(s)
-    const next = newGame(597)
-    expect(next.game).toMatchObject({ day: 1, staff: [], cash: 15000, delivered: 0, archive: [], chapter: 1 })
-    expect(next.game.market).not.toContain(janusz)
+    const first = relocate(s)!
+    expect(first.game.staff.map((e) => personFor(first.game, e.id).name)).toEqual([
+      "Janusz",
+      "Paweł Schematowski",
+    ])
+  })
+  it.each([janusz, pawel])("wymaga obu osób nawet po ukończeniu pracy, gdy odchodzi osoba %i", (id) => {
+    const b = new Player(newGame(123, 0))
+    b.losePrologueTeammate(id)
+    expect(b.g.departed).toMatchObject([{ id, reason: "quit" }])
+    expect(complete(b.g.projects[0])).toBe(true)
+    expect(b.g.tutorial).toBe(8)
+    denied(b.s, { type: "deliver", id: 2 }, "prologueTeamLost")
+    expect(relocate(b.s)).toBeNull()
+  })
+  it("przenosi profil, zespół i meble do pierwszego biura bez powielania osób ani wyposażenia", () => {
+    const b = new Player(newGame(123, 0))
+    b.g.profile = {
+      ...defaultProfile,
+      name: "Łucja",
+      company: "Żubr & Kod",
+      gender: "female",
+      face: "glasses",
+    }
+    b.finishPrologue()
+    const end = structuredClone(b.s)
+    const first = relocate(b.s)!
+    const g = first.game
+    expect(b.s).toEqual(end)
+    expect(first.speed).toBe(0)
+    expect(g).toMatchObject({
+      chapter: 1,
+      day: 1,
+      tick: 0,
+      phase: "work",
+      result: null,
+      tutorial: 0,
+      profile: end.game.profile,
+      payroll: [janusz, pawel],
+      cash: 15000,
+      rep: 50,
+      delivered: 0,
+      archive: [],
+      projects: [],
+      furniture: [],
+      storage: end.game.furniture,
+      nextFurniture: end.game.nextFurniture,
+    })
+    expect(today(g)).toMatchObject({ salary: 1000, rent: 1000 })
+    expect(g.board).toHaveLength(3)
+    expect(g.staff.map((e) => e.id)).toEqual([janusz, pawel])
+    expect(new Set(g.staff.map((e) => e.cell)).size).toBe(2)
+    for (const [i, e] of g.staff.entries()) {
+      expect(e).toMatchObject({ desk: null, project: null, energy: 10000000, mood: end.game.staff[i].mood })
+      expect(grid(g).floor.has(e.cell!)).toBe(true)
+      expect(g.market).not.toContain(e.id)
+    }
+    expect(decode(encode({ session: first, story: 1, delivery: null }))?.session).toEqual(first)
+    expect(relocate(first)).toBeNull()
+  })
+  it("wczytuje dawny zapis z małego biura bez zatrudnionych osób", () => {
+    const snapshot = encode({ session: newGame(597, 1), story: 1, delivery: null })
+    const { game } = decode(snapshot)!.session
+    expect(game).toMatchObject({
+      day: 1,
+      staff: [],
+      storage: [],
+      cash: 15000,
+      delivered: 0,
+      archive: [],
+      chapter: 1,
+    })
+    expect(game.furniture.map((f) => f.kind)).toEqual(["desk", "desk", "couch", "coffee"])
+    expect(game.market).not.toContain(janusz)
   })
 })

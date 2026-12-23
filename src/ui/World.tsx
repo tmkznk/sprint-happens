@@ -39,6 +39,7 @@ import { awaitingBathroom, inBathroom } from "../engine/bathrooms"
 import { occupant } from "../engine/toilet"
 import { personFor, player } from "../engine/profile"
 import { complete, completed, missingRoles, outstanding } from "../engine/projects"
+import { prologueInterrupted } from "../engine/prologue"
 import { freeDesks } from "../engine/staff"
 import type { Employee, Project } from "../engine/types"
 import { jobFor } from "../engine/work"
@@ -50,7 +51,8 @@ import { FurnitureDetails, Placing, FurnishHere } from "./Furniture"
 import { Modal } from "./Modal"
 import { QuickBoard, RoleMenu, Shortlist, ScopeStrip, useSwipe } from "./Quick"
 import { MeetingPin } from "./Scrum"
-import { GarageHelp, TutorialStep } from "./Tutorial"
+import { ReturnToMenu } from "./System"
+import { GarageHelp, RetryPrologue, TutorialStep } from "./Tutorial"
 import { SelectedPerson, Recruitment } from "./Team"
 import { useUI } from "./state"
 
@@ -405,6 +407,13 @@ export function World() {
             <button className="button yellow wide" onClick={() => setUnavailable(false)}>
               Spróbuj ponownie
             </button>
+            {campaign.exitTest ? (
+              <button className="button ghost wide" onClick={campaign.exitTest}>
+                Wróć do edytora
+              </button>
+            ) : (
+              <ReturnToMenu />
+            )}
           </Modal>
         ) : (
           <>
@@ -745,17 +754,12 @@ export function Floating() {
     )
   if (quick === "roles") return <RoleMenu p={active} />
   if (quick && quick !== "board") return <Shortlist key={quick} role={quick} p={active} />
+  if (movingIn(g)) return <Unpack />
+  if (prologueInterrupted(g)) return <RetryPrologue floating />
   return (
     <>
       {!g.chapter && <GarageHelp />}
-      {g.chapter === 0 && g.phase === "work" && g.tutorial !== 3 && g.tutorial !== 8 ? null : g.chapter ===
-          2 &&
-        g.storage.length > 0 &&
-        !g.furniture.length ? (
-        <Unpack />
-      ) : (
-        <ProjectRail />
-      )}
+      {g.chapter === 0 && g.phase === "work" && g.tutorial !== 3 && g.tutorial !== 8 ? null : <ProjectRail />}
     </>
   )
 }

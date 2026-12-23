@@ -298,8 +298,8 @@ function coherent(g: Game) {
     }
     if (p.pieces.some((f) => (f.found && !f.bug) || (f.fixed && !f.found))) return false
   }
-  if (g.chapter !== 2 && (g.storage.length || g.cards.length || g.sprint || g.retro || g.meeting))
-    return false
+  if (g.chapter === 0 && g.storage.length) return false
+  if (g.chapter !== 2 && (g.cards.length || g.sprint || g.retro || g.meeting)) return false
   if (!unique([...g.cards, ...(g.retro ?? [])])) return false
   if (g.meeting && (!g.sprint || !g.furniture.some((f) => f.id === g.meeting?.table && f.kind === "table")))
     return false

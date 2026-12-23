@@ -198,6 +198,10 @@ export const offices = [
       ["couch", 8, 1, 0],
       ["coffee", 12, 1, 0],
     ],
+    welcome: [
+      [4, 8],
+      [3, 10],
+    ],
   },
   {
     size: [25, 16],

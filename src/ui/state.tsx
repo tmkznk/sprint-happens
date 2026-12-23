@@ -10,7 +10,7 @@ import {
 import { B } from "../data/balance"
 import { contracts, refusals, locks, people } from "../data/copy"
 import { findPlacement, grid, placementAt, placed } from "../engine/grid"
-import { personFor } from "../engine/profile"
+import { personFor, player } from "../engine/profile"
 import {
   coverage,
   designScore,
@@ -75,7 +75,7 @@ function DeliveryCheck({ id }: { id: number }) {
 }
 
 export type Panel =
-  "projects" | "team" | "recruit" | "shop" | "mission" | "finance" | "settings" | "faq" | "about"
+  "projects" | "team" | "recruit" | "shop" | "mission" | "finance" | "menu" | "faq" | "about"
 export type List = "active" | "offers" | "archive"
 export type Filter = Role | "all"
 export interface Confirmation {
@@ -383,15 +383,13 @@ export function useInterface(campaign: Campaign) {
     if (!p) return
     return missingRoles(g, p)[0]
   }
-  function restart(chapter: 0 | 1, skip = false) {
+  function restart() {
     confirm({
-      title: skip ? "Pominąć prolog?" : chapter ? "Zacząć nową grę?" : "Rozpocząć prolog od nowa?",
-      body: skip
-        ? "Przejdziesz od razu do pierwszego biura. Postępy z garażu zostaną zastąpione."
-        : "Nowa misja zastąpi bieżący zapis gry.",
-      label: skip ? "Pomiń prolog" : chapter ? "Nowa gra" : "Rozpocznij prolog",
+      title: "Zacząć nową grę?",
+      body: "Nowa gra zastąpi bieżący zapis. Zaczniesz od prologu w garażu z dotychczasowym profilem.",
+      label: "Nowa gra",
       danger: true,
-      action: () => campaign.fresh(chapter),
+      action: () => campaign.fresh(player(g)),
     })
   }
   useEffect(() => {

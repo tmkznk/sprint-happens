@@ -45,3 +45,28 @@ it("zapisuje moment przejścia w tło, czeka na wznowienie i pomija czas spędzo
   stop()
   expect(cancel).toHaveBeenCalledWith(3)
 })
+
+it("czeka na sesję bez uruchamiania prologu podczas odczytu zapisu", () => {
+  const doc = Object.assign(new EventTarget(), { hidden: false })
+  vi.stubGlobal("document", doc)
+  vi.stubGlobal("window", new EventTarget())
+  let frame: FrameRequestCallback = () => {}
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+    frame = fn
+    return 1
+  })
+  vi.stubGlobal("cancelAnimationFrame", vi.fn())
+  const runtime = new Runtime()
+  const changed = vi.fn()
+  runtime.subscribe(changed)
+  const stop = runtime.start()
+  frame(100)
+  runtime.pause()
+  expect(changed).not.toHaveBeenCalled()
+  const saved = newGame(123, 1)
+  runtime.replace(saved)
+  expect(runtime.current()).toEqual(saved)
+  expect(runtime.read().playing).toBe(false)
+  expect(changed).toHaveBeenCalledOnce()
+  stop()
+})

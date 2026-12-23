@@ -47,7 +47,19 @@ export function victory() {
   if (!final) final = new Player(larger()).chapter()
   return final
 }
-export async function savedGame(page: Page, s: Session, checkpoint?: Session) {
+export function bankrupt(b: Player) {
+  while (!b.g.result && b.g.day < 170) {
+    while (b.g.phase !== "closed") {
+      b.decide()
+      b.play(6600)
+    }
+    b.act({ type: "settle" })
+    if (!b.g.result) b.act({ type: "nextDay" })
+  }
+  if (b.g.result !== "lost") throw Error("Firma nie zbankrutowała")
+  return b.s
+}
+export async function openSavedMenu(page: Page, s: Session, checkpoint?: Session) {
   const current = encode({ session: s, story: null, delivery: null })
   if (!decode(current)) throw Error("Niewłaściwy stan początkowy testu")
   const start = checkpoint && encode({ session: checkpoint, story: null, delivery: null })
@@ -75,4 +87,29 @@ export async function savedGame(page: Page, s: Session, checkpoint?: Session) {
     { db: DB_NAME, store: STORE, current, start },
   )
   await page.goto("./")
+}
+
+export async function savedGame(page: Page, s: Session, checkpoint?: Session) {
+  await openSavedMenu(page, s, checkpoint)
+  await page.getByRole("button", { name: "Kontynuuj", exact: true }).click()
+}
+
+export async function readSave(page: Page, key: "current" | "chapterStart") {
+  const payload = await page.evaluate(
+    ({ db, store, key }) =>
+      new Promise<unknown>((ok, fail) => {
+        const req = indexedDB.open(db)
+        req.onsuccess = () => {
+          const get = req.result.transaction(store).objectStore(store).get(key)
+          get.onsuccess = () => {
+            req.result.close()
+            ok(get.result)
+          }
+          get.onerror = () => fail(get.error)
+        }
+        req.onerror = () => fail(req.error)
+      }),
+    { db: DB_NAME, store: STORE, key },
+  )
+  return decode(payload)
 }

@@ -78,6 +78,7 @@ test("Po ostatniej naprawie widać ponownie postęp projektu. Błędy ukryte poz
   await expect(page.locator(".scope-strip .red,.work-tag.repairing,.sheet,.storage-alert")).toHaveCount(0)
   await expect(page.locator(".scope-strip .role-fe")).toHaveText("Frontend100%")
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(page.locator(".scope-strip .role-fe")).toBeVisible()
   await expect(page.locator(".scope-strip .red")).toHaveCount(0)
 })

@@ -18,6 +18,8 @@ if (process.env.PW_BROWSER === "webkit") {
 
 test("Bez WebGL 2 gra wyjaśnia wymagania i pozwala ponowić próbę", async ({ page }) => {
   await page.goto("./")
+  await expect(page.locator(".title-photo")).toBeVisible()
+  await button(page, "Nowa gra").click()
   const error = page.locator(".webgl-error")
   await expect(error).toBeVisible()
   await expect(error).toContainText("WebGL 2")

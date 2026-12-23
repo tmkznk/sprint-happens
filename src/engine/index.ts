@@ -13,8 +13,7 @@ import type { Command, Game, Refusal, Result, Session } from "./types"
 import { DAY, draft } from "./util"
 import { work } from "./work"
 
-export function newGame(seed: number, chapter: 0 | 1 = 1): Session {
-  const furniture = makeFurniture(chapter)
+function initialGame(seed: number, chapter: 0 | 1, furniture = makeFurniture(chapter)): Game {
   const g: Game = {
     seed: seed >>> 0,
     chapter,
@@ -53,6 +52,11 @@ export function newGame(seed: number, chapter: 0 | 1 = 1): Session {
     retro: null,
   }
   book(g, "capital", "capital", chapter ? B.start.office : B.start.garage)
+  return g
+}
+
+export function newGame(seed: number, chapter: 0 | 1 = 1): Session {
+  const g = initialGame(seed, chapter)
   if (chapter === 0) garage(g)
   else {
     refreshMarket(g)
@@ -61,37 +65,46 @@ export function newGame(seed: number, chapter: 0 | 1 = 1): Session {
   return { game: g, speed: 0, preferred: 1 }
 }
 
-function nextDay(s: Session) {
-  const g = s.game
-  g.day++
+function prepareDay(g: Game) {
   resetMorning(g)
   refillBoard(g)
   planEvent(g)
   startMorning(g)
-  s.speed = g.chapter === 0 ? 0 : s.preferred
 }
+
 /** Zmiana misji tworzy nową sesję. Zakończony świat pozostaje niezmienny. */
 export function relocate(s: Session): Session | null {
-  if (s.game.result !== "won" || s.game.chapter !== 1) return null
-  const g = draft(s.game)
-  g.chapter = 2
-  g.result = null
-  g.delivered = 0
-  g.storage = g.furniture
-  g.furniture = []
+  const previous = s.game
+  let g: Game
+  if (previous.chapter === 0 && previous.result === "tutorial") {
+    // Pierwsze biuro ma własny kapitał, kalendarz i historię zleceń.
+    g = initialGame(previous.seed, 1, [])
+    g.profile = previous.profile
+    g.staff = previous.staff.map((e) => ({ ...e }))
+    g.nextFurniture = previous.nextFurniture
+  } else if (previous.chapter === 1 && previous.result === "won") {
+    g = draft(previous)
+    g.chapter = 2
+    g.day++
+    g.result = null
+    g.delivered = 0
+    g.board = []
+    g.furniture = []
+  } else return null
+  g.storage = [...previous.furniture, ...previous.storage]
   for (const a of g.staff) a.desk = null
-  g.board = []
   refreshMarket(g)
-  const next = { ...s, game: g }
-  nextDay(next)
+  prepareDay(g)
   finishArrival(g, true)
-  next.speed = 0
-  return next
+  return { ...s, game: g, speed: 0 }
 }
 function refusal(s: Session, c: Command): Refusal | undefined {
   const { game: g } = s
   if (g.result) return "missionEnded"
-  if (!g.chapter && locked(g, c)) return "prologueLocked"
+  if (!g.chapter) {
+    const reason = locked(g, c)
+    if (reason) return reason
+  }
   if (g.event && c.type !== "event") return "eventPending"
   if (g.sprint?.pending && c.type !== "goal") return "sprintGoalPending"
   if (g.retro && c.type !== "retro") return "retroPending"
@@ -137,7 +150,9 @@ function execute(s: Session, c: Command): Refusal | undefined {
     case "retro":
       return chooseCard(s, c)
     case "nextDay":
-      nextDay(s)
+      g.day++
+      prepareDay(g)
+      s.speed = g.chapter === 0 ? 0 : s.preferred
       return
     case "event":
       return chooseEvent(s, c.option)

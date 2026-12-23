@@ -112,16 +112,18 @@ export class Offline {
     await this.inspect()
   }
   install = async () => {
-    if (!this.offer) return
+    // appinstalled może nadejść już w trakcie prompt() i wyczyścić ofertę.
+    // Spóźniona odpowiedź nie powinna przywracać przycisku instalacji.
+    const offer = this.offer
+    if (!offer) return
+    this.offer = null
     try {
-      await this.offer.prompt()
-      const answer = await this.offer.userChoice
-      if (answer.outcome !== "accepted") this.set({ install: "manual" })
+      await offer.prompt()
+      await offer.userChoice
     } catch {
-      this.set({ install: "manual" })
-    } finally {
-      this.offer = null
+      // Przeglądarka mogła już wycofać jednorazową ofertę.
     }
+    if (!this.offer && this.state.install === "native") this.set({ install: "manual" })
   }
   apply = async (save: () => Promise<boolean>) => {
     const worker = this.registration?.waiting ?? this.registration?.active

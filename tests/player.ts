@@ -12,6 +12,7 @@ import { PP } from "../src/engine/util"
 
 export class Player {
   constructor(public s: Session) {}
+  readonly dailyCapacity = { fe: 100, be: 170, mobile: 100, ops: 100 }
   get g() {
     return this.s.game
   }
@@ -63,6 +64,35 @@ export class Player {
   send() {
     for (const p of this.g.projects) if (complete(p)) this.act({ type: "deliver", id: p.id })
   }
+  private workInGarage() {
+    this.act({ type: "accept", id: B.board.garageFirst })
+    this.act({ type: "assign", id: 0, project: 1 })
+    this.play(5600)
+    this.send()
+    if (!this.buy({ kind: "desk" })) throw Error("Brak miejsca na drugie biurko")
+    this.add("be", "mid")
+    this.act({ type: "accept", id: B.board.garageSecond })
+    this.assign()
+    this.play(6600)
+    this.act({ type: "settle" })
+    this.act({ type: "nextDay" })
+    this.play(5800)
+  }
+  finishPrologue() {
+    this.workInGarage()
+    this.send()
+  }
+  losePrologueTeammate(id: number) {
+    this.workInGarage()
+    this.act({ type: "desk", id, desk: null })
+    while (this.g.staff.length === 2 && this.g.day < 10) {
+      this.play(6800)
+      this.act({ type: "settle" })
+      this.act({ type: "nextDay" })
+    }
+    this.play(250)
+    this.act({ type: "speed", speed: 0 })
+  }
   plan() {
     // Preferuj wysoką stawkę i unikaj zamrażania całego zespołu w zbyt wielu umowach.
     const value = (i: number) => terms[i].pay / Object.values(terms[i].tech).reduce((a, b) => a + b, 0)
@@ -73,15 +103,18 @@ export class Player {
         if (!t.tech[role]) return false
         const work = this.g.projects.reduce((w, p) => w + (p.tech[role].need - p.tech[role].done) / PP, 0)
         // Dzień odbioru zostaw na poprawki i nieplanowane przerwy zespołu.
-        return work + t.tech[role] > t.days * (role === "be" ? 170 : 100)
+        return work + t.tech[role] > t.days * this.dailyCapacity[role]
       })
       if (!this.g.projects.length || (!overlap && this.g.projects.length < 3))
         this.act({ type: "accept", id })
     }
     for (const role of techRoles) {
       const demand = this.g.projects.reduce((n, p) => n + (p.tech[role].need - p.tech[role].done) / PP, 0)
-      const n = this.g.staff.filter((e) => people[e.id].role === role).length
-      if ((!n && demand > 0) || (n === 1 && (role === "fe" || role === "be") && demand > 600)) this.add(role)
+      const team = this.g.staff.map((e) => people[e.id]).filter((p) => p.role === role)
+      // Paweł i senior z częstymi przerwami nie nadążają z dużymi zleceniami backendowymi.
+      const backup = role === "be" && team.some((p) => p.level === "mid") && team.some((p) => p.smokes)
+      const limit = backup ? 3 : role === "fe" || role === "be" ? 2 : 1
+      if ((!team.length && demand > 0) || (team.length < limit && demand > 600)) this.add(role)
     }
     if (!this.g.staff.some((e) => people[e.id].role === "qa") && this.g.rep < 75) this.add("qa", "mid")
   }
@@ -133,10 +166,13 @@ export class Player {
     while (!this.g.result && this.g.day - start < max) this.day(verbose)
     return this.s
   }
-  setupLarge() {
+  unpack() {
     for (const item of this.g.storage) {
       if (!this.buy({ kind: item.kind, storage: item.id })) throw Error("Nie udało się rozstawić mebli")
     }
+  }
+  setupLarge() {
+    this.unpack()
     if (!this.buy({ kind: "table" })) throw Error("Brak stołu")
     this.add("sm")
     const table = this.g.furniture.find((f) => f.kind === "table")!

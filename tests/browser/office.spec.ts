@@ -6,13 +6,13 @@ import { newGame } from "../../src/engine/index"
 import { complete } from "../../src/engine/projects"
 import { Player } from "../player"
 import { moveIn, savedGame } from "./fixtures"
-import { button, skipGarage, shot, assertFits, projection, atRest } from "./play"
+import { button, loadSmallOffice, shot, assertFits, projection, atRest } from "./play"
 
 test("Stuknięcie mebla, przesuwanie kamery i przybliżanie nie wchodzą sobie w drogę", async ({
   page,
   browserName,
 }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await button(page, "Pokaż całe biuro").tap()
   await atRest(page)
   const project = await projection(page)
@@ -51,7 +51,7 @@ test("Stuknięcie mebla, przesuwanie kamery i przybliżanie nie wchodzą sobie w
   await expect(page.locator(".detail")).toBeVisible()
 })
 test("Oferty i kompletowanie zespołu wprost z planszy, zwolnienie wymaga potwierdzenia", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await button(page, "Zobacz zlecenia na tablicy").tap()
   await button(page, "Następne zlecenie").tap()
   await expect(page.locator(".quick-head")).toContainText("2 / 3")
@@ -120,7 +120,7 @@ test("Dotyk postaci, dojście do miejsca, powrót i odmowa przy zajętym biurku"
   await expect(page.locator(".order-error")).toHaveCount(0)
 })
 test("Urządzanie pauzuje, podaje powód odmowy i pobiera opłatę dopiero po zakupie", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await button(page, "Tempo 2×").tap()
   await button(page, "Urządź").tap()
   await page.locator(".shop-item button").first().tap()
@@ -149,6 +149,7 @@ test("Urządzanie pauzuje, podaje powód odmowy i pobiera opłatę dopiero po za
   await expect(page.locator(".wallet")).toHaveText(/13\s000/)
   await expect(page.locator(".desk-pin")).toHaveCount(3)
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(page.locator(".wallet")).toHaveText(/13\s000/)
   await expect(page.locator(".desk-pin")).toHaveCount(3)
 })
@@ -172,7 +173,7 @@ test("Sprzedaż mebla z magazynu i anulowanie sprzedaży z poziomu biura", async
 })
 
 test("Wolne biurko otwiera role, a wsparcie PM-a można dodać bez panelu zespołu", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await page.locator(".desk-pin").first().tap()
   await expect(page.locator(".role-menu .pill")).toHaveCount(7)
   await assertFits(page)
@@ -195,7 +196,7 @@ test("Wolne biurko otwiera role, a wsparcie PM-a można dodać bez panelu zespo�
   await expect(page.locator(".project")).toContainText("PM +20%")
 })
 test("Przy dwóch projektach można przenieść zatrudnioną osobę z krótkiej listy", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await page.locator(".offer-pin").tap()
   await button(page, "Przyjmij zlecenie").tap()
   await page.locator(".scope-strip .role-fe").tap()
@@ -213,7 +214,7 @@ test("Przy dwóch projektach można przenieść zatrudnioną osobę z krótkiej 
   await expect(page.locator(".scope-strip .role-fe")).toHaveClass(/hiring/)
 })
 test("Skład i zmiana projektu palcem, bez otwierania zakładek", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await page.locator(".offer-pin").tap()
   await button(page, "Przyjmij zlecenie").tap()
   await page.locator(".scope-strip .role-fe").tap()
@@ -245,7 +246,7 @@ test("Skład i zmiana projektu palcem, bez otwierania zakładek", async ({ page 
   await expect(page.locator(".sheet")).toHaveCount(0)
 })
 test("Gest przesunięcia na przycisku oferty nie przyjmuje zlecenia", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await page.locator(".offer-pin").tap()
   const rect = (await button(page, "Przyjmij zlecenie").boundingBox())!
   const y = rect.y + rect.height / 2
@@ -324,7 +325,7 @@ test("Widoczny okres ratunkowy podaje termin i prowadzi do finansów", async ({ 
 })
 
 test("Urządzenie wskazanego miejsca bez sklepu, anulowanie, zakup i przydział", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await button(page, "Tempo 4×").tap()
   await button(page, "Pokaż całe biuro").tap()
   await atRest(page)
@@ -372,6 +373,7 @@ test("Dotknięcie podłogi po przeprowadzce korzysta najpierw z bezpłatnego mag
   await expect(page.locator(".sheet")).toHaveCount(0)
   await expect(page.locator(".rail")).toBeVisible()
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await button(page, "Pokaż całe biuro").tap()
   await atRest(page)
   const another = (await projection(page, 2))(14, 0, 13)

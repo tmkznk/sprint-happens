@@ -3,7 +3,7 @@ import { contracts, steps } from "../../src/data/copy"
 import { book } from "../../src/engine/economy"
 import { newGame } from "../../src/engine/index"
 import { savedGame } from "./fixtures"
-import { assertFits, atRest, button, getStarted, projection, shot, skipGarage } from "./play"
+import { assertFits, atRest, button, getStarted, projection, shot, loadSmallOffice } from "./play"
 
 test("W garażu gracz widzi biuro i dostaje zlecenie bez przewijania", async ({ page }) => {
   const errors: string[] = []
@@ -79,7 +79,7 @@ test("Podpowiedź wskazuje zakładkę, a po chwili przycisk w biurze. Uruchomien
   expect((await board.boundingBox())!.height).toBeGreaterThan(height)
 })
 test("Umowa, rekrutacja i wybór projektu w małym biurze", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await shot(page, "office")
   await button(page, "Zobacz zlecenia na tablicy").click()
   const first = page.locator(".offer").first()
@@ -121,7 +121,7 @@ test("Na 320 px ekspres otwiera kartę, a każdą umowę widać bez przewijania"
     const sizes = first === 9 || first === 12 ? [381, 385, 390, 320] : [320]
     for (const width of sizes) {
       await page.setViewportSize({ width, height: 568 })
-      const gear = await button(page, "Ustawienia").boundingBox()
+      const gear = await button(page, "Menu").boundingBox()
       expect(gear!.x + gear!.width, String(s.game.cash)).toBeLessThanOrEqual(width - 4)
     }
     if (first === 0) {
@@ -159,10 +159,7 @@ for (const [width, height] of [
     await button(page, "Do garażu").click()
     await assertFits(page)
     await shot(page, "garage-" + width)
-    await button(page, "Ustawienia").click()
-    await button(page, "Pomiń prolog").click()
-    await page.getByRole("dialog").getByRole("button", { name: "Pomiń prolog" }).click()
-    await button(page, "Do biura").click()
+    await loadSmallOffice(page)
     await assertFits(page)
     await shot(page, "office-" + width)
     await button(page, "Projekty").click()

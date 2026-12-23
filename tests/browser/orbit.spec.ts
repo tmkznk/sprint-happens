@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 import { Vector3 } from "three"
-import { atRest, assertFits, button, getStarted, shot, skipGarage } from "./play"
+import { atRest, assertFits, button, getStarted, shot, loadSmallOffice } from "./play"
 import { OfficeCamera } from "../../src/scene/camera"
 import { newGame } from "../../src/engine"
 import { Player } from "../player"
@@ -34,7 +34,7 @@ async function pin(page: Page) {
     .evaluate((el) => parseFloat((el as HTMLElement).style.getPropertyValue("--x")))
 }
 test("Pełny obrót, pochylenie i przywrócenie kamery bez wybierania przedmiotów", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   await expect(surface(page)).toHaveAttribute("data-mode", "3d")
   const { area, view } = await fit(page)
   const home = await pin(page)
@@ -173,7 +173,7 @@ test("Podgląd stołu, obrót nad salą i powrót do trwającego spotkania", asy
 })
 
 test("Plan z góry podczas ustawiania obraca mebel niezależnie od kamery", async ({ page }) => {
-  await skipGarage(page)
+  await loadSmallOffice(page)
   const { view, area } = await fit(page)
   const point = view.project(new Vector3(8, 0, 10))
   await page.touchscreen.tap(area.x + point.x, area.y + point.y)

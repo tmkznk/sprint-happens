@@ -7,7 +7,7 @@ import { parseLevel } from "../../src/editor/projects"
 import { emptyLevel, inspect } from "../../src/editor/model"
 import type { Level } from "../../src/engine/level"
 import { OfficeCamera } from "../../src/scene/camera"
-import { atRest, assertFits, button, skipGarage, shot } from "./play"
+import { atRest, assertFits, button, loadSmallOffice, shot } from "./play"
 
 async function fitEditor(page: Page) {
   await atRest(page)
@@ -287,8 +287,8 @@ test("Lustro w podglądzie 3D przybliża umywalkę i przywraca poprzedni widok",
   expect(errors).toEqual([])
 })
 
-test("Uruchomienie z ustawień i powrót nie zastępują zapisanej kampanii", async ({ page }) => {
-  await skipGarage(page)
+test("Uruchomienie z menu głównego i powrót nie zastępują zapisanej kampanii", async ({ page }) => {
+  await loadSmallOffice(page)
   await shot(page, "wc-office")
   const wc = page.getByRole("button", { name: "Łazienka · Wolna" })
   await expect(wc).toBeVisible()
@@ -296,7 +296,8 @@ test("Uruchomienie z ustawień i powrót nie zastępują zapisanej kampanii", as
   await atRest(page)
   await shot(page, "wc-close")
   await button(page, "Sprint Happens! Pokaż biuro").click()
-  await button(page, "Ustawienia").click()
+  await button(page, "Menu").click()
+  await button(page, "Wróć do menu głównego").click()
   await button(page, "Edytor biur").click()
   await button(page, "Szablony").click()
   await button(page, "Utwórz biuro").click()
@@ -304,8 +305,10 @@ test("Uruchomienie z ustawień i powrót nie zastępują zapisanej kampanii", as
   await button(page, "Testuj").click()
   await button(page, "Wróć do edytora").click()
   await button(page, "Wróć do gry").click()
+  await button(page, "Kontynuuj").click()
   await expect(page.getByRole("main", { name: "Małe biuro · JanuszSoft" })).toBeVisible()
   await page.reload()
+  await button(page, "Kontynuuj").click()
   await expect(page.getByRole("main", { name: "Małe biuro · JanuszSoft" })).toBeVisible()
 })
 

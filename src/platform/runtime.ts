@@ -11,10 +11,10 @@ export class Runtime {
   private displayTime = 0
   private lastRender = 0
   private loop = 0
-  private display: Session
+  private display?: Session
   onSave?: (command?: Command) => void
   private listeners = new Set<Listener>()
-  constructor(private live: Session) {
+  constructor(private live?: Session) {
     this.display = live
   }
   subscribe = (notify: Listener) => {
@@ -23,22 +23,26 @@ export class Runtime {
       this.listeners.delete(notify)
     }
   }
-  snapshot = () => this.display
-  read = () => ({
-    game: this.live.game,
-    fraction: this.rest / B.stepMs,
-    time: this.displayTime,
-    playing: this.live.speed > 0,
-  })
-  current = () => this.live
+  // Zegar może czekać na odczyt bazy lub na założenie pierwszej firmy.
+  // Stan gry czytają wyłącznie widoki otwarte po wczytaniu sesji.
+  current = () => {
+    if (!this.live) throw Error("Brak aktywnej kampanii")
+    return this.live
+  }
+  snapshot = () => this.display ?? this.current()
+  read = () => {
+    const { game, speed } = this.current()
+    return { game, fraction: this.rest / B.stepMs, time: this.displayTime, playing: speed > 0 }
+  }
   private notify() {
     this.display = this.live
     for (const f of this.listeners) f()
   }
   dispatch = (cmd: Command) => {
-    const r = command(this.live, cmd)
+    const live = this.current()
+    const r = command(live, cmd)
     if (r.ok) {
-      if (!this.live.speed || !r.value.speed) {
+      if (!live.speed || !r.value.speed) {
         this.last = 0
         this.rest = 0
       }
@@ -50,7 +54,7 @@ export class Runtime {
   }
   pause = () => {
     this.last = this.rest = 0
-    if (this.live.speed) {
+    if (this.live?.speed) {
       this.live = { ...this.live, speed: 0 }
       this.notify()
     }
@@ -69,7 +73,7 @@ export class Runtime {
   }
   private animate = (now: number) => {
     this.loop = requestAnimationFrame(this.animate)
-    if (!this.live.speed || document.hidden) {
+    if (!this.live?.speed || document.hidden) {
       this.last = 0
       return
     }
@@ -79,12 +83,9 @@ export class Runtime {
     this.displayTime += (dt * this.live.speed) / 1000
     this.live = session
     this.rest = rest
-    if (
-      session.speed === 0 ||
-      now - this.lastRender >= 95 ||
-      session.game.phase !== this.display.game.phase
-    ) {
-      if (!session.speed || session.game.phase !== this.display.game.phase) this.onSave?.()
+    const phaseChanged = session.game.phase !== this.display?.game.phase
+    if (session.speed === 0 || now - this.lastRender >= 95 || phaseChanged) {
+      if (!session.speed || phaseChanged) this.onSave?.()
       this.lastRender = now
       this.notify()
     }

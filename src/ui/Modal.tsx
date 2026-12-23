@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { Close } from "./atoms"
 
 export function Modal({
@@ -13,7 +13,9 @@ export function Modal({
   className?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Zamknij okno przed usunięciem z DOM, żeby przeglądarka mogła oddać
+  // fokus przyciskowi, który je otworzył.
+  useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
     d.focus({ preventScroll: true })
