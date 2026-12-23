@@ -17,8 +17,11 @@ if (process.env.PW_BROWSER === "webkit") {
 } else test.use({ launchOptions: { args: ["--disable-webgl"] } })
 
 test("Bez WebGL 2 gra wyjaśnia wymagania i pozwala ponowić próbę", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto("./")
   await expect(page.locator(".title-photo")).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.locator(".title-scene")).toHaveCount(0)
   await button(page, "Nowa gra").click()
   const error = page.locator(".webgl-error")
   await expect(error).toBeVisible()

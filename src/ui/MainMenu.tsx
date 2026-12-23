@@ -25,6 +25,15 @@ import { Modal } from "./Modal"
 import { Profile } from "./Profile"
 import { DeviceOptions } from "./System"
 
+// Na telefonie w obu orientacjach pomijamy cały podgląd, łącznie z tworzeniem sceny WebGL.
+const previewRoom = window.matchMedia(
+  "(min-width: 900px) and (min-height: 600px) and (min-aspect-ratio: 4/5)",
+)
+function watchPreviewRoom(notify: () => void) {
+  previewRoom.addEventListener("change", notify)
+  return () => previewRoom.removeEventListener("change", notify)
+}
+
 function Diorama({ current, paused }: { current?: Game; paused: boolean }) {
   // Model garażu na pierwszą wizytę należy tylko do podglądu. Przy istniejącym
   // zapisie budujemy od razu właściwą scenę, bez rozruchu drugiej symulacji.
@@ -106,6 +115,7 @@ function SaveSummary({ game }: { game: Game }) {
 
 export function MainMenu({ campaign }: { campaign: Campaign }) {
   const app = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
+  const showPreview = useSyncExternalStore(watchPreviewRoom, () => previewRoom.matches)
   const game = app.mode === "menu" ? campaign.runtime.current().game : undefined
   const [panel, setPanel] = useState<"faq" | "about" | "edit" | null>(null)
   const close = () => setPanel(null)
@@ -145,11 +155,13 @@ export function MainMenu({ campaign }: { campaign: Campaign }) {
       <div className="title-stage">
         <div className="title-pane">
           <div className="title-content">
-            <div className="title-brand">
-              <Logo />
-              <p>{motto}</p>
+            <div className="title-intro">
+              <div className="title-brand">
+                <Logo />
+                <p>{motto}</p>
+              </div>
+              {hasGame && <SaveSummary game={game} />}
             </div>
-            {hasGame && <SaveSummary game={game} />}
             <nav aria-label="Gra" className="title-actions" ref={actions}>
               <button className="title-primary" onClick={hasGame ? campaign.resume : campaign.setup}>
                 <Play fill="currentColor" />
@@ -208,7 +220,7 @@ export function MainMenu({ campaign }: { campaign: Campaign }) {
             )}
           </div>
         </div>
-        <Diorama current={game} paused={!!panel} />
+        {showPreview && <Diorama current={game} paused={!!panel} />}
       </div>
       <footer className="title-footer">
         <DeviceOptions campaign={campaign} compact />

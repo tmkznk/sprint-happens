@@ -18,7 +18,7 @@ async function checkTitle(page: Page, saved: boolean) {
     "FAQ",
     "O grze",
   ])
-  await expect(title.locator(".title-scene canvas")).toBeVisible()
+  await expect(title.locator(".title-save")).toHaveCount(saved ? 1 : 0)
   await expect(title.locator("footer")).toContainText(version)
   await expect(page.locator(".shell")).toHaveCount(0)
 }
@@ -26,7 +26,6 @@ async function checkTitle(page: Page, saved: boolean) {
 test("Pierwsze wejście, pomoc i anulowanie kreatora nie tworzą zapisu", async ({ page }) => {
   await page.goto("./")
   await checkTitle(page, false)
-  await expect(page.locator(".title-scene")).toHaveAttribute("data-chapter", "0")
   await button(page, "FAQ").click()
   const faq = page.getByRole("dialog", { name: "FAQ" })
   await faq.locator("summary").first().click()
@@ -51,24 +50,42 @@ test("Menu główne na małym i dużym ekranie, bez zapisu i z biurem", async ({
   for (const saved of [false, true]) {
     if (saved) await openSavedMenu(page, planning(), moveIn())
     await checkTitle(page, saved)
-    for (const [width, height] of [
-      [1440, 900],
-      [1280, 720],
-      [390, 844],
-      [320, 568],
-      [844, 390],
-      [768, 1024],
-      [568, 320],
-      [640, 360],
-      [360, 740],
-      [1024, 600],
-    ]) {
+    for (const [width, height, preview] of [
+      [1440, 900, true],
+      [1280, 720, true],
+      [390, 844, false],
+      [320, 568, false],
+      [320, 480, false],
+      [480, 320, false],
+      [375, 541, false],
+      [844, 390, false],
+      [768, 1024, false],
+      [568, 320, false],
+      [640, 360, false],
+      [360, 740, false],
+      [375, 667, false],
+      [430, 932, false],
+      [932, 430, false],
+      [899, 700, false],
+      [900, 600, true],
+      [1024, 600, true],
+    ] as const) {
       await page.setViewportSize({ width, height })
       await atRest(page)
-      await shot(page, "title-" + (saved ? "save-" : "new-") + width)
+      const scene = page.locator(".title-scene")
+      if (preview) {
+        await expect(scene).toHaveAttribute("data-chapter", saved ? "2" : "0")
+        await expect(scene.locator("canvas")).toBeVisible()
+      } else {
+        await expect(scene).toHaveCount(0)
+      }
+      const size = width + "x" + height
+      await shot(page, "title-" + (saved ? "save-" : "new-") + size)
       const metrics = await page.locator(".title-screen").evaluate((el) => {
         const pane = el.querySelector(".title-pane")!
         return {
+          fullWidth: pane.clientWidth === el.clientWidth,
+          fullHeight: pane.clientHeight + el.querySelector("footer")!.offsetHeight - el.clientHeight,
           h: el.clientHeight - window.innerHeight,
           x: el.scrollWidth - el.clientWidth,
           y: el.scrollHeight - el.clientHeight,
@@ -77,13 +94,44 @@ test("Menu główne na małym i dużym ekranie, bez zapisu i z biurem", async ({
           ),
         }
       })
-      expect.soft(metrics.straight, `Prosta krawędź menu przy ${width}px`).toBe(true)
-      expect.soft(metrics.h, width + "px").toBe(0)
-      expect.soft(metrics.x, width + "px").toBeLessThanOrEqual(1)
-      expect.soft(metrics.y, width + "px").toBeLessThanOrEqual(1)
+      expect.soft(metrics.fullWidth, size).toBe(!preview)
+      expect.soft(Math.abs(metrics.fullHeight), size).toBeLessThanOrEqual(1)
+      expect.soft(metrics.straight, "Prosta krawędź menu przy " + size).toBe(true)
+      expect.soft(metrics.h, size).toBe(0)
+      expect.soft(metrics.x, size).toBeLessThanOrEqual(1)
+      expect.soft(metrics.y, size).toBeLessThanOrEqual(1)
     }
   }
   expect(errors).toEqual([])
+})
+
+test("Telefon nie uruchamia WebGL w menu nawet po obrocie ekranu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    const canvas = HTMLCanvasElement.prototype
+    canvas.getContext = new Proxy(canvas.getContext, {
+      apply(target, el, args) {
+        if (args[0].startsWith("webgl")) document.documentElement.dataset.webgl = "1"
+        return Reflect.apply(target, el, args)
+      },
+    })
+  })
+  await page.goto("./")
+  await checkTitle(page, false)
+  await atRest(page)
+  const root = page.locator("html")
+  await expect(root).not.toHaveAttribute("data-webgl")
+  const session = planning()
+  await openSavedMenu(page, session, moveIn())
+  await checkTitle(page, true)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await atRest(page)
+  await expect(root).not.toHaveAttribute("data-webgl")
+  await expect(page.locator(".title-scene")).toHaveCount(0)
+  expect((await readSave(page, "current"))?.session).toEqual(session)
+  await button(page, "Kontynuuj").tap()
+  await expect(page.locator(".world canvas")).toBeVisible()
+  await expect(root).toHaveAttribute("data-webgl", "1")
 })
 
 test("Powrót do menu zatrzymuje czas i zapisuje bieżącą klatkę firmy", async ({ page }) => {
@@ -97,6 +145,8 @@ test("Powrót do menu zatrzymuje czas i zapisuje bieżącą klatkę firmy", asyn
   const saved = await readSave(page, "current")
   expect(saved?.session.speed).toBe(0)
   expect(saved?.session.game.tick).toBeGreaterThan(0)
+  await expect(page.locator(".title-save")).toContainText("Rozdział 1")
+  await page.setViewportSize({ width: 1280, height: 720 })
   await expect(page.locator(".title-scene")).toHaveAttribute("data-chapter", "1")
   await shot(page, "title-small-office")
   await button(page, "Kontynuuj").click()
@@ -154,6 +204,7 @@ test("Błąd zapisu zatrzymuje powrót, a po ponowieniu można kontynuować", as
 })
 
 test("Kamera porusza się bez zmiany zapisu, przy pauzie i ograniczeniu ruchu stoi", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 720 })
   await page.emulateMedia({ reducedMotion: "no-preference" })
   const session = newGame(1, 0)
   await openSavedMenu(page, session)

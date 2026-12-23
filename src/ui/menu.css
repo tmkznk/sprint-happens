@@ -1,5 +1,4 @@
 .title-screen {
-  --side: clamp(350px, 38vw, 600px);
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -11,8 +10,7 @@
   background: #103449;
 }
 .title-stage {
-  display: grid;
-  grid-template-columns: var(--side) minmax(0, 1fr);
+  display: flex;
   flex: 1;
   background:
     radial-gradient(ellipse at 68% 60%, #fff8cc94, transparent 53%),
@@ -22,10 +20,16 @@
   position: relative;
   isolation: isolate;
   display: flex;
+  width: clamp(350px, 38vw, 600px);
   padding: max(26px, var(--padT)) 0 26px env(safe-area-inset-left);
   background:
     radial-gradient(ellipse at 58% 32%, #226372, transparent 67%),
     linear-gradient(135deg, #155369, #0c2b40 87%);
+}
+.title-pane:only-child {
+  --logo-size: min(16.4cqi, 8.5dvh);
+  width: 100%;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 .title-pane::before {
   content: "";
@@ -37,16 +41,22 @@
   mask-image: linear-gradient(55deg, #000 8%, transparent 36% 72%, #000);
 }
 .title-content {
-  container-type: inline-size;
   width: min(72%, 382px);
   margin: auto;
+}
+.title-pane:only-child .title-content {
+  width: min(84%, 400px);
+}
+.title-content,
+.title-intro {
+  container-type: inline-size;
 }
 .title-brand {
   text-align: center;
   margin-bottom: clamp(24px, 5vh, 60px);
 }
 .title-brand .logo {
-  font-size: min(17.25cqi, 9.5vh);
+  font-size: var(--logo-size, min(17.25cqi, 9.5vh));
   gap: 0.1em;
   text-shadow:
     0 0.069em #08283c,
@@ -186,6 +196,7 @@
 .title-scene {
   position: relative;
   isolation: isolate;
+  flex: 1;
   min-width: 0;
 }
 .title-scene .sky {
@@ -293,7 +304,7 @@
     background: white;
   }
 }
-@media (max-height: 700px) {
+@media (max-height: 700px), (max-width: 899px) and (max-height: 750px) {
   .title-brand {
     margin-bottom: 18px;
   }
@@ -312,60 +323,11 @@
     padding-block: max(14px, var(--padT)) 14px;
   }
 }
-@media (max-width: 760px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
-  .title-stage {
-    grid-template-columns: 100%;
-    grid-template-rows: minmax(121px, 1fr) auto;
-  }
-  .title-pane {
-    padding: 21px 0 12px;
-  }
-  .title-content {
-    width: min(82%, 385px);
-  }
-  .title-brand {
-    margin-bottom: 18px;
-  }
-  .title-brand .logo {
-    font-size: clamp(33px, 5.6vh, 56px);
-  }
-  .title-brand p {
-    margin-top: 0.4em;
-    font-size: 15px;
-  }
-  .title-actions {
-    --item: clamp(41px, 5.4vh, 52px);
-    font-size: clamp(19px, 2.65vh, 24px);
-    gap: 1px;
-  }
-  .title-save {
-    margin-bottom: 12px;
-  }
-  .title-save .avatar {
-    width: 43px;
-    height: 43px;
-  }
-  .title-scene {
-    grid-row: 1;
-    margin-top: var(--padT);
-  }
-  .title-scene .sky .city {
-    height: 46%;
-    bottom: 0;
-  }
-  .title-scene canvas {
-    inset: 1%;
-    width: 98%;
-    height: 98%;
-  }
-  .title-orbit {
-    bottom: 12px;
-    right: 12px;
-  }
+@media (max-width: 540px), (max-height: 599px) {
   .title-footer {
     gap: 0 14px;
     font-size: 12px;
-    padding-inline: 14px;
+    padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
     min-height: 42px;
     padding-top: 2px;
   }
@@ -377,104 +339,97 @@
     height: 14px;
   }
 }
-@media (max-width: 365px), (max-height: 700px) and (orientation: portrait) {
-  .title-brand p {
-    display: none;
-  }
-  .title-brand {
-    margin-bottom: 12px;
-  }
-  .title-brand .logo {
-    font-size: 29px;
-  }
-  .title-pane {
-    padding: 8px 0 5px;
-  }
-  .title-actions {
-    --item: 37px;
-    font-size: 18px;
-  }
-  .title-help {
-    margin-top: 4px;
-    padding-top: 2px;
-  }
+@media (max-width: 365px) {
   .title-footer {
     gap: 0 7px;
     padding-inline: 10px;
     font-size: 11px;
   }
-  .title-footer button {
-    min-height: 34px;
-  }
 }
-@media (orientation: landscape) and (max-width: 899px), (max-height: 530px) and (orientation: landscape) {
-  .title-screen {
-    --side: max(300px, 41vw);
-  }
+@media (max-height: 599px) {
   .title-pane {
-    padding-block: 7px;
-  }
-  .title-content {
-    width: 81%;
+    padding-block: max(10px, var(--padT)) 10px;
   }
   .title-brand {
-    margin-bottom: 7px;
-  }
-  .title-brand .logo {
-    font-size: min(35px, 6.7vh);
-  }
-  .title-brand p {
-    display: none;
-  }
-  .title-actions {
-    --item: clamp(33px, 9.1vh, 40px);
-    gap: 0;
-    font-size: 18px;
+    margin-bottom: 14px;
   }
   .title-save {
-    margin-bottom: 6px;
+    margin-bottom: 12px;
   }
   .title-save .avatar {
-    height: 38px;
-    width: 38px;
+    width: 43px;
+    height: 43px;
   }
   .title-help {
-    margin-top: 2px;
-    padding-top: 2px;
-  }
-  .title-help button {
-    min-height: 34px;
-  }
-  .title-actions .title-primary {
-    margin-bottom: 6px;
-    min-height: 40px;
+    margin-top: 5px;
+    padding-top: 4px;
   }
   .title-footer {
     min-height: 35px;
     padding-block: 0 var(--padB);
-    font-size: 12px;
+  }
+  .title-footer button {
+    min-height: 35px;
   }
 }
-@media (orientation: landscape) and (max-height: 379px) {
-  .title-screen {
-    --side: clamp(325px, 51vw, 390px);
+@media (max-height: 560px) and (orientation: portrait) {
+  .title-brand:not(:last-child) p {
+    display: none;
   }
-  .title-content {
-    width: 87%;
+  .title-brand .logo {
+    font-size: 7.5dvh;
   }
   .title-actions {
+    --item: clamp(35px, 7.8dvh, 42px);
+    gap: 1px;
+  }
+  .title-actions .title-primary {
+    margin-bottom: 0.3em;
+  }
+}
+/* Na niskim ekranie logo i zapis zajmują lewą stronę, a opcje prawą. */
+@media (min-width: 480px) and (max-height: 599px) and (orientation: landscape) {
+  .title-pane {
+    padding-block: max(6px, var(--padT)) 6px;
+  }
+  .title-pane:only-child .title-content {
     display: grid;
-    grid-template-columns: 1fr 1.15fr;
-    --item: 39px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    column-gap: 7%;
+    align-items: center;
+    width: min(91%, 820px);
   }
-  .title-primary,
-  .title-help {
+  .title-brand {
+    margin-bottom: 0;
+  }
+  .title-brand .logo {
+    font-size: min(16.4cqi, 13dvh);
+  }
+  .title-brand p {
+    margin-top: 0.8em;
+    font-size: clamp(12px, 5.3cqi, 19px);
+  }
+  .title-save {
+    justify-content: center;
+    margin: clamp(15px, 6dvh, 32px) 0 0;
+    gap: 8px;
+  }
+  .title-actions {
+    --item: clamp(35px, 11.6dvh, 58px);
+    font-size: clamp(17px, 3cqi, 24px);
+    gap: clamp(0px, 1dvh - 3.5px, 3px);
+  }
+  .title-actions .title-primary {
+    min-height: calc(var(--item) + 7px);
+    margin-bottom: 0.35em;
+  }
+  .title-help button {
+    min-height: var(--item);
+    padding-inline: 0.85em;
+  }
+  .title-alert {
     grid-column: 1 / -1;
-  }
-  .title-actions > :is(a, button):not(.title-primary) {
-    gap: 6px;
-    padding-inline: 5px;
-    font-size: 15px;
+    justify-content: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

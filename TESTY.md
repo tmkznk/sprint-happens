@@ -108,7 +108,7 @@ Poza scenariuszami Playwright z tabeli powyżej sprawdzono zmianę wydania w Chr
 
 ### Menu główne
 
-- [menu.spec.ts](tests/browser/menu.spec.ts) sprawdza pierwszą wizytę, FAQ, informacje o grze i powrót z kreatora bez utworzenia zapisu. Porównuje układ z zapisem i bez niego w pionie i poziomie.
+- [menu.spec.ts](tests/browser/menu.spec.ts) sprawdza pierwszą wizytę, FAQ, informacje o grze i powrót z kreatora bez utworzenia zapisu. Porównuje układ z zapisem i bez niego w pionie i poziomie. Na telefonie sprawdza, czy menu wypełnia ekran i nie uruchamia WebGL nawet po obrocie urządzenia. Na dużym ekranie sprawdza podgląd garażu i obu biur.
 - Po powrocie z działającej symulacji test porównuje pełny zapis przed pobytem w menu i po nim. Sprawdza też błąd zapisu, ponowienie próby, edycję profilu i anulowanie nowej kampanii z zachowaniem kopii początku rozdziału.
 - [tour.spec.ts](tests/browser/tour.spec.ts) sprawdza wycieczkę z menu głównego, także offline i bez dostępu do pamięci witryny. [update.spec.ts](tests/browser/update.spec.ts) sprawdza aktualizację ze stopki oraz odmowę przełączenia wersji po błędzie zapisu.
 

@@ -8,7 +8,7 @@ Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gał�
 
 ## Zacznij grać
 
-Po uruchomieniu gry zobaczysz menu główne. Zanim założysz firmę, możesz zajrzeć do **FAQ** i **O grze**, zwiedzić biura 3D albo uruchomić edytor. W tle widać garaż lub twoje ostatnie biuro. Porusza się tylko kamera. Przycisk w rogu zatrzymuje jej obrót.
+Po uruchomieniu gry zobaczysz menu główne. Zanim założysz firmę, możesz zajrzeć do **FAQ** i **O grze**, zwiedzić biura 3D albo uruchomić edytor. Na telefonie menu zajmuje cały ekran w obu orientacjach. Na dużym ekranie obok menu widać garaż lub twoje ostatnie biuro. Porusza się tylko kamera. Przycisk w rogu zatrzymuje jej obrót.
 
 Wybierz **Nowa gra**. Wpisz imię i nazwę firmy albo zostaw domyślne **Janusz** i **JanuszSoft**. Wybierz płeć, twarz, fryzurę, kolor włosów i skóry oraz ubranie. Przeciągnij postać, żeby obejrzeć ją z każdej strony. Przycisk **Załóż firmę** zapisuje profil z kampanią i otwiera prolog.
 
