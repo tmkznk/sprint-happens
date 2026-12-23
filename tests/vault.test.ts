@@ -94,6 +94,8 @@ describe("Zapis i walidacja", () => {
     const g = s.game
     g.furniture = [{ id: 1, kind: "desk", x: 1, y: 2, rotation: 180 }]
     const e = g.staff[0]
+    // Dawny zapis pochodzi już ze stanowiska, po wejściu do biura.
+    delete e.opening
     e.cell = seats(g.furniture[0])[0]
     home(g, e)
     const corner = at(1, 1)

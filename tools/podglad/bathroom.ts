@@ -4,6 +4,7 @@ import { aim, motion } from "../../src/engine/motion"
 import { employee, janusz } from "../../src/engine/staff"
 import { bathroomBreaks } from "../../src/engine/toilet"
 import type { Game } from "../../src/engine/types"
+import { ticks } from "../../src/engine/util"
 
 export function bathroomLoop(scene: Game) {
   const [room] = grid(scene).bathrooms
@@ -11,6 +12,7 @@ export function bathroomLoop(scene: Game) {
   actor.cell = room.wc
   actor.facing = room.toilet.rotation
   aim(actor, "pee", room.wc)
+  actor.elapsed = ticks(1.2)
 
   // Silnik prowadzi tylko Janusza. Reszta zespołu zostaje na planowaniu.
   const visit = { ...scene, staff: [actor] }

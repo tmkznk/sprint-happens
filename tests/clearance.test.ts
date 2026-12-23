@@ -23,7 +23,7 @@ import { ticks } from "../src/engine/util"
 import type { Cell, Employee, Furniture, Game, Session } from "../src/engine/types"
 import { officeHeight } from "../src/scene/architecture"
 import { fittings } from "../src/scene/bathroom"
-import { createDoors, updateDoors } from "../src/scene/doors"
+import { createDoors, leverDepth, leverLength, updateDoors } from "../src/scene/doors"
 import { character, poseAt } from "../src/scene/character"
 import { halfCell } from "../src/scene/clearance"
 import { blossoms, leafy, vine } from "../src/scene/garden"
@@ -99,10 +99,13 @@ function roundTrip(
 }
 
 // Obrys zamkniętego skrzydła z szybą w układzie zawiasu.
-function doorBounds(panel: T.Group) {
+function doorBounds(panel: T.Group, includeHandle = true) {
   panel.updateWorldMatrix(true, true)
   const inverse = panel.matrixWorld.clone().invert()
-  const leaf = new T.Box3().setFromObject(panel, true).applyMatrix4(inverse)
+  // Do klamki wolno dotknąć dłonią. Płaszczyznę skrzydła mierzymy
+  // na scalonej ramie, bez wystających z niej dwóch rękojeści.
+  const frame = includeHandle ? panel : panel.children.find((o) => o instanceof T.Mesh)!
+  const leaf = new T.Box3().setFromObject(frame, true).applyMatrix4(inverse)
   return { inverse, leaf }
 }
 
@@ -240,27 +243,90 @@ describe("Drzwi i narożniki", () => {
     },
   )
 
-  it("otwiera się przed przejściem, stoi na pauzie i domyka po odejściu ostatniej osoby", () => {
+  it("czeka na rękę przy klamce, stoi na pauzie i domyka po odejściu ostatniej osoby", () => {
     const door = createDoors(1)[1]
     const staff = [{ ...scenes[0].game.staff[0], cell: at(3, 7), next: at(3, 6), target: at(4, 6) }]
-    const step = (time: number) => {
-      updateDoors([door], staff, time)
+    const step = (time: number, fraction = 0) => {
+      updateDoors([door], staff, time, false, fraction)
       return door.panel.rotation.y
     }
     expect(step(0)).toBe(0)
     expect(step(0.3)).toBe(0)
     staff[0].target = at(3, 3)
-    const half = step(0.44)
-    expect(half).toBeCloseTo(door.angle / 2)
-    expect(step(0.44)).toBe(half)
-    expect(step(0.7)).toBeCloseTo(door.angle)
+    expect(step(0.44)).toBe(0)
+    Object.assign(staff[0], { cell: at(3, 6), next: door.cell, moving: 1, opening: ticks(B.openDoor) })
+    expect(step(0.5)).toBe(0)
+    expect(door.lever.rotation.z).toBe(0)
+    staff[0].opening = 2
+    expect(step(0.72, 0.2)).toBe(0)
+    const press = door.lever.rotation.z
+    expect(Math.abs(press)).toBeGreaterThan(0.25)
+    expect(step(0.72)).toBe(0)
+    expect(door.lever.rotation.z).toBe(press)
+    delete staff[0].opening
+    const half = step(0.9)
+    expect(half).toBeGreaterThan(door.angle * 0.4)
+    expect(half).toBeLessThan(door.angle * 0.6)
+    expect(step(0.9)).toBe(half)
+    staff[0].moving = 3
+    expect(step(1.1)).toBeCloseTo(door.angle)
+    expect(door.lever.rotation.z).toBeCloseTo(0)
     staff[0].cell = at(3, 4)
     staff[0].next = at(3, 3)
     expect(step(1.7)).toBeCloseTo(door.angle)
     staff.length = 0
     expect(step(1.8)).toBeCloseTo(door.angle)
-    expect(step(2.24)).toBeCloseTo(door.angle / 2)
-    expect(step(2.6)).toBe(0)
+    const release = door.holdUntil
+    expect(step(release + 0.224)).toBeCloseTo(door.angle / 2)
+    expect(step(release + 0.336)).toBeCloseTo(0)
+    expect(door.closeFrom).toBe(1)
+    const rebound = step(release + 0.453)
+    expect(T.MathUtils.radToDeg(rebound)).toBeCloseTo(8.19)
+    expect(step(release + 0.453)).toBe(rebound)
+    expect(step(release + 0.571)).toBe(0)
+    expect(door.closeFrom).toBe(0)
+    // Po domknięciu ostatnich drzwi obrót kamery znów używa zegara
+    // zatrzymanego na chwili wyjścia.
+    expect(step(1.75)).toBe(0)
+    expect(door.amount).toBe(0)
+  })
+
+  it("sprężyna wejścia działa przy pominiętych klatkach i ustępuje kolejnej osobie", () => {
+    const door = createDoors(1)[0]
+    const person = { ...scenes[0].game.staff[0], cell: door.cell, next: null }
+    updateDoors([door], [person], 0)
+    const release = door.holdUntil
+    // Nawet jeśli nie narysowano klatki uderzenia, odbicie ma właściwy znak.
+    updateDoors([door], [], release + 0.453)
+    expect(T.MathUtils.radToDeg(door.panel.rotation.y)).toBeCloseTo(-8.19)
+    updateDoors([door], [person], release + 0.5)
+    expect(door.panel.rotation.y).toBe(door.angle)
+    updateDoors([door], [], release + 0.6)
+    expect(door.panel.rotation.y).toBe(door.angle)
+    // Ograniczony ruch pomija odbicie i domyka od razu.
+    updateDoors([door], [], release + 0.7, true)
+    expect(door.closeFrom).toBe(0)
+    expect(Math.abs(door.panel.rotation.y)).toBe(0)
+  })
+
+  it("osoba dochodząca podczas odbicia łapie klamkę, zanim drzwi otworzą się ponownie", () => {
+    const door = createDoors(1)[1]
+    const first = { ...employee(0), cell: door.cell }
+    updateDoors([door], [first], 0)
+    const t = door.holdUntil + 0.453
+    updateDoors([door], [], t - 0.15)
+    const next = { ...employee(1), cell: at(3, 6), next: door.cell, moving: 1, opening: ticks(B.openDoor) }
+    updateDoors([door], [next], t)
+    const angle = door.panel.rotation.y
+    expect(T.MathUtils.radToDeg(angle)).toBeCloseTo(8.19)
+    expect(door.action?.id).toBe(next.id)
+    next.opening -= 2
+    updateDoors([door], [next], t + 0.2)
+    expect(door.panel.rotation.y).toBeCloseTo(0)
+    expect(Math.abs(door.lever.rotation.z)).toBeGreaterThan(0.25)
+    next.opening--
+    updateDoors([door], [next], t + 0.3)
+    expect(door.panel.rotation.y).toBeGreaterThan(angle)
   })
 
   it("w podglądach skrzydła omijają wyposażenie i zieleń na całym łuku", () => {
@@ -289,6 +355,51 @@ describe("Drzwi i narożniki", () => {
     }
   })
 
+  it.each([0, 1, 2, 3])("dłoń podąża za klamką po obu stronach drzwi nr %i", (index) => {
+    const door = buildLocation(1).doors[index]
+    const g = newGame(21, 1).game
+    g.furniture = []
+    for (const pull of [false, true]) {
+      const e = employee(0)
+      const actor = character(people[e.id])
+      g.staff = [e]
+      e.cell = pull ? door.front : 2 * door.cell - door.front
+      aim(e, "floor", door.cell)
+      let tick = -1
+      function pose(t: number) {
+        const step = (t * 1000) / B.stepMs
+        while (tick < Math.floor(step)) {
+          motion(g)
+          tick++
+        }
+        updateDoors([door], g.staff, t, false, step - tick)
+        actor.pose(g, e, step - tick, t, false, false, door.action)
+      }
+      pose(0)
+      expect(e.opening).toBe(ticks(B.openDoor))
+      const surface = pull ? -door.face : door.face
+      const wrist = actor.root.getObjectByName(surface * door.side > 0 ? "wrist.L" : "wrist.R")!
+      const heights: number[] = []
+      for (const t of [0.15, 0.19, 0.222]) {
+        pose(t)
+        const hand = wrist.getWorldPosition(new T.Vector3())
+        const handle = door.lever.worldToLocal(hand.clone())
+        expect(handle.x * door.side).toBeGreaterThan(0.1)
+        expect(handle.x * door.side).toBeLessThan(leverLength)
+        expect(handle.z * surface).toBeCloseTo(leverDepth + 0.036)
+        expect(handle.y).toBeCloseTo(0.064)
+        expect(door.panel.rotation.y).toBeCloseTo(0)
+        heights.push(hand.y)
+      }
+      expect(heights[0] - heights[2]).toBeGreaterThan(0.07)
+      pose(0.36)
+      expect(Math.abs(door.panel.rotation.y)).toBeGreaterThan(0.4)
+      pose(0.61)
+      expect(door.lever.rotation.z).toBeCloseTo(0)
+      expect(door.panel.rotation.y).toBeCloseTo(door.angle)
+    }
+  })
+
   it.each([1, 2, 4])("skrzydło mija pracownika w drodze z gabinetu i z powrotem przy %i×", (speed) => {
     const g = newGame(21, 1).game
     const desk = g.furniture[1]
@@ -299,7 +410,7 @@ describe("Drzwi i narożniki", () => {
     const actor = character(people[person.id])
     const door = buildLocation(1).doors[1]
     const panel = door.panel
-    const { inverse, leaf } = doorBounds(panel)
+    const { inverse, leaf } = doorBounds(panel, false)
     updateDoors([door], g.staff, 0)
     actor.pose(g, person, 0, 0, false)
     let frame = 0,
@@ -307,15 +418,15 @@ describe("Drzwi i narożniki", () => {
     for (const goal of [at(4, 6), chair]) {
       if (goal === chair) home(g, person)
       else aim(person, "floor", goal)
-      for (let i = 0; i < 156; i += speed, frame += speed) {
+      for (let i = 0; i < 156 + 60 * B.openDoor; i += speed, frame += speed) {
         const time = frame / 60
         const step = (time * 1000) / B.stepMs
         while (tick < Math.floor(step)) {
           motion(g)
           tick++
         }
-        actor.pose(g, person, step - tick, time, false)
-        updateDoors([door], g.staff, time)
+        updateDoors([door], g.staff, time, false, step - tick)
+        actor.pose(g, person, step - tick, time, false, false, door.action)
         panel.updateWorldMatrix(true, false)
         inverse.copy(panel.matrixWorld).invert()
         vertices(actor.root, (v) => {
@@ -324,6 +435,31 @@ describe("Drzwi i narożniki", () => {
       }
       expect(person.cell).toBe(goal)
       expect(door.amount).toBe(0)
+    }
+  })
+
+  it("przy zawracaniu do klamki i odsuwaniu się od skrzydła przynajmniej jeden but dotyka podłogi", () => {
+    const g = newGame(23).game
+    const door = buildLocation(1).doors[1]
+    const e = employee(0)
+    e.cell = door.front
+    e.facing = 180
+    g.staff = [e]
+    const actor = character(people[e.id])
+    const shoes = ["ankle.L", "ankle.R"].map((name) => actor.root.getObjectByName(name)!)
+    const box = new T.Box3()
+    actor.pose(g, e, 0, 1, false)
+    aim(e, "floor", door.cell)
+    for (let i = 0; i < 84; i++) {
+      if (i % 12 === 0) motion(g)
+      const time = 1 + i / 120
+      const fraction = (i % 12) / 12
+      updateDoors([door], g.staff, time, false, fraction)
+      actor.pose(g, e, fraction, time, false, false, door.action)
+      actor.root.updateMatrixWorld(true)
+      const floor = Math.min(...shoes.map((shoe) => box.setFromObject(shoe, true).min.y))
+      expect(floor).toBeGreaterThanOrEqual(0.003)
+      expect(floor).toBeLessThan(0.008)
     }
   })
 })
@@ -414,6 +550,7 @@ describe("Wyposażenie łazienki", () => {
     const e = employee(25)
     e.cell = room.wc
     aim(e, "poop", room.wc)
+    e.elapsed = ticks(1.2)
     g.staff = [e]
     const root = new T.Group()
     const { updateFittings } = fittings(root, [room.toilet])
@@ -820,7 +957,7 @@ describe("Odstępy między bryłami w biurze", () => {
     expect(g.staff.filter((e) => e.activity === "meeting")).toHaveLength(8)
     const doors = buildLocation(g.chapter).doors
     const panel = doors[2].panel
-    const { inverse, leaf } = doorBounds(panel)
+    const { inverse, leaf } = doorBounds(panel, false)
     const team = g.staff.map((e) => ({
       e,
       actor: character(people[e.id]),
@@ -846,7 +983,7 @@ describe("Odstępy między bryłami w biurze", () => {
         panel.updateWorldMatrix(true, false)
         inverse.copy(panel.matrixWorld).invert()
         for (const [j, { e, actor, bands }] of team.entries()) {
-          actor.pose(g, e, 0, time, false)
+          actor.pose(g, e, 0, time, false, false, doors.find((d) => d.action?.id === e.id)?.action)
           for (const box of bands) box.makeEmpty()
           vertices(actor.root, (v) => {
             bands[Math.floor(v.y * 4)].expandByPoint(v)

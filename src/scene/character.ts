@@ -1,7 +1,7 @@
 import * as T from "three"
 import { B } from "../data/balance"
 import { shirt } from "../data/labels"
-import { legColors, torsoColors } from "../engine/profile"
+import { torsoColors } from "../engine/profile"
 import type { Employee, Game, Person } from "../engine/types"
 import { facingAt, grid, xOf, yOf } from "../engine/grid"
 import { ready, ticks, TILE } from "../engine/util"
@@ -11,16 +11,29 @@ import { breakMotion, breakProps } from "./breaks"
 import { portrait, shade, skin, studioPhones } from "./portrait"
 import { cord, loft } from "./sculpt"
 import { denim, metal, rubber, skinTone, textile } from "./surfaces"
-import { femur, shin, gait, legPose, posture, sole, toeLift, walkCycle, weightShift } from "./stride"
+import {
+  femur,
+  shin,
+  gait,
+  legPose,
+  posture,
+  sole,
+  stepLength,
+  toeLift,
+  walkCycle,
+  weightShift,
+} from "./stride"
 import { chairStep, conferenceTop, deskPose, sofaPose, station } from "./seat"
 import { sinkPose } from "./washbasin"
+import type { DoorAction } from "./doors"
+import { toiletPose, trouserColor, trouserLeg, waistband } from "./trousers"
 
 const washDuration = ticks(B.bathroom.wash)
 
 /** Punkt logiczny pozostaje na polu dostępu. Dopiero po dotarciu pracownik siada. */
 export function poseAt(g: Game, e: Employee, fraction: number) {
   if (e.cell === null) throw Error("Pracownik jest poza biurem")
-  const walking = e.next !== null
+  const walking = e.next !== null && !e.opening
   const arrival = ready(e)
   const desk = arrival && e.activity === "desk",
     sofa = arrival && e.activity === "couch"
@@ -39,7 +52,7 @@ export function poseAt(g: Game, e: Employee, fraction: number) {
   let rot = (-(f ? facingAt(f, e.cell) : e.facing) * Math.PI) / 180
   let x = xOf(e.cell),
     z = yOf(e.cell)
-  if (e.next !== null) {
+  if (e.next !== null && !e.opening) {
     const f = Math.min(1, (e.moving + fraction) / TILE)
     x += (xOf(e.next) - x) * f
     z += (yOf(e.next) - z) * f
@@ -404,17 +417,25 @@ function arm(pivot: T.Group, s: number, clothing: ReturnType<typeof outfit>) {
     fingers[0].rotation.x = keys ? 0.026 + 0.342 * first : 0
     fingers[1].rotation.x = keys ? 0.026 + 0.342 * second : 0
   }
-  return { s, reach }
+  const target = new T.Vector3()
+  function grasp(world: T.Vector3, amount: number, lever: boolean) {
+    pivot.worldToLocal(target.copy(world))
+    // Po puszczeniu klamki nadgarstek nie podąża już poza zasięg ręki.
+    target.sub(shoulder.position).clampLength(0, 0.634).add(shoulder.position)
+    target.lerpVectors(hand.position, target, amount)
+    reach(target.x, target.y, target.z, T.MathUtils.lerp(hand.rotation.z, s * (lever ? 0.08 : 1.34), amount))
+    if (lever) hand.rotation.x = T.MathUtils.lerp(hand.rotation.x, 0.22, amount)
+    fingers[0].rotation.x = fingers[1].rotation.x = (lever ? 0.89 : 0.58) * amount
+  }
+  return { s, reach, grasp }
 }
 function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
   const hip = group(pivot, s * 0.132, 0.003, 0),
     thigh = group(hip)
   const knee = group(hip, 0, -femur, 0)
   const lower = group(knee)
-  thigh.scale.y = femur / 0.338
-  lower.scale.y = shin / 0.372
   const style = p.profile?.legs
-  const color = style ? legColors[style] : p.id % 5 === 1 ? 0x5e7182 : p.id % 3 === 0 ? 0x2d4661 : 0x3c5175
+  const color = trouserColor(p)
   const trouser = denim(color)
   loft(
     thigh,
@@ -508,6 +529,8 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
   bake(thigh)
   bake(lower)
   bake(ankle)
+  const slide = trouserLeg(hip, knee, thigh, lower, p)
+  const support = new T.Vector3()
   function move(
     seated: number,
     rest: boolean,
@@ -515,8 +538,30 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
     strength: number,
     load: ReturnType<typeof weightShift>,
     raised: number,
+    drop: number,
+    wc: ReturnType<typeof toiletPose> | null,
+    door?: DoorAction | null,
   ) {
-    const step = gait(phase, s, strength)
+    slide(drop)
+    // Przy zawracaniu najpierw obracamy stopy wraz z biodrami. Zbyt
+    // wczesne zakotwiczenie ich po drugiej stronie skrzyżowałoby nogi.
+    const stance = door
+      ? door.stance * T.MathUtils.smoothstep(Math.cos(root.rotation.y - door.heading), 0.1, 0.91)
+      : 0
+    const step = gait(phase, s, strength * (1 - stance))
+    let sideways = (0.006 + 0.009 * seated + 0.034 * raised) * s - load.shift
+    if (door && stance) {
+      root.worldToLocal(support.copy(s === door.hand ? door.lead : door.support))
+      sideways = T.MathUtils.lerp(sideways, support.x - s * 0.132 - load.shift, stance)
+      step.front = T.MathUtils.lerp(step.front, support.z, stance)
+      step.lift += support.y * stance
+    } else if (wc) {
+      // Dwa małe kroki w tył. Po oparciu stóp zgięcie kolan przesuwa
+      // biodra na deskę, a podeszwy zostają w miejscu.
+      const progress = s > 0 ? wc.left : wc.right
+      step.front += 0.316 * (wc.back - progress)
+      step.lift += 0.155 * progress * (1 - progress)
+    }
     const forward = step.front
     // Cofnięte stopy mijają kółka po obu stronach przedniej nogi fotela.
     const tiltFoot = 0.49 * raised
@@ -526,9 +571,9 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
     hip.position.z = s * load.hipLead
     const down = pivot.position.y + hip.position.y - sole - 0.004 - step.lift - toeLift(tiltFoot)
     contact.visible = seated < 1
+    contact.position.x = hip.position.x + sideways
     contact.position.z = forward + 0.062
     contact.material.opacity = 0.33 * (1 - seated) * (1 - T.MathUtils.smoothstep(step.lift, 0.001, 0.17))
-    const sideways = (0.006 + 0.009 * seated + 0.034 * raised) * s - load.shift
     const tilt = Math.atan2(sideways, down)
     const angles = legPose(foot - hip.position.z, Math.hypot(down, sideways))
     hip.rotation.set(angles.hip, 0, tilt, "ZXY")
@@ -538,7 +583,7 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
     ankle.rotation.set(-angles.hip - angles.knee, 0, -tilt, "XYZ")
     ankle.rotateX(step.toe + tiltFoot)
   }
-  return move
+  return { move, hip, knee }
 }
 export function character(p: Person) {
   const root = new T.Group(),
@@ -551,6 +596,7 @@ export function character(p: Person) {
   head.name = "head"
   const arms = [-1, 1].map((s) => arm(pivot, s, outfitData))
   const legs = [-1, 1].map((s) => leg(root, pelvis, s, p))
+  const belt = waistband(pelvis, p)
   const props = breakProps(pivot)
   const floorShadow = shadow(root, 0, 0.02, 1.32, 1.19, 0.47)
   const marker = ring(root, 0, 0.055, 0, 0.537, 0.052, gold)
@@ -558,12 +604,29 @@ export function character(p: Person) {
   const halo = ring(root, 0, 0.056, 0, 0.469, 0.021, white)
   halo.rotation.x = -Math.PI / 2
   const label = new T.Vector3()
+  const hips = new T.Vector3()
+  let exposed = false
   const transfer = posture(root)
   const cycle = walkCycle()
   let seat: "sofa" | "toilet" | null = null
-  function pose(g: Game, e: Employee, fraction: number, seconds: number, selected: boolean, reduced = false) {
+  let opacity = 1
+  let visitTime = 0
+  let inMotion = false
+  function pose(
+    g: Game,
+    e: Employee,
+    fraction: number,
+    seconds: number,
+    selected: boolean,
+    reduced = false,
+    door?: DoorAction | null,
+  ) {
     root.visible = e.cell !== null
     if (e.cell === null) {
+      inMotion = false
+      exposed = false
+      opacity = 0
+      visitTime = 0
       seat = null
       transfer.clear()
       cycle.clear()
@@ -572,8 +635,20 @@ export function character(p: Person) {
     const anchor = poseAt(g, e, fraction)
     const time = reduced ? 0 : seconds
     const walk = cycle.advance(e, fraction, seconds, g)
+    opacity = 1 - T.MathUtils.smoothstep(walk?.exit ?? 0, 0, 1)
     const swivel = walk && chairStep(g, walk)
-    let { x, z } = swivel ?? walk ?? anchor
+    let { x, z } = door ?? swivel ?? walk ?? anchor
+    // Pauza zeruje część tyknięcia zegara, ale nie cofa ruchu dłoni.
+    const visit =
+      anchor.toilet && !walk && (e.activity === "pee" || e.activity === "poop") ? e.activity : null
+    const previous = Math.floor(visitTime) === e.elapsed ? visitTime : 0
+    visitTime = visit ? Math.max(e.elapsed + fraction, previous) : 0
+    const wc = visit ? toiletPose(visit, visitTime, reduced) : null
+    inMotion = !!(door || walk || wc?.grip)
+    if (wc) {
+      x = T.MathUtils.lerp(xOf(e.cell), x, wc.slide)
+      z = T.MathUtils.lerp(yOf(e.cell), z, wc.slide)
+    }
     // Ostatni krok od pola dostępu do rantu i taki sam krok w tył
     // pod koniec mycia. Pracownik nadal rezerwuje to samo pole.
     let approach = 0,
@@ -609,7 +684,8 @@ export function character(p: Person) {
     const t = time + e.id * 0.357
     const reading = typing ? T.MathUtils.smoothstep(Math.sin(t * 1.55), 0.55, 0.941) : 0
     const explain = meeting ? Math.max(0, Math.sin(1.61 * t + e.id * 0.62)) ** 3 : 0
-    const heading = walk?.heading ?? (sofa ? rot + Math.PI : drink ? rot + 0.25 : smoking ? 0.65 : rot)
+    const heading =
+      door?.heading ?? walk?.heading ?? (sofa ? rot + Math.PI : drink ? rot + 0.25 : smoking ? 0.65 : rot)
     // Po zmianie celu zachowujemy pozycję z siedziska do końca wstawania.
     if (sitting) seat = sofa ? "sofa" : anchor.toilet ? "toilet" : null
     if (swivel) {
@@ -618,7 +694,8 @@ export function character(p: Person) {
       root.rotation.y = swivel.heading
     }
     const straight = sofa || (!sitting && seat !== null)
-    const seated = swivel?.seated ?? transfer.blend(x, z, heading, time, sitting, straight)
+    const weight = swivel?.seated ?? transfer.blend(x, z, heading, time, sitting && !wc?.rising, straight)
+    const seated = wc?.seated ?? weight
     if (!seated) seat = null
     const onSofa = seat === "sofa"
     // Najpierw obrót po dojściu z boku, potem wysunięcie dłoni.
@@ -628,19 +705,25 @@ export function character(p: Person) {
     const washing = T.MathUtils.smoothstep(approach, 0.32, 1) * T.MathUtils.smoothstep(facing, 0.93, 0.9997)
     const pause = (drink || smoking) && aligned ? breakMotion(drink ? "coffee" : "smoke", time, e.id) : null
     const tuck = T.MathUtils.smoothstep(seated, 0, swivel ? 0.18 : 0.4)
-    const phase = walk?.phase ?? 0.25 + 0.6 * approach
+    const phase = walk?.phase ?? 0.25 + 0.6 * approach + (door?.stride ?? 0) / (2 * stepLength)
     const strength =
-      reduced || swivel ? 0 : (walk?.strength ?? 0.77 * Math.sin(Math.PI * approach)) * (1 - seated)
+      reduced || swivel
+        ? 0
+        : (walk?.strength ??
+            (door?.stride ? Math.sin(Math.PI * door.stride) : 0.77 * Math.sin(Math.PI * approach))) *
+          (1 - seated)
     const load = weightShift(phase, strength)
-    floorShadow.visible = !sitting
+    floorShadow.visible = wc ? seated < 0.5 : !sitting
     marker.visible = halo.visible = selected
-    pelvis.position.y = T.MathUtils.lerp(load.height, onSofa ? 0.67 : 0.648, seated)
+    pelvis.position.y = T.MathUtils.lerp(load.height, onSofa ? 0.67 : 0.648, seated) - (door?.crouch ?? 0)
     pivot.position.set(load.shift, 0.004 * Math.sin(t * 2.64) + 0.012 * (pause?.inhale ?? 0), 0)
     pivot.rotation.x =
       T.MathUtils.lerp(0.047 * strength, onSofa ? -0.065 : typing ? 0.067 - 0.033 * reading : 0, seated) +
       (swivel ? 0 : 0.137 * Math.sin(seated * Math.PI)) +
       0.245 * washing +
-      (seat === "toilet" ? 0.112 * seated : 0)
+      (seat === "toilet" ? 0.112 * seated : 0) +
+      0.46 * (wc?.bend ?? 0) +
+      0.164 * (door?.reach ?? 0)
     pivot.rotation.z = 0.354 * load.shift
     pivot.rotation.y = load.shoulder
     head.rotation.x =
@@ -651,18 +734,31 @@ export function character(p: Person) {
           : meeting
             ? -0.08
             : -0.053 + (0.211 - 0.398 * glance) * washing) +
-      Math.sin(t * (typing ? 5.41 : 2)) * (typing ? 0.023 : 0.034)
+      Math.sin(t * (typing ? 5.41 : 2)) * (typing ? 0.023 : 0.034) +
+      0.116 * (wc?.bend ?? 0) +
+      0.221 * (door?.reach ?? 0)
     head.rotation.y =
       (desk && !typing ? 0.164 * Math.sin(t * 0.88) : meeting ? Math.sin(t * 0.88) * 0.437 : 0) +
       Math.sin(t * 1.72) * (typing ? 0.041 : 0.081) -
       0.85 * load.shoulder -
-      0.163 * (pause?.exhale ?? 0)
+      0.163 * (pause?.exhale ?? 0) +
+      (door ? door.hand * 0.25 * door.reach : 0)
     head.rotation.z = meeting ? Math.sin(1.23 * t) * 0.056 : -0.5 * pivot.rotation.z
     const blink = (time + e.id * 0.429 + 0.73) % 3.86
     eyes.scale.y = time && blink < 0.115 ? 0.09 + (0.91 * Math.abs(blink - 0.0575)) / 0.0575 : 1
     const wrist = props.animate(pause, time, head, reduced)
+    const drop = wc?.drop ?? (seat === "toilet" ? seated : 0)
+    exposed = drop > 0.18
+    if (exposed) pelvis.localToWorld(hips.set(0, -0.07, 0.063 * seated))
+    for (const leg of legs)
+      leg.move(seated, onSofa, phase, strength, load, swivel?.raised ?? 0, drop, wc, door)
+    belt.move(
+      drop,
+      (legs[0].hip.rotation.x + legs[1].hip.rotation.x) / 2,
+      (legs[0].knee.rotation.x + legs[1].knee.rotation.x) / 2,
+    )
     const height = pelvis.position.y + pivot.position.y
-    for (const { s, reach } of arms) {
+    for (const { s, reach, grasp } of arms) {
       if (washing) {
         const rub = Math.sin(t * 13.4)
         const z = 0.514 + 0.035 * s * rub
@@ -714,7 +810,7 @@ export function character(p: Person) {
             conferenceTop.top - height,
           )
         else reach(side, 0.224 + wave * 0.316, 0.323 + 0.039 * Math.sin(t + s), s * (0.451 + wave * 0.586))
-      } else
+      } else {
         reach(
           s * T.MathUtils.lerp(0.327, onSofa ? 0.197 : 0.16, tuck),
           T.MathUtils.lerp(
@@ -722,13 +818,32 @@ export function character(p: Person) {
             onSofa ? 0.024 : 0.106,
             tuck,
           ),
-          T.MathUtils.lerp(0.087 - s * load.arm * 0.214, onSofa ? 0.291 : 0.247, tuck),
+          T.MathUtils.lerp(
+            0.087 - s * load.arm * 0.214,
+            onSofa ? 0.291 : seat === "toilet" ? 0.336 : 0.247,
+            tuck,
+          ),
           s * T.MathUtils.lerp(1.197, 0.27, tuck),
         )
+        if (wc?.grip) grasp(belt.grip(s), wc.grip, false)
+        if (door?.hand === s && door.reach) grasp(door.point, door.reach, true)
+      }
     }
-    for (const move of legs) move(seated, onSofa, phase, strength, load, swivel?.raised ?? 0)
     label.set(root.position.x, pelvis.position.y + pivot.position.y + 1.414, root.position.z)
     return swivel
   }
-  return { root, pose, label }
+  return {
+    root,
+    pose,
+    label,
+    get inMotion() {
+      return inMotion
+    },
+    get opacity() {
+      return opacity
+    },
+    get mosaic() {
+      return exposed ? hips : null
+    },
+  }
 }

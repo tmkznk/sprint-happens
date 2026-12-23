@@ -50,6 +50,8 @@ export interface Employee {
   cell: Cell | null
   next: Cell | null
   moving: number
+  /** Tyknięcia do pierwszego kroku po naciśnięciu klamki. Przy wejściu z zewnątrz obejmują też dojście do progu. */
+  opening?: number
   facing: Rotation
   activity: Activity
   target: Cell | null

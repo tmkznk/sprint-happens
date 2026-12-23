@@ -1,5 +1,6 @@
 import * as T from "three"
 import { buildingLayers, dividerLayer, type WallStack } from "./glazing"
+import type { Mosaic } from "./mosaic"
 
 const width = 0.73,
   height = 0.975
@@ -118,6 +119,8 @@ export class Reflections {
     mirrors: Mirror[],
     walls: WallStack,
     pixels: number,
+    hips: readonly T.Vector3[] = [],
+    mosaic?: Mosaic,
   ) {
     if (!mirrors.length) return
     this.screen.setFromProjectionMatrix(
@@ -145,6 +148,7 @@ export class Reflections {
         if (!this.screen.intersectsObject(mirror) || !this.view.align(mirror, camera)) continue
         const target = (this.targets[i++] ??= new T.WebGLRenderTarget(w, h, {
           colorSpace: T.SRGBColorSpace,
+          depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType),
           samples: 2,
         }))
         target.setSize(w, h)
@@ -153,6 +157,7 @@ export class Reflections {
         // Mapa cieni obejmuje całą lokację. Wystarczy jedna na klatkę.
         renderer.shadowMap.autoUpdate = false
         mirror.material.uniforms.reflection.value = target.texture
+        mosaic?.render(renderer, target, this.view, hips)
       }
     } finally {
       for (const mirror of this.active) mirror.visible = true

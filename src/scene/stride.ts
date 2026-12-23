@@ -1,8 +1,8 @@
 import * as T from "three"
 import { B } from "../data/balance"
 import type { Employee, Cell, Game } from "../engine/types"
-import { grid, xOf, yOf } from "../engine/grid"
-import { TILE } from "../engine/util"
+import { at, grid, xOf, yOf } from "../engine/grid"
+import { ticks, TILE } from "../engine/util"
 
 const TAU = Math.PI * 2
 export const femur = 0.426,
@@ -97,6 +97,7 @@ export type Walk = {
   phase: number
   strength: number
   heading: number
+  exit?: number
 }
 
 function blocked(g: Game, cell: Cell) {
@@ -117,18 +118,25 @@ export function walkCycle() {
     destination: Cell | null = null
   let completed = 0,
     lastF = 0,
+    lastExit = 0,
     turn = false,
     lastTime = -Infinity
   function clear() {
     source = destination = null
-    completed = lastF = 0
+    completed = lastF = lastExit = 0
     turn = false
     lastTime = -Infinity
   }
   function advance(e: Employee, fraction: number, time: number, g?: Game): Walk | null {
+    if (e.opening) {
+      clear()
+      return null
+    }
     if (time < lastTime || time - lastTime > B.tile * 1.1) clear()
     const { cell, next } = e
     const moving = next !== null && cell !== null
+    const exiting = g?.phase === "exit" && e.target === grid(g).entry
+    const leaving = exiting && cell !== null && cell === e.target && !moving
     if (moving) {
       if (source !== cell || destination !== next) {
         turn = source !== null && destination === cell && cell - source !== next - cell
@@ -137,13 +145,26 @@ export function walkCycle() {
         source = cell
         destination = next
       }
+    } else if (leaving && destination !== cell) {
+      // Po wczytaniu na progu kierunek ostatniego kroku znamy z zapisu.
+      const angle = (-e.facing * Math.PI) / 180
+      source = at(xOf(cell) - Math.round(Math.sin(angle)), yOf(cell) - Math.round(Math.cos(angle)))
+      destination = cell
     } else if (destination !== cell) clear()
     if (source === null || destination === null) return null
     // Na pauzie i podczas obracania kamery może wrócić ta sama klatka.
     // Nie cofamy wtedy już postawionej stopy o resztę tyknięcia.
     const expected = ((moving ? e.moving : TILE) - 1 + fraction) / TILE
-    const f = moving ? T.MathUtils.clamp(expected, lastF, 1) : lastF + (time - lastTime) / B.tile
-    if (!moving && f >= 1 - 1e-7) {
+    // Po wyjściu zwalniamy już za progiem. Cała sylwetka gaśnie
+    // według tego samego zegara co krok, łącznie z pauzą i wczytaniem.
+    const exit = leaving ? T.MathUtils.clamp((e.elapsed - 1 + fraction) / ticks(B.exitFade), lastExit, 1) : 0
+    lastExit = exit
+    const f = leaving
+      ? 1 - 1 / TILE + (exit * (1 - 0.5 * exit) * B.exitFade) / B.tile
+      : moving
+        ? T.MathUtils.clamp(expected, lastF, 1)
+        : lastF + (time - lastTime) / B.tile
+    if (!moving && !leaving && f >= 1 - 1e-7) {
       clear()
       return null
     }
@@ -163,7 +184,14 @@ export function walkCycle() {
     const stop = 1 - T.MathUtils.smoothstep(f, 0.59, 1)
     const short = 0.41
     const departure = behind ? T.MathUtils.lerp(short, 1, T.MathUtils.smoothstep(f, 0, 0.39)) : 1
-    const arrival = destination === e.target ? stop : ahead ? T.MathUtils.lerp(short, 1, stop) : 1
+    const arrival =
+      exiting && destination === e.target
+        ? 1 - exit
+        : destination === e.target
+          ? stop
+          : ahead
+            ? T.MathUtils.lerp(short, 1, stop)
+            : 1
     return {
       from: source,
       to: destination,
@@ -173,6 +201,7 @@ export function walkCycle() {
       phase: (0.25 + distance / (2 * stepLength)) % 1,
       strength: start * departure * arrival,
       heading: Math.atan2(dx, dz),
+      exit,
     }
   }
   return { advance, clear }

@@ -18,7 +18,9 @@ import { startOutbreak } from "../src/engine/toilet"
 import { awaitingBathroom } from "../src/engine/bathrooms"
 import { employee, freeDesks, owner } from "../src/engine/staff"
 import type { Game, Furniture, Placement, Session } from "../src/engine/types"
-import { E, M } from "../src/engine/util"
+import { E, M, TILE, ticks } from "../src/engine/util"
+import { B } from "../src/data/balance"
+import { decode, encode } from "../src/platform/schema"
 import { denied, go, run, find } from "./helpers"
 const chair: Placement = { kind: "desk", x: 5, y: 6, rotation: 0 }
 const plant: Placement = { kind: "plant", x: 5, y: 10, rotation: 0 }
@@ -209,6 +211,56 @@ function afterMeeting() {
 }
 
 describe("Ruch", () => {
+  it("odtwarza z zapisu wejście pierwszej osoby oraz otwieranie drzwi wewnątrz biura", () => {
+    const s = newGame(57)
+    const g = s.game
+    const e = employee(0)
+    g.staff = [e]
+    g.payroll = [e.id]
+    const read = () => decode(encode({ session: s, story: null, delivery: null }))?.session.game
+    resetMorning(g)
+    g.travel = 1
+    motion(g)
+    expect(e.opening).toBe(ticks(B.openDoor) + TILE)
+    expect(read()?.staff[0]).toEqual(e)
+    for (let i = 0; i < TILE + ticks(B.openDoor); i++) motion(g)
+    expect(e.opening).toBeUndefined()
+    g.phase = "work"
+    g.travel = 0
+    e.cell = at(3, 6)
+    e.next = null
+    e.moving = 0
+    aim(e, "floor", at(3, 4))
+    motion(g)
+    motion(g)
+    expect(e.opening).toBe(ticks(B.openDoor) - 1)
+    const copy = read()!
+    expect(copy.staff[0]).toEqual(e)
+    for (let i = 0; i < 12; i++) {
+      motion(g)
+      motion(copy)
+      expect(copy.staff).toEqual(g.staff)
+    }
+    expect(e.cell).toBe(e.target)
+    e.opening = 1
+    expect(read()).toBeUndefined()
+  })
+
+  it("kolejna osoba może wejść na zwolniony próg bez ponownego otwierania", () => {
+    const g = newGame(54).game
+    const [first, second] = (g.staff = [employee(0), employee(1)])
+    first.cell = at(3, 5)
+    first.next = at(3, 4)
+    first.moving = TILE - 1
+    aim(first, "floor", at(3, 3))
+    second.cell = at(3, 6)
+    aim(second, "floor", at(3, 5))
+    motion(g)
+    expect(first.cell).toBe(at(3, 4))
+    expect(second.next).toBe(at(3, 5))
+    expect(second.opening).toBeUndefined()
+  })
+
   it("omija pusty fotel, ale pozwala usiąść przy biurku i z niego odejść", () => {
     const g = newGame(8).game
     const desk = g.furniture[0]

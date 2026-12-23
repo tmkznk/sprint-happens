@@ -1,10 +1,13 @@
 import * as T from "three"
 import { describe, expect, it, vi } from "vitest"
 import { emptyLevel, example, gardenExample, inspect } from "../src/editor/model"
+import { newGame } from "../src/engine"
 import { at, cellAt } from "../src/engine/grid"
 import { doorways, features, isWall, walls, type Level } from "../src/engine/level"
 import { employee } from "../src/engine/staff"
 import { OfficeCamera } from "../src/scene/camera"
+import { character } from "../src/scene/character"
+import { people } from "../src/data/copy"
 import { halfCell } from "../src/scene/clearance"
 import { updateDoors } from "../src/scene/doors"
 import { buildLevel } from "../src/scene/level"
@@ -14,6 +17,7 @@ vi.mock("../src/scene/kit", async (original) => ({
   ...(await original<typeof import("../src/scene/kit")>()),
   texture: () => new T.Texture(),
   shadow: () => new T.Mesh(undefined, new T.MeshBasicMaterial({ transparent: true })),
+  vapor: () => new T.Sprite(new T.SpriteMaterial()),
 }))
 
 function room() {
@@ -193,6 +197,25 @@ describe("Geometria edytowanego biura", () => {
   })
   it("dekoracje, ramy okienne i listwy pozostają w pasie ściany", () => {
     expect(marginViolations(room())).toEqual([])
+  })
+  it("dłoń trafia w klamkę po obrocie działówki lub przeniesieniu zawiasów", () => {
+    const level = room()
+    const { doors } = buildLevel(level)
+    const e = employee(0)
+    const game = { ...newGame(21).game, furniture: [], level, staff: [e] }
+    const actor = character(people[e.id])
+    for (const door of doors) {
+      for (const from of [door.front, 2 * door.cell - door.front]) {
+        Object.assign(e, { cell: from, next: door.cell, moving: 1, opening: 2 })
+        updateDoors([door], [], 0, true)
+        updateDoors([door], [e], 0.22, false, 0.2)
+        actor.pose(game, e, 0.2, 0, false, false, door.action)
+        const hand = actor.root.getObjectByName(door.action!.hand > 0 ? "wrist.L" : "wrist.R")!
+        const wrist = hand.getWorldPosition(new T.Vector3())
+        expect(wrist.distanceTo(door.action!.point)).toBeLessThan(0.01)
+        expect(Math.abs(door.lever.rotation.z)).toBeGreaterThan(0.45)
+      }
+    }
   })
   it("otwarte skrzydła działówek pokrywają się z rezerwacjami różnych osi i kierunków", () => {
     const l = room(),

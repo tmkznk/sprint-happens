@@ -9,7 +9,7 @@ import type { Game, Placement, Chapter, Furniture, Cell } from "../engine/types"
 import { controls, freeSlot, overlaps } from "./pins"
 import { Finish } from "./finish"
 import { mirrorAt, type Mirror } from "./mirror"
-import type { WallStack } from "./glazing"
+import { departure, exitLayer, type WallStack } from "./glazing"
 import { OfficeCamera, type ScreenPoint, type Frame, wrapAngle } from "./camera"
 import { character } from "./character"
 import { gestures } from "./gestures"
@@ -104,6 +104,8 @@ export class Office {
   private key: T.DirectionalLight
   private room: Location
   private walls: WallStack = []
+  private departure = departure()
+  private mosaics: T.Vector3[] = []
   private actors = new Map<number, Doll>()
   private turns = new Map<Cell, ChairStep>()
   private items = new Map<number, { model: T.Group; source: Furniture }>()
@@ -114,7 +116,8 @@ export class Office {
   private dirty = true
   private last = 0
   private titleTime = 0
-  private walkingUntil = 0
+  private motionUntil = 0
+  private closedAt = 0
   private current: Game | null = null
   private currentUI: SceneUI | null = null
   private grid: T.Group | null = null
@@ -207,6 +210,7 @@ export class Office {
     this.stop()
     this.observer.disconnect()
     this.key.shadow.dispose()
+    this.departure.dispose()
     disposeObject(this.scene)
     this.finish.dispose()
     this.renderer.dispose()
@@ -584,6 +588,7 @@ export class Office {
       } else if (key.startsWith("person")) {
         const a = this.actors.get(+key.slice(6))
         if (a?.root.visible) pos = a.label
+        el.style.opacity = a && a.opacity < 1 ? String(a.opacity) : ""
       } else if (key.startsWith("item")) {
         const f = this.items.get(+key.slice(4))
         if (f) pos = f.model.position.clone().add(new T.Vector3(0, el.dataset.meeting ? 4.08 : 2.035, 0))
@@ -641,6 +646,13 @@ export class Office {
     if (document.hidden) return
     const { game: g, time, fraction, playing } = this.read(),
       ui = this.ui()
+    // Po wyjściu ostatniej osoby symulacja już stoi. Dokończ wyłącznie
+    // domykanie drzwi, bez przesuwania zegara biura ani zwykłej pauzy.
+    const closed = g.phase === "closed" || g.phase === "settled"
+    if (!closed) this.closedAt = 0
+    else if (!this.closedAt) this.closedAt = now
+    // W chwili uderzenia kąt na moment wynosi zero, ale przed nami jeszcze odbicie.
+    const closing = closed && this.room.doors.some((d) => d.closeFrom > 0)
     const rotating = ui.title === "moving" && !this.reduced.matches
     const changed =
       this.dirty ||
@@ -653,11 +665,11 @@ export class Office {
       this.current?.furniture !== g.furniture ||
       this.current?.staff.length !== g.staff.length
     if (!changed) {
-      if (!playing && !rotating && this.current === g) return
+      if (!playing && !rotating && !closing && this.current === g) return
       if (rotating && now - this.last < 40) return
-      // Podczas marszu wyświetlamy także klatki pomiędzy kolejnymi
-      // pozycjami stóp przy 2× i 4×. Na pauzie nadal pomijamy odrysowania.
-      const period = this.reduced.matches ? 95 : now < this.walkingUntil ? 15 : 30
+      // Dodatkowe klatki podczas marszu i krótkich gestów przy 2× i 4×.
+      // Na pauzie nadal pomijamy odrysowania.
+      const period = this.reduced.matches ? 95 : now < this.motionUntil ? 15 : 30
       if (playing && now - this.last < period) return
     }
     if (rotating) {
@@ -666,16 +678,24 @@ export class Office {
       this.titleTime += Math.min(100, Math.max(0, now - this.last)) / 1000
       this.view.orient(Math.PI / 4 + 0.42 * Math.sin(this.titleTime * 0.095), this.view.pitch)
     }
-    if (playing && g.staff.some((e) => e.next !== null)) this.walkingUntil = now + 150
     this.refresh(g)
     this.updatePlacement(g, ui)
     this.turns.clear()
+    this.mosaics.length = 0
+    const doorTime = closing ? time + (now - this.closedAt) / 1000 : time
+    updateDoors(this.room.doors, g.staff, doorTime, this.reduced.matches, fraction)
+    let leaving: Doll | undefined
     for (const e of g.staff) {
-      const step = this.actors
-        .get(e.id)!
-        .pose(g, e, fraction, time, ui.selected === e.id, this.reduced.matches)
+      const doll = this.actors.get(e.id)!
+      const door =
+        e.next !== null || e.opening ? this.room.doors.find((d) => d.action?.id === e.id)?.action : null
+      const step = doll.pose(g, e, fraction, time, ui.selected === e.id, this.reduced.matches, door)
+      if (playing && doll.inMotion) this.motionUntil = now + 150
+      if (doll.mosaic) this.mosaics.push(doll.mosaic)
+      if (doll.root.visible && doll.opacity < 1) leaving = doll
       if (step) this.turns.set(step.cell, step)
     }
+    this.departure.update(leaving?.root ?? null, leaving?.opacity ?? 1)
     for (const [id, f] of this.items) {
       updateChairs(f.model, this.turns)
       if (f.source.kind === "desk") updateDisplay(f.model, id, g, this.reduced.matches ? 0 : time)
@@ -698,9 +718,7 @@ export class Office {
       } else if (ui.selected === null || g.phase === "exit" || g.phase === "closed") this.release()
       else this.portrait = null
     }
-    const instant = this.reduced.matches || g.phase === "closed"
-    updateDoors(this.room.doors, g.staff, time, instant)
-    this.room.updateFittings(g.staff, time, instant)
+    this.room.updateFittings(g.staff, time, this.reduced.matches || closed)
     const dayFraction = Math.min(1, (g.tick + fraction) / DAY)
     const hours = B.fromHour + (B.toHour - B.fromHour) * dayFraction
     for (const clock of this.room.clocks) {
@@ -718,10 +736,10 @@ export class Office {
     this.view.reveal(this.inspecting ?? mirror ?? null)
     const walls = this.room.updateView(this.view.azimuth, this.view.pitch, this.view.cutaway)
     if (ui.showFacades) for (const side of walls) side.opacity = 1
-    this.walls = walls
+    this.walls = leaving ? [...walls, { layer: exitLayer, facing: 0, opacity: leaving.opacity }] : walls
     this.ambience()
     this.labels()
-    this.finish.render(this.scene, this.view, walls, !!ui.photo && !ui.placement)
+    this.finish.render(this.scene, this.view, this.walls, !!ui.photo && !ui.placement, this.mosaics)
     this.current = g
     this.currentUI = ui
     this.dirty = false

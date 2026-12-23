@@ -76,6 +76,10 @@ export function enter(g: Game, e: Employee, cell: Cell) {
   e.cell = cell
   e.next = null
   e.moving = 0
+  // Pierwszy pracownik rezerwuje próg już z zewnątrz. Dzięki temu
+  // nie potrzebujemy dodatkowego pola na mapie, nawet w garażu.
+  if (cell === grid(g).entry && (g.phase === "work" || g.travel === 1)) e.opening = ticks(B.openDoor) + TILE
+  else delete e.opening
   e.facing = 270
   if (e.desk !== null) home(g, e)
   else aim(e, "idle", nearestStop(g, e))
@@ -117,6 +121,7 @@ export function restoreAccess(g: Game) {
     ) {
       e.next = null
       e.moving = 0
+      delete e.opening
     }
     if (blockedTarget(map, e)) home(g, e)
   }
@@ -178,7 +183,10 @@ function route(
 }
 
 function stationary(e: Employee) {
-  return ready(e) && (inBathroom(e) || ["desk", "coffee", "couch", "smoke", "meeting"].includes(e.activity))
+  return (
+    ready(e) &&
+    (inBathroom(e) || ["desk", "coffee", "couch", "smoke", "meeting", "exit"].includes(e.activity))
+  )
 }
 function priority(a: Employee, b: Employee) {
   return b.wait - a.wait || a.id - b.id
@@ -209,6 +217,7 @@ function makeRoom(
   const canYield = (a: Employee) =>
     a.cell !== null &&
     a.next === null &&
+    !a.opening &&
     !finished.has(a.id) &&
     !stationary(a) &&
     (ready(a) || a.yieldTicks > 0 || priority(walker, a) <= 0)
@@ -246,7 +255,15 @@ export function motion(g: Game) {
   if (!g.staff.length) return
   const map = grid(g)
   const finished = new Set<number>()
+  // Pracownik wchodzący bezpośrednio za innym zastaje otwarte drzwi.
+  const passing = new Set<Cell>()
   for (const e of g.staff) {
+    if (e.cell !== null && map.doors.includes(e.cell)) passing.add(e.cell)
+    if (e.next !== null && map.doors.includes(e.next)) passing.add(e.next)
+    if (e.opening) {
+      if (--e.opening === 0) delete e.opening
+      continue
+    }
     if (e.yieldTicks > 0) e.yieldTicks--
     if (e.next !== null && ++e.moving >= TILE) {
       e.cell = e.next
@@ -259,6 +276,9 @@ export function motion(g: Game) {
       if (f) e.facing = facingAt(f, e.cell!)
     }
     if (g.phase === "exit" && e.cell === map.entry && e.next === null) {
+      // Próg pozostaje zajęty do końca ostatniego kroku. Dotyczy też
+      // ostatniej osoby, po której zegar zatrzymuje się na rozliczeniu.
+      if (++e.elapsed <= ticks(B.exitFade)) continue
       e.cell = null
       aim(e, "idle", null)
     }
@@ -277,6 +297,7 @@ export function motion(g: Game) {
         e.cell !== null &&
         e.target !== null &&
         e.next === null &&
+        !e.opening &&
         e.cell !== e.target &&
         !e.yieldTicks &&
         !finished.has(e.id),
@@ -317,12 +338,20 @@ export function motion(g: Game) {
     e.wait++
     if (e.wait >= ticks(B.jamWarning)) e.pathError = preferred === undefined ? "noPath" : "blocked"
   }
+  // Również przy ustępowaniu rezerwujemy próg przed sięgnięciem
+  // do klamki. Krok zacznie się dopiero po odsunięciu skrzydła.
+  if (walkers.length)
+    for (const cell of map.doors) {
+      const e = busy.get(cell)
+      if (e?.next === cell && !passing.has(cell)) e.opening = ticks(B.openDoor)
+    }
 }
 
 export function startExit(g: Game) {
   g.phase = "exit"
   g.travel = 0
   for (const e of g.staff) {
+    if (e.next === null) delete e.opening
     aim(e, "exit", grid(g).entry)
     e.crunch = false
     e.smokeDue = false
@@ -341,6 +370,7 @@ export function resetMorning(g: Game) {
   g.blockedUntil = 0
   for (const e of g.staff) {
     e.cell = e.next = null
+    delete e.opening
     e.moving = e.nextSmoke = 0
     delete e.nextBathroom
     e.crunch = e.smokeDue = e.daily = false
@@ -362,6 +392,7 @@ export function finishArrival(g: Game, movingIn = false) {
   }
   for (const e of g.staff) {
     e.next = null
+    delete e.opening
     e.moving = 0
     const desk = g.furniture.find((f) => f.id === e.desk)
     const cell = desk
@@ -387,13 +418,14 @@ export function commute(g: Game) {
   const forced = g.travel >= ticks(B.travelLimit)
   if (g.phase === "arrival") {
     if (forced) finishArrival(g)
-    else if (g.staff.every(ready)) {
+    else if (g.staff.every((e) => !e.opening && ready(e))) {
       g.phase = "work"
       g.travel = 0
     }
   } else if (forced || g.staff.every((a) => a.cell === null)) {
     for (const a of g.staff) {
       a.cell = a.next = null
+      delete a.opening
       a.moving = 0
       aim(a, "idle", null)
     }

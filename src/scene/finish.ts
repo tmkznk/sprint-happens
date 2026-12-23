@@ -2,6 +2,7 @@ import * as T from "three"
 import type { OfficeCamera } from "./camera"
 import { buildingLayers, dividerLayer, type WallStack } from "./glazing"
 import { Reflections, type Mirror } from "./mirror"
+import { Mosaic } from "./mosaic"
 
 // Cztery próbki dwuliniowe obejmują 16 pikseli oryginalnego obrazu.
 // Mały bufor jasnych partii eliminuje czerwone punkty przy ruchu kamery.
@@ -137,6 +138,7 @@ const glazing = /* glsl */ `
 `
 export class Finish {
   private reflections = new Reflections()
+  private mosaic = new Mosaic()
   private target: T.WebGLRenderTarget
   private facade = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
@@ -217,7 +219,13 @@ export class Finish {
     this.plane.add(this.pass)
     renderer.info.autoReset = false
   }
-  render(scene: T.Scene, camera: OfficeCamera, walls: WallStack = [], photo = false) {
+  render(
+    scene: T.Scene,
+    camera: OfficeCamera,
+    walls: WallStack = [],
+    photo = false,
+    hips: readonly T.Vector3[] = [],
+  ) {
     const r = this.renderer
     r.info.reset()
     r.getDrawingBufferSize(this.size)
@@ -261,11 +269,12 @@ export class Finish {
       clear = r.autoClear
     try {
       r.localClippingEnabled = false
-      this.reflections.render(r, scene, camera.view, this.mirrors, walls, u.px.value)
+      this.reflections.render(r, scene, camera.view, this.mirrors, walls, u.px.value, hips, this.mosaic)
       r.localClippingEnabled = !!camera.cutaway
       r.setRenderTarget(this.target)
       r.render(scene, this.rig)
       r.shadowMap.autoUpdate = false
+      this.mosaic.render(r, this.target, camera.view, hips)
       this.pass.material = this.composite
       const blend = this.composite.uniforms
       // Jeden bufor wielokrotnego użytku. Najpierw rysujemy pełną elewację
@@ -313,6 +322,7 @@ export class Finish {
     r.render(this.plane, this.eye)
   }
   dispose() {
+    this.mosaic.dispose()
     this.reflections.dispose()
     this.target.dispose()
     this.facade.dispose()

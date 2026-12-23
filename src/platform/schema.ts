@@ -62,6 +62,7 @@ const employee = z.object({
   cell: opt,
   next: opt,
   moving: count.lte(TILE),
+  opening: id.lte(ticks(B.openDoor) + TILE).optional(),
   facing: rotation,
   activity: z.enum([
     "idle",
@@ -282,6 +283,12 @@ function coherent(g: Game) {
     }
     if (!g.payroll.includes(a.id)) return false
     if (a.next !== null && (a.cell === null || distance(a.cell, a.next) !== 1)) return false
+    if (a.opening) {
+      if (a.next === null) {
+        if ((g.phase !== "arrival" && g.phase !== "work") || a.cell !== map.entry || a.moving !== 0)
+          return false
+      } else if (a.moving !== 1 || !map.doors.includes(a.next) || a.opening > ticks(B.openDoor)) return false
+    }
     if (a.desk !== null && !g.furniture.some((f) => f.id === a.desk && f.kind === "desk")) return false
     if (a.project !== null && !g.projects.some((p) => p.id === a.project)) return false
   }

@@ -8,6 +8,8 @@ export const B = {
   fromHour: 9,
   toHour: 17,
   travelLimit: 60,
+  exitFade: 0.5,
+  openDoor: 0.4,
   entryRadius: 3,
   tile: 0.4,
   jamWarning: 4,

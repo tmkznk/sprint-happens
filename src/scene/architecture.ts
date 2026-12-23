@@ -1,5 +1,5 @@
 import * as T from "three"
-import { doorThickness, doorWidth, type Door } from "./doors"
+import { doorThickness, doorWidth, leverDepth, leverLength, type Door } from "./doors"
 import { bake, bar, box, cylinder, group, oval, pattern, shape, white, cream, type Shade } from "./kit"
 import { glassMaterial } from "./glazing"
 import { wcSign } from "./bathroom"
@@ -239,7 +239,12 @@ export const jambWidth = 0.088
 const topRail = 0.099
 const bottomRail = 0.147
 
-export function door(p: T.Group, { panel: pivot, entry, face }: Door, height: number, bathroom = false) {
+export function door(
+  p: T.Group,
+  { panel: pivot, entry, face, lever, side }: Door,
+  height: number,
+  bathroom = false,
+) {
   p.add(pivot)
   // Całe skrzydło razem z klamką obraca się wokół nieruchomej osi.
   const leaf = group(pivot, -pivot.position.x, 0, (face * doorThickness) / 2)
@@ -290,11 +295,17 @@ export function door(p: T.Group, { panel: pivot, entry, face }: Door, height: nu
     wcSign(leaf, h * 0.582)
   } else glass(leaf, 0, (base + h - stile) / 2, 0, inner, h - stile - base, 0.23).name = "door-glass"
 
-  const side = -Math.sign(pivot.position.x)
-  const latch = side * (doorWidth / 2 - (entry ? 0.19 : stile / 2))
-  const handleY = 1.03
-  box(leaf, latch, handleY, 0, stile * 0.84, 0.21, depth + 0.01, 0x20343b, 0.006)
-  box(leaf, latch - side * 0.054, handleY + 0.028, 0, 0.16, 0.045, 0.15, brass, 0.009)
+  const latch = lever.position.x - leaf.position.x
+  const handleY = lever.position.y
+  box(leaf, latch, handleY - 0.039, 0, stile * 0.87, 0.221, depth + 0.014, 0x20343b, 0.008)
+  // Szyldy zostają na skrzydle. Obie rękojeści obracają się na wspólnym trzpieniu.
+  bar(lever, [0, 0, -leverDepth], [0, 0, leverDepth], 0.028, brass)
+  for (const sign of [-1, 1]) {
+    const z = sign * leverDepth
+    bar(leaf, [latch, handleY, 0], [latch, handleY, sign * 0.079], 0.041, pin)
+    box(lever, (side * leverLength) / 2, 0, z, leverLength + 0.05, 0.056, 0.058, brass, 0.02)
+  }
+  bake(lever)
   bake(pivot)
 }
 // Nad ruchomymi drzwiami i stałymi taflami biegnie ten sam pas naświetli.

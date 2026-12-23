@@ -13,9 +13,8 @@ import {
   type Block,
   type Level,
 } from "../engine/level"
-import { cellAt, grid, xOf, yOf } from "../engine/grid"
+import { cellAt, grid } from "../engine/grid"
 import { fittings } from "./bathroom"
-import type { Cell } from "../engine/types"
 import {
   cornerPost,
   cornerRadius,
@@ -32,7 +31,7 @@ import {
 } from "./architecture"
 import { halfCell, limitSpread } from "./clearance"
 import { cork, poster, sconce, wallClock, type Clock } from "./decor"
-import { doorThickness, doorWidth, type Door } from "./doors"
+import { hingedDoor, doorWidth, type Door } from "./doors"
 import { blossoms, bush, vine, pine, planter } from "./garden"
 import { divider, elevations } from "./glazing"
 import { ashtrayAt, levelFloor } from "./ground"
@@ -42,27 +41,6 @@ import { oak, metal, stone, turf } from "./surfaces"
 
 const post = 0.1
 const jamb = doorWidth / 2 + jambWidth
-type Opening = ReturnType<typeof doorways>[number]
-
-function hingedDoor(d: Opening): Door {
-  const panel = new T.Group()
-  const face = -d.swing
-  panel.position.set((d.side * doorWidth) / 2, 0.025, d.exterior ? 0.016 : (-face * doorThickness) / 2)
-  const front = cellAt(d.front),
-    leaf = cellAt(d.leaf)
-  return {
-    cell: cellAt(d),
-    entry: d.exterior,
-    panel,
-    face,
-    angle: (d.side * d.swing * Math.PI) / 2,
-    inSwing: (c: Cell | null) => c === front || c === leaf,
-    inside: (c: Cell) => (xOf(c) - d.x) * d.nx + (yOf(c) - d.y) * d.ny > 0,
-    amount: 0,
-    lastTime: -1,
-    holdUntil: -1,
-  }
-}
 
 // Jeden model rośliny na gatunek. Każdy odcinek żywopłotu i każde
 // drzewo korzysta z tej samej geometrii oraz własnej macierzy położenia.
@@ -279,7 +257,7 @@ export function buildLevel(l: Level): Location {
     const tile = l.tiles[d.y][d.x] as Block
     const frame = group(sides[d.face], d.x, 0, d.y, d.angle)
     const h = doorHeight
-    const leaf = hingedDoor(d)
+    const leaf = hingedDoor(cellAt(d), d.exterior, d.side, d.swing, cellAt(d.front), cellAt(d.leaf))
     doors.push(leaf)
     const bathroom = bathrooms.some((b) => b.door === leaf.cell)
     if (!d.exterior && tile.wall === "glass") {

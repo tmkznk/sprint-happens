@@ -53,7 +53,8 @@ export function glassMaterial(opacity: number) {
 // cień są niezależne od pozycji kamery. Kolejność na ekranie jest zmienna.
 export const wallLayers = [1, 2, 3, 4] as const
 export const dividerLayer = 5
-export const buildingLayers = [...wallLayers, dividerLayer]
+export const exitLayer = 6
+export const buildingLayers = [...wallLayers, dividerLayer, exitLayer]
 
 /** Przednia elewacja jest całkowicie przezroczysta już na osi kamery.
  * Przejście odbywa się po stronie tła. Mała tolerancja obsługuje sin(π). */
@@ -64,6 +65,42 @@ export function wallOpacity(facing: number, pitch: number) {
 }
 
 export type WallStack = { layer: number; facing: number; opacity: number }[]
+
+/** Z progu może korzystać jedna osoba. Nakładamy ją tak jak elewację,
+ * jednym kryciem dla całego modelu, bez prześwitów między częściami ciała
+ * i bez zmiany materiałów współdzielonych przez pozostałych pracowników. */
+export function departure() {
+  let actor: T.Group | null = null
+  const shadow = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking })
+  const coverage = { value: 1 }
+  // W mapie cieni jeden próg dla wszystkich części ciała na danym pikselu.
+  // Filtr PCF wygładza stopniowo rozrzedzający się cień kierunkowy.
+  shadow.onBeforeCompile = (shader) => {
+    shader.uniforms.coverage = coverage
+    shader.fragmentShader =
+      "uniform float coverage;\n" +
+      shader.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+       if (fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) >= coverage) discard;`,
+      )
+  }
+  function update(root: T.Group | null, opacity: number) {
+    if (actor !== root) {
+      actor?.traverse((o) => {
+        o.layers.set(0)
+        if (o instanceof T.Mesh) o.customDepthMaterial = undefined
+      })
+      actor = root
+      actor?.traverse((o) => {
+        o.layers.set(exitLayer)
+        if (o instanceof T.Mesh && o.castShadow) o.customDepthMaterial = shadow
+      })
+    }
+    coverage.value = opacity
+  }
+  return { update, dispose: () => shadow.dispose() }
+}
 
 export function elevations(
   north: T.Group,
