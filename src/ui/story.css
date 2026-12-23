@@ -66,6 +66,11 @@
 .panel-open .storage-alert {
   display: none;
 }
+.modal p,
+.guide-head b,
+.guide-copy {
+  overflow-wrap: anywhere;
+}
 .story {
   width: min(485px, calc(100% - 24px));
   max-width: none;
@@ -88,6 +93,9 @@
   object-fit: cover;
   aspect-ratio: 1.75;
   max-height: 34dvh;
+}
+.story-art .garage-photo {
+  object-position: 50% 20%;
 }
 .story-art > span {
   position: absolute;
@@ -245,10 +253,12 @@
     padding: 11px 19px 21px;
   }
 }
-@media (max-height: 700px) {
+@media (max-width: 949px) and (max-height: 700px), (max-height: 604px) {
   .story-art img {
     max-height: 26dvh;
   }
+}
+@media (max-height: 700px) {
   .story-text {
     padding-block: 14px 5px;
   }

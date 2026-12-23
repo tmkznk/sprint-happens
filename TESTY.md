@@ -104,7 +104,7 @@ Poza scenariuszami Playwright z tabeli powyżej sprawdzono zmianę wydania w Chr
 1. Udostępnij pod `/` zawartość `dist/` z gałęzi [classic](https://github.com/tmkznk/sprint-happens/tree/classic) i zaczekaj, aż gra będzie gotowa offline.
 2. Bez zmiany adresu, portu ani profilu przeglądarki podmień udostępniany pakiet na `dist/` z `main`. Odśwież kartę, aby przeglądarka wykryła aktualizację.
 3. W pierwszej próbie wybierz **Zapisz i zaktualizuj**. W drugiej, zaczynając od czystego profilu, wybierz **Później**, zamknij wszystkie karty gry, a potem otwórz ją ponownie.
-4. W obu próbach pojawia się prolog nowej gry 3D. Przyjmij pierwsze zlecenie, zapisz grę i po komunikacie **Gra gotowa offline** odłącz sieć. Po odświeżeniu widoczny jest krok 2/8. Nowa gra używa 23 plików offline i własnej bazy zapisów.
+4. W obu próbach pojawia się kreator postaci. Wybierz **Załóż firmę**, żeby otworzyć prolog. Przyjmij pierwsze zlecenie, zapisz grę i po komunikacie **Gra gotowa offline** odłącz sieć. Po odświeżeniu widoczny jest krok 2/8. Nowa gra używa własnej bazy zapisów.
 
 ### Widok biura i samouczek
 
@@ -113,6 +113,7 @@ Poza scenariuszami Playwright z tabeli powyżej sprawdzono zmianę wydania w Chr
 
 ### Co sprawdzono w 3D
 
+- [profile.spec.ts](tests/browser/profile.spec.ts) wybiera imię, nazwę firmy i wygląd postaci, odświeża grę w trakcie samouczka i sprawdza edycję profilu oraz przejście do pierwszego biura. Osobna próba sprawdza odczyt starego zapisu, anulowanie edycji i domyślne wartości pustych pól.
 - [no-webgl.spec.ts](tests/browser/no-webgl.spec.ts) sprawdza komunikat i ponowienie próby po uruchomieniu gry bez WebGL 2. [graphics.spec.ts](tests/browser/graphics.spec.ts) sprawdza wczytanie gry w 3D oraz pauzę i odtworzenie biura z zachowaniem przydziałów po utracie kontekstu WebGL.
 - [viewport.test.ts](tests/viewport.test.ts) sprawdza promieniami prześwit przez każdą kwaterę okna biurowego, garażowego oraz cztery szybki w bramie. Za szybami nie może być żadnej płyty ani ilustracji. Test śledzi cztery ściany i ich okna co 5° podczas pełnego obrotu. Sprawdza stałą wysokość, kolejność rysowania, zerowe krycie ścian od strony kamery, płynne odsłonięcie ścian w tle, przejście przez 0° oraz rzut z góry. Sprawdza też położenie zawiasów drzwi wewnętrznych, trafianie w pola poza środkowym kadrem i zachowanie wybranego zbliżenia przy zmianie orientacji telefonu.
 - [viewport.spec.ts](tests/browser/viewport.spec.ts) przesuwa ekspres poza dawną krawędź widoku i otwiera go dotykiem. Sprawdza wymiary płótna pod interfejsem, dostęp do przycisków po zbliżeniu, ułożenie karty projektu i zegara oraz dostęp do oferty w poziomie na ekranach 844 × 390, 667 × 375 i 568 × 320.

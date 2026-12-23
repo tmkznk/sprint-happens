@@ -20,6 +20,7 @@ import {
 } from "lucide-react"
 import { B } from "../data/balance"
 import { contracts, locks, people, prologueBio, tips } from "../data/copy"
+import { personFor } from "../engine/profile"
 import { fullRole, levelsPL, roleNames } from "../data/labels"
 import { needsRole } from "../engine/projects"
 import { freeDesks, master, owner, pawel } from "../engine/staff"
@@ -31,7 +32,7 @@ import { lockFor, useUI, type Filter } from "./state"
 
 function Bio({ id }: { id: number }) {
   const { g } = useUI()
-  const p = people[id],
+  const p = personFor(g, id),
     level = B.levels[p.level]
   return (
     <details className="more">
@@ -55,10 +56,11 @@ function Bio({ id }: { id: number }) {
   )
 }
 export function Identity({ id }: { id: number }) {
-  const p = people[id]
+  const { g } = useUI()
+  const p = personFor(g, id)
   return (
     <div className="identity" style={roleStyle(p)}>
-      <Avatar id={id} />
+      <Avatar person={p} />
       <div>
         <h3>{p.name}</h3>
         <span>
@@ -190,7 +192,7 @@ export function Assignment({ e, quick = false }: { e: Employee; quick?: boolean 
       <select
         data-guide="chose"
         value={e.project ?? ""}
-        aria-label={"Projekt · " + people[e.id].name}
+        aria-label={"Projekt · " + personFor(g, e.id).name}
         disabled={g.phase !== "work"}
         onChange={(ev) => assign(e.id, ev.currentTarget.value ? Number(ev.currentTarget.value) : null)}
       >
@@ -243,7 +245,7 @@ function Warning({ e }: { e: Employee }) {
 }
 export function EmployeeCard({ e, onsite = false }: { e: Employee; onsite?: boolean }) {
   const { g, fire, send, select, open, toast } = useUI()
-  const p = people[e.id]
+  const p = personFor(g, e.id)
   return (
     <article className={"card employee " + (onsite ? "onsite" : "")}>
       <Identity id={p.id} />
@@ -276,7 +278,7 @@ export function EmployeeCard({ e, onsite = false }: { e: Employee; onsite?: bool
               const assigned = owner(g, d.id)
               return (
                 <option key={d.id} value={d.id} disabled={!!assigned && assigned.id !== e.id}>
-                  #{d.id} · {assigned ? people[assigned.id].name : "Wolne"}
+                  #{d.id} · {assigned ? personFor(g, assigned.id).name : "Wolne"}
                 </option>
               )
             })}
@@ -345,7 +347,7 @@ export function Team() {
           </summary>
           {[...g.departed].reverse().map((d) => (
             <p key={d.id}>
-              Dzień {d.day} · {people[d.id].name} · {d.reason === "quit" ? "Odejście" : "Zwolnienie"}
+              Dzień {d.day} · {personFor(g, d.id).name} · {d.reason === "quit" ? "Odejście" : "Zwolnienie"}
             </p>
           ))}
         </details>
@@ -357,7 +359,7 @@ export function Team() {
 export function SelectedPerson({ e }: { e: Employee }) {
   const { g, full, setFull, close, suggested, send, open, setActiveId, notice, fire, active, assign } =
     useUI()
-  const p = people[e.id],
+  const p = personFor(g, e.id),
     project = g.projects.find((v) => v.id === e.project)
   const transfer =
     g.phase === "work" &&
@@ -375,7 +377,7 @@ export function SelectedPerson({ e }: { e: Employee }) {
     <div className={"float-card person-bar " + (full ? "large" : "")}>
       <div className="row">
         <button className="person-summary" aria-expanded={full} onClick={() => setFull(!full)}>
-          <Avatar id={p.id} size={38} />
+          <Avatar person={p} size={38} />
           <div>
             <b>{p.name}</b>
             <span>{status(g, e)}</span>

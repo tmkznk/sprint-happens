@@ -14,7 +14,8 @@ import {
   WifiOff,
 } from "lucide-react"
 import type { Campaign } from "../platform/campaign"
-import { Jump, Logo } from "./atoms"
+import { personFor } from "../engine/profile"
+import { Avatar, Jump, Logo } from "./atoms"
 import { useUI } from "./state"
 
 export function TourLink({ compact = false }: { compact?: boolean }) {
@@ -81,7 +82,7 @@ export function StartScreen({ campaign }: { campaign: Campaign }) {
             <>
               <h2>Zacząć od nowa?</h2>
               <p>Nowa misja zastąpi uszkodzony zapis.</p>
-              <button className="button danger wide" onClick={() => campaign.fresh(0)}>
+              <button className="button danger wide" onClick={campaign.setup}>
                 Rozpocznij prolog
               </button>
               <button className="button ghost wide" onClick={() => ask(false)}>
@@ -125,7 +126,7 @@ export function SaveAlert() {
   )
 }
 export function System() {
-  const { app, offline, campaign, confirm, restart, toast, g } = useUI()
+  const { app, offline, campaign, confirm, restart, toast, g, setEditingProfile } = useUI()
   if (campaign.exitTest)
     return (
       <>
@@ -220,6 +221,15 @@ export function System() {
           </button>
         )}
       </div>
+      <Jump
+        icon={<Avatar person={personFor(g, 0)} size={36} />}
+        onClick={() => {
+          campaign.runtime.pause()
+          setEditingProfile(true)
+        }}
+      >
+        Edytuj profil
+      </Jump>
       <TourLink />
       <Jump
         icon={<DraftingCompass />}

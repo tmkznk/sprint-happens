@@ -4,6 +4,7 @@ import { newGame, advance } from "../src/engine"
 import { at, bathroomOpen, grid, layoutValid, seats } from "../src/engine/grid"
 import { aim, home, motion } from "../src/engine/motion"
 import { order } from "../src/engine/needs"
+import { defaultProfile, personFor, player } from "../src/engine/profile"
 import { decode, encode, type Snapshot } from "../src/platform/schema"
 import { connect, NotOwner, STORE } from "../src/platform/vault"
 import { go, run, staffForStarter } from "./helpers"
@@ -26,6 +27,22 @@ function damage(name: string, key: string, value: unknown) {
   })
 }
 describe("Zapis i walidacja", () => {
+  it("odczytuje stary zapis bez profilu i waliduje wybory w nowej kampanii", () => {
+    const snapshot: Snapshot = { session: newGame(23, 0), story: 0, delivery: null }
+    const legacy = decode(encode(snapshot))!.session.game
+    expect(player(legacy)).toEqual(defaultProfile)
+    const profile = { ...defaultProfile, name: "Malwina", company: "Żółć & Spółka", face: "glasses" } as const
+    snapshot.session.game.profile = profile
+    const current = decode(encode(snapshot))!.session.game
+    expect(current.profile).toEqual(profile)
+    expect(personFor(current, 0)).toMatchObject({ name: "Malwina", glasses: true })
+    expect(personFor(legacy, 0).name).toBe("Janusz")
+    expect(personFor(current, 1)).toBe(personFor(legacy, 1))
+    for (const invalid of [{ name: " " }, { company: "" }, { legs: "other" }, { hair: "invalid" }]) {
+      Object.assign(snapshot.session.game, { profile: { ...profile, ...invalid } })
+      expect(decode(encode(snapshot))).toBeNull()
+    }
+  })
   it("zachowuje starą zabudowę wzdłuż wschodniej ściany, WC działa po zrobieniu przejścia", () => {
     const s = newGame(23)
     const g = s.game

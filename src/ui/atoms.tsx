@@ -1,6 +1,6 @@
 import type { ReactNode, ButtonHTMLAttributes, CSSProperties } from "react"
 import { ChevronRight, Coffee, LockKeyhole, X } from "lucide-react"
-import { people } from "../data/copy"
+import { torsoColors } from "../engine/profile"
 import { coffeeURL, shirt } from "../data/labels"
 import type { Person } from "../engine/types"
 import mug from "./mug.svg?inline"
@@ -16,10 +16,12 @@ export function Logo() {
     </div>
   )
 }
-export function Avatar({ id, size = 46 }: { id: number; size?: number }) {
-  const p: Person = people[id],
+export function Avatar({ person: p, size = 46 }: { person: Person; size?: number }) {
+  const { id, profile } = p,
     long = p.cut === "długie",
     bob = p.cut === "bob",
+    beard = profile ? profile.face === "beard" : p.cut === "broda",
+    moustache = profile ? profile.face === "moustache" || beard : id === 0,
     skin = p.skin,
     hair = p.hair
   return (
@@ -31,24 +33,39 @@ export function Avatar({ id, size = 46 }: { id: number; size?: number }) {
         {p.cut === "kok" && <circle cx="27" cy="12" r="11" />}
         {p.cut === "kucyk" && <path d="M40 11q22-4 16 21t6 19Q46 56 44 31Z" />}
       </g>
-      <path d="M7 68q3-23 25-23t25 23" fill={shirt[p.role]} />
+      <path d="M7 68q3-23 25-23t25 23" fill={profile ? torsoColors[profile.torso] : shirt[p.role]} />
       <path d="M24 46h16q2 8-8 9t-8-9" fill={skin} />
       <g fill={skin}>
         <circle cx="13" cy="33" r="4.6" />
         <circle cx="51" cy="33" r="4.6" />
         <rect x="13.5" y="9.5" width="37" height="40" rx="16.5" />
       </g>
-      {p.cut !== "bez włosów" && (
+      {profile && p.cut === "krótkie" ? (
         <path
-          d={
-            long || bob
-              ? "M10 34C4 0 51-6 54 23l-2 17q-4 1-7-15l-9-8q-4 7-16 9l-7 13Z"
-              : "M12 32q-6-9 0-16Q14 5 31 7q13 2 15-3 3 3 1 7 10 5 4 21l-4-10-4-3q-12 5-24 2l-4 11Z"
-          }
+          d="M12 32Q4 28 9 21Q4 13 14 12Q14 5 23 7Q28 0 34 6Q43 1 46 10Q57 10 54 20Q60 28 51 32L47 21Q41 25 36 20Q30 26 25 20Q20 25 16 21Z"
           fill={hair}
         />
+      ) : (
+        p.cut !== "bez włosów" && (
+          <path
+            d={
+              long || bob
+                ? "M10 34C4 0 51-6 54 23l-2 17q-4 1-7-15l-9-8q-4 7-16 9l-7 13Z"
+                : "M12 32q-6-9 0-16Q14 5 31 7q13 2 15-3 3 3 1 7 10 5 4 21l-4-10-4-3q-12 5-24 2l-4 11Z"
+            }
+            fill={hair}
+          />
+        )
       )}
-      {p.cut === "broda" && <path d="M13 33q4 8 17 6l12 1 9-7Q49 52 32 52T13 33" fill={hair} />}
+      {beard && <path d="M13 33q4 8 17 6l12 1 9-7Q49 52 32 52T13 33" fill={hair} />}
+      {profile?.face === "freckles" && (
+        <path
+          d="M19 36h.1m3 2h.1m3-2h.1m14 0h.1m3 2h.1m3-2h.1"
+          stroke="#743c27"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+      )}
       {[24, 40].map((x) => (
         <g key={x}>
           <ellipse cx={x} cy="32" rx="2.1" ry="2.65" fill="#211e27" />
@@ -77,13 +94,15 @@ export function Avatar({ id, size = 46 }: { id: number; size?: number }) {
       {p.glasses && <path d="M30 31h4" stroke="#233745" strokeWidth="2" />}
       <path
         d="M28 41q4 3.5 8 0"
-        stroke={p.cut === "broda" ? "#ffeac9" : "#7e3c34"}
+        stroke={beard ? "#ffeac9" : "#7e3c34"}
         strokeWidth="1.7"
         fill="none"
         strokeLinecap="round"
       />
-      {id === 0 && <path d="M32 37q-3-3-9 2l-2-1q2 7 11 2 10 5 11-2l-2 1q-5-5-9-2" fill={hair} />}
-      <path d="M26 56v6m12-6v6" stroke="#fff9ee" strokeWidth="2" strokeLinecap="round" />
+      {moustache && <path d="M32 37q-3-3-9 2l-2-1q2 7 11 2 10 5 11-2l-2 1q-5-5-9-2" fill={hair} />}
+      {(!profile || profile.torso === "hoodie") && (
+        <path d="M26 56v6m12-6v6" stroke="#fff9ee" strokeWidth="2" strokeLinecap="round" />
+      )}
     </svg>
   )
 }

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test"
 import { pathToFileURL } from "node:url"
 import { resolve } from "node:path"
 import { existsSync } from "node:fs"
-import { button } from "./play"
+import { button, getStarted } from "./play"
 
 test("Wycieczka z pliku źródłowego otwiera biura 3D i czcionki gry offline", async ({ page, context }) => {
   const tour = pathToFileURL(resolve("portable/Biura-3D.html"))
@@ -51,8 +51,7 @@ test("Wersja jednoplikowa otwiera się, zapisuje i działa bez serwera", async (
   page.on("request", (r) => {
     if (r.url().startsWith("http")) requests.push(r.url())
   })
-  await page.goto(pathToFileURL(file).href)
-  await expect(page.getByRole("dialog", { name: "Na swoim" })).toBeVisible()
+  await getStarted(page, pathToFileURL(file).href)
   await expect(page.getByRole("link", { name: "Zwiedź biura 3D" })).toHaveAttribute("href", "./Biura-3D.html")
   expect(
     await page.locator(".story-art img").evaluate((img) => (img as HTMLImageElement).naturalWidth),

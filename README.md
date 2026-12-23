@@ -1,12 +1,16 @@
 # Sprint Happens!
 
-**Małe biuro. Wielkie ambicje!** Prowadzisz JanuszSoft od pierwszego zlecenia w garażu do przeprowadzki i pierwszego sprintu w nowej siedzibie. Gra jest po polsku, wymaga przeglądarki z obsługą WebGL 2 i zapisuje kampanię na urządzeniu.
+**Małe biuro. Wielkie ambicje!** Prowadzisz własną firmę od pierwszego zlecenia w garażu do przeprowadzki i pierwszego sprintu w nowej siedzibie. Gra jest po polsku, wymaga przeglądarki z obsługą WebGL 2 i zapisuje kampanię na urządzeniu.
 
 [Zagraj na sprint-happens.fun](https://sprint-happens.fun/) · [Zwiedź biura w 3D](https://sprint-happens.fun/biura/)
 
 Gałąź `main` zawiera bieżącą grę 3D zbudowaną w Three.js i React. [Gałąź `classic`](https://github.com/tmkznk/sprint-happens/tree/classic) zachowuje ostatnie wydanie w Phaserze wraz z historią projektu do [commitu `6895028`](https://github.com/tmkznk/sprint-happens/commit/68950282736d7daf443e0b22e50bfaac7c3ac29c). Obie wersje mają osobne zapisy. Po przejściu na wersję 3D gracz zaczyna nową kampanię.
 
 ## Zacznij grać
+
+Przy pierwszym uruchomieniu wpisz imię i nazwę firmy albo zostaw domyślne **Janusz** i **JanuszSoft**. Wybierz płeć, twarz, fryzurę, kolor włosów i skóry oraz ubranie. Przeciągnij postać, żeby obejrzeć ją z każdej strony. Przycisk **Załóż firmę** zapisuje profil z kampanią i otwiera prolog.
+
+W **Ustawieniach → Edytuj profil** możesz zmienić dane i wygląd bez utraty postępów. Starsze zapisy otwierają się z domyślnym profilem. Profil zostaje z tobą po pominięciu prologu, przeprowadzce i rozpoczęciu nowej gry.
 
 - **Na komputerze** otwórz [stronę gry](https://sprint-happens.fun/) lub zbuduj samodzielny plik poleceniem `npm run portable` i otwórz `portable/Sprint Happens!.html` w Chrome. Wszystkie modele, czcionki, ilustracje fabularne i kod mieszczą się w jednym pliku. Zależnie od przeglądarki dostęp do IndexedDB z pliku lokalnego może być ograniczony.
 - **Do dłuższej kampanii** uruchom produkcyjną wersję z katalogu `dist` pod stałym adresem. Po pierwszym pobraniu w Ustawieniach znajdziesz informację „Gra gotowa offline”.
@@ -64,7 +68,7 @@ W samouczku po chwili bezczynności biuro lekko ciemnieje. Opisy i przyciski poz
 
 Całą kampanię można przejść z poziomu biura. Na starcie używaj przycisków samouczka. W kolejnych biurach najważniejsze są koperta ze zleceniami, dotknięcie postaci lub podłogi i pasek projektu nad zegarem. Pełne listy i historie czekają w zakładkach.
 
-1. **W garażu** wybierz „Do garażu”, potem „Zobacz zlecenie”. Przyjmij pracę dla Mirka. „Otwórz zespół” przybliży Janusza. Przydziel go do projektu, wybierz tempo i obserwuj postęp. Projekt z ukończonym zakresem technicznym możesz od razu oddać.
+1. **W garażu** wybierz „Do garażu”, potem „Zobacz zlecenie”. Przyjmij pracę dla Mirka. „Otwórz zespół” przybliży twoją postać. Przydziel ją do projektu, wybierz tempo i obserwuj postęp. Projekt z ukończonym zakresem technicznym możesz od razu oddać.
 2. **Po pierwszej wypłacie** użyj „Urządź biuro”. Gra zaproponuje miejsce na drugie biurko. Potwierdź zakup, poznaj Pawła i zatrudnij go. Po przyjęciu kolejnego zlecenia przydziel obu. Przejdź do następnego dnia przyciskiem „Rozlicz dzień”. W garażu rano trzeba jeszcze włączyć tempo. Pulsująca ramka najpierw wskazuje zakładkę. Po chwili bezczynności przenosi się na przycisk wykonujący zadanie z biura. W krokach 3 i 8 podpowiedź na pasku projektu chowa się po uruchomieniu zegara.
 3. **Przy tablicy z kopertą** sprawdzisz pełne warunki bez wychodzenia z biura. Przesuwaj oferty palcem w bok. Dłuższy opis rozwiniesz na życzenie. Przyjęcie umowy od razu zasila konto zaliczką.
 4. **Na pasku projektu** dotknij brakującej roli. Porównaj kandydata na każdym poziomie, w razie potrzeby dotknij portretu i zatrudnij osobę od razu do tego projektu. Możesz też wybrać kogoś z firmy. Ikona przy wolnym stanowisku otwiera rekrutację do konkretnego biurka. Dołączenie pracownika oznacza pełną dniówkę za dziś.
@@ -151,7 +155,7 @@ Silnik udostępnia `newGame(seed, chapter)` (0 oznacza garaż, 1 małe biuro), `
 - Generator Mulberry32 korzysta z jednego ziarna w stanie. Nową misję inicjuje czas rozpoczęcia. Modele, animacje i konfetti nie pobierają liczb z generatora rozgrywki.
 - Złotówki są całe. Jeden pp to 6 000 000 jednostek, punkt energii to 100 000 jednostek, punkt zadowolenia to 600 jednostek. Wydajność i ryzyko są zaokrąglane do jednostki obliczeniowej, a wkład w ryzyko do ukończenia fragmentu jest sumą ważoną wykonaną pracą. Zaokrąglenia do najbliższej liczby używają `Math.round`. Wskaźniki postępu obcinają część ułamkową, żeby pokazać 100% dopiero po ukończeniu.
 - Pokrycie oznacza w pełni przetestowane fragmenty × rozmiar fragmentu podzielone przez wykonaną pracę techniczną. Częściowy test jest zachowany. Nowa naprawa może zacząć się w kroku po wykryciu. Nadwyżka pracy QA przechodzi do następnego niezajętego fragmentu. Współczynnik „praca” kart działa też na QA, a osobny współczynnik testów się do niego dodaje. Prawdopodobieństwo błędu jest ograniczone do 0–100%.
-- Garaż zaczyna z reputacją 50, bez czynszu. Janusz i Paweł dostają dniówki. Samouczek wymaga wspólnego przydziału przed oddaniem drugiej umowy. Zawsze można wrócić do celów, a po utracie niezbędnej osoby można powtórzyć prolog. Podsumowanie kampanii liczy dni od początku pierwszego prawdziwego biura.
+- Garaż zaczyna z reputacją 50, bez czynszu. Twoja postać i Paweł dostają dniówki. Samouczek wymaga wspólnego przydziału przed oddaniem drugiej umowy. Zawsze można wrócić do celów, a po utracie niezbędnej osoby można powtórzyć prolog. Podsumowanie kampanii liczy dni od początku pierwszego prawdziwego biura.
 - Kapitał początkowy jest wpisem księgi i nie podnosi dziennych przychodów. Koszty obciążają konto przy rozliczeniu. Po wykorzystaniu katalogu gra ponownie proponuje umowy w kolejności ich najdawniejszego ostatniego oddania. Nowe zlecenie dostaje własny identyfikator księgowy.
 - Przy zatrudnianiu szukamy miejsca w promieniu trzech pól od wejścia. Pracownicy bez stanowiska mogą stać w biurze. Po przerwie zwalniają miejsce dla kolejki. Przy rozstawianiu z magazynu każde ustawienie można zmienić przed zatwierdzeniem. Proponowane pierwsze miejsce zwykłego biurka jest w open space, kanapy i ekspresu w pokoju relaksu, stołu w salce, o ile pozwala na to układ.
 - Dojścia są sprawdzane przy założeniu, że wszystkie obowiązkowe miejsca korzystania są zajęte. [Siatka biura](src/engine/grid.ts) rozróżnia miejsca z fotelem i zwykłe pola dostępu. Przy zmianie fotela trzeba najpierw wyjść na podłogę. Pracownik rezerwuje oba końce kroku, więc na żadnym z nich nie można ustawić nowego mebla ani fotela.

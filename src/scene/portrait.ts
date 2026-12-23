@@ -325,8 +325,9 @@ export function portrait(parent: T.Group, p: Person) {
   const head = group(parent, 0, 0.88, 0.032)
   const base = skin(p),
     dermis = skinTone(base)
-  const hair =
-    p.id === 0
+  const hair = p.profile
+    ? new T.Color(p.hair).getHex()
+    : p.id === 0
       ? 0x512916
       : p.id === 14
         ? 0x291913
@@ -335,7 +336,10 @@ export function portrait(parent: T.Group, p: Person) {
     brow = hairTone(shade(hair, 0.58))
   const blush = skinTone(new T.Color(base).lerp(new T.Color(0xd55136), 0.235).getHex())
   const lip = skinTone(shade(base, 0.8))
-  const beard = p.cut === "broda"
+  const female = p.profile?.gender === "female"
+  const beard = p.profile ? p.profile.face === "beard" : p.cut === "broda"
+  const hasMoustache = p.profile ? p.profile.face === "moustache" : p.id === 0
+  const stud = p.profile ? female : ["bob", "kok", "długie", "kucyk"].includes(p.cut)
   // Niesymetryczny profil czaszki, policzków i szczęki. Twarz jest zwrócona w +Z.
   loft(
     head,
@@ -344,10 +348,10 @@ export function portrait(parent: T.Group, p: Person) {
     0,
     [
       [-0.333, 0.012, 0.02, 0.094],
-      [-0.32, 0.116, 0.159, 0.076],
-      [-0.296, 0.185, 0.217, 0.062],
-      [-0.247, 0.247, 0.257, 0.048],
-      [-0.18, 0.296, 0.294, 0.037],
+      [-0.32, female ? 0.089 : 0.116, 0.159, 0.076],
+      [-0.296, female ? 0.145 : 0.185, 0.217, 0.062],
+      [-0.247, female ? 0.216 : 0.247, 0.257, 0.048],
+      [-0.18, female ? 0.278 : 0.296, 0.294, 0.037],
       [-0.131, 0.326, 0.32, 0.022],
       [-0.065, 0.338, 0.331, 0.013],
       [0.003, 0.329, 0.32, 0.01],
@@ -368,11 +372,33 @@ export function portrait(parent: T.Group, p: Person) {
     oval(ear, 0, 0, 0, 0.077, 0.102, 0.069, dermis)
     oval(ear, s * 0.014, 0.003, 0.055, 0.043, 0.058, 0.02, blush)
     oval(ear, -s * 0.008, -0.019, 0.064, 0.029, 0.031, 0.016, dermis)
-    if (["bob", "kok", "długie", "kucyk"].includes(p.cut))
-      oval(ear, s * 0.013, -0.086, 0.062, 0.023, 0.023, 0.019, metal(gold))
+    if (stud) oval(ear, s * 0.013, -0.086, 0.062, 0.023, 0.023, 0.019, metal(gold))
     const cheek = oval(head, s * 0.21, -0.104, 0.263, 0.055, 0.026, 0.008, blush)
     cheek.rotation.y = s * 0.69
+    if (p.profile?.face === "freckles") {
+      const spots = group(head, s * 0.185, -0.097, 0.288, s * 0.596)
+      const tint = skinTone(shade(base, 0.36))
+      oval(spots, -s * 0.052, 0.001, -0.004, 0.012, 0.012, 0.007, tint)
+      oval(spots, -s * 0.015, -0.018, 0, 0.014, 0.014, 0.007, tint)
+      oval(spots, s * 0.008, 0.018, 0, 0.011, 0.011, 0.007, tint)
+      oval(spots, s * 0.04, -0.012, -0.003, 0.012, 0.012, 0.008, tint)
+      oval(spots, s * 0.065, 0.014, -0.005, 0.01, 0.01, 0.007, tint)
+    }
     const eye = group(eyes, s * 0.134, 0.006, 0.298, s * 0.328)
+    if (female) {
+      eye.scale.set(1.13, 1.1, 1)
+      cord(
+        eye,
+        [
+          [s * 0.021, 0.064, 0.014],
+          [s * 0.055, 0.049, 0.011],
+          [s * 0.083, 0.069, 0.002],
+        ],
+        [0.006, 0.014, 0.001],
+        brow,
+        7,
+      )
+    }
     oval(eye, 0, 0, 0, 0.057, 0.073, 0.033, skinTone(0xfff0d7))
     oval(eye, -s * 0.004, 0, 0.016, 0.046, 0.063, 0.029, glaze(0x482519))
     oval(eye, -s * 0.004, 0.004, 0.03, 0.035, 0.053, 0.021, glaze(0x170e14))
@@ -392,6 +418,7 @@ export function portrait(parent: T.Group, p: Person) {
       6,
     )
     const eyebrow = group(head, s * 0.143, 0.118, 0.292, s * 0.44)
+    if (female) eyebrow.scale.y = 0.65
     cord(
       eyebrow,
       [
@@ -407,14 +434,15 @@ export function portrait(parent: T.Group, p: Person) {
     )
   }
   oval(head, 0, -0.038, 0.321, 0.051, 0.079, 0.047, dermis)
+  const largeNose = p.id === 0 && !female
   oval(
     head,
     0,
     -0.08,
     0.352,
-    p.id === 0 ? 0.091 : 0.074,
+    largeNose ? 0.091 : 0.074,
     0.061,
-    p.id === 0 ? 0.079 : 0.066,
+    largeNose ? 0.079 : 0.066,
     skinTone(new T.Color(base).lerp(new T.Color(0xcf6034), 0.15).getHex()),
   )
   for (const s of [-1, 1]) oval(head, s * 0.039, -0.118, 0.388, 0.013, 0.008, 0.009, lip)
@@ -465,10 +493,10 @@ export function portrait(parent: T.Group, p: Person) {
     0x59211b,
     13,
   )
-  if (p.id === 0 || beard) {
+  if (hasMoustache || beard) {
     for (const s of [-1, 1]) {
       const moustache = group(head, 0, -0.144, 0.345)
-      moustache.scale.setScalar(p.id === 0 ? 1 : 0.87)
+      moustache.scale.setScalar(beard ? 0.87 : 1)
       cord(
         moustache,
         [

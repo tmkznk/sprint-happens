@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { Campaign } from "./platform/campaign"
 import { Game } from "./ui/Game"
+import { Profile } from "./ui/Profile"
 import { StartScreen } from "./ui/System"
 import { Editor } from "./editor/Editor"
 import "./ui/theme.css"
@@ -10,9 +11,12 @@ import "./ui/responsive.css"
 import "./ui/story.css"
 import "./ui/quick.css"
 import "./editor/editor.css"
+import "./ui/profile.css"
 
 function Play({ campaign }: { campaign: Campaign }) {
   const status = useSyncExternalStore(campaign.subscribe, campaign.snapshot)
+  if (status.mode === "onboarding")
+    return <Profile memory={status.memory} onSave={(profile) => campaign.fresh(0, profile)} />
   if (status.mode !== "playing") return <StartScreen campaign={campaign} />
   return <Game key={status.generation} campaign={campaign} />
 }

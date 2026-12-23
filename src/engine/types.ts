@@ -1,12 +1,19 @@
 import type { B, furnitureSpec } from "../data/balance"
 import type { people, refusals } from "../data/copy"
 import type { Level as OfficeLevel } from "./level"
+import type { PlayerProfile } from "./profile"
 
 export type Chapter = 0 | 1 | 2
 export type Speed = (typeof B.speeds)[number]
 export type Phase = "arrival" | "work" | "exit" | "closed" | "settled"
 export type Refusal = keyof typeof refusals
-export type Person = (typeof people)[number]
+export type Person = Omit<(typeof people)[number], "name" | "skin" | "hair" | "bio"> & {
+  name: string
+  skin: string
+  hair: string
+  bio: string
+  profile?: PlayerProfile
+}
 export type Role = Person["role"]
 export type Level = Person["level"]
 export const techRoles = ["fe", "be", "mobile", "ops"] as const
@@ -148,6 +155,7 @@ export interface Sprint {
 }
 export interface Game {
   chapter: Chapter
+  profile?: PlayerProfile
   /** Tylko w odrębnej rozgrywce z edytora. Nie trafia do zapisu kampanii. */
   level?: OfficeLevel
   seed: number

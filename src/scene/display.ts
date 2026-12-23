@@ -1,5 +1,6 @@
 import * as T from "three"
-import { people } from "../data/copy"
+import { defaultIdentity, people } from "../data/copy"
+import { player } from "../engine/profile"
 import { completed, technical } from "../engine/projects"
 import type { Game, Role } from "../engine/types"
 import { ready } from "../engine/util"
@@ -14,7 +15,7 @@ export function displayMode(role: Role | undefined, job: Job | NoJob): Mode {
   if (role === "pm" || role === "sm") return "coordinate"
   return "code"
 }
-function paint(c: CanvasRenderingContext2D, id: number, mode: Mode) {
+function paint(c: CanvasRenderingContext2D, id: number, mode: Mode, company: string) {
   const grad = c.createLinearGradient(0, 0, 465, 327)
   grad.addColorStop(0, "#153047")
   grad.addColorStop(0.68, "#101a32")
@@ -136,7 +137,7 @@ function paint(c: CanvasRenderingContext2D, id: number, mode: Mode) {
     ["  return ", "jutro()"],
     ["}"],
     [],
-    ["// JanuszSoft"],
+    ["// " + company],
     ["export ", "default ", "sprint"],
   ]
   c.font = "600 16px monospace"
@@ -162,11 +163,19 @@ function paint(c: CanvasRenderingContext2D, id: number, mode: Mode) {
 
 // Zmieniamy zawartość tylko przy zmianie zadania. Kursor i pasek projektu
 // są animowane w materiale ekranu, bez przesyłania co klatkę nowej tekstury.
-type Update = (mode: Mode, amount: number, t: number, working: boolean, present: boolean) => void
+type Update = (
+  mode: Mode,
+  amount: number,
+  t: number,
+  working: boolean,
+  present: boolean,
+  company: string,
+) => void
 const displays = new WeakMap<T.Group, Update>()
 export function codeDisplay(owner: T.Group, p: T.Group, id: number, w: number, h: number) {
   let current: Mode = "code"
-  const tex = texture(500, 282, (c) => paint(c, id, current))
+  let company: string = defaultIdentity.company
+  const tex = texture(500, 282, (c) => paint(c, id, current, company))
   const display = panel(p, tex, 0, 0.015, 0.059, w, h)
   const material = display.material
   material.depthWrite = true
@@ -197,11 +206,12 @@ export function codeDisplay(owner: T.Group, p: T.Group, id: number, w: number, h
    `,
       )
   }
-  displays.set(owner, (mode, amount, t, working, present) => {
-    if (current !== mode) {
+  displays.set(owner, (mode, amount, t, working, present, name) => {
+    if (current !== mode || company !== name) {
       current = mode
+      company = name
       const canvas = tex.image as HTMLCanvasElement
-      paint(canvas.getContext("2d")!, id, mode)
+      paint(canvas.getContext("2d")!, id, mode, company)
       tex.needsUpdate = true
     }
     const cursor = working && (mode === "code" || mode === "repair")
@@ -217,5 +227,12 @@ export function updateDisplay(owner: T.Group, id: number, g: Game, time: number)
   const job = employee ? jobFor(g, employee, p) : "noDesk"
   const mode = displayMode(employee ? people[employee.id].role : undefined, job)
   const present = !!employee && ready(employee) && employee.activity === "desk"
-  update(mode, p ? completed(p) / Math.max(1, technical(p)) : -1, time, job === mode, present)
+  update(
+    mode,
+    p ? completed(p) / Math.max(1, technical(p)) : -1,
+    time,
+    job === mode,
+    present,
+    player(g).company,
+  )
 }

@@ -1,8 +1,9 @@
 import { B, terms } from "../data/balance"
-import { people, tips, steps, finale } from "../data/copy"
+import { people, tips, stepsFor, finaleFor } from "../data/copy"
 import { jobs } from "../data/labels"
 import type { Employee, Game, Project, Visit } from "../engine/types"
 import { completed, technical } from "../engine/projects"
+import { personFor, player } from "../engine/profile"
 import { jobFor } from "../engine/work"
 import { E, M, PP, ready, ticks } from "../engine/util"
 import { awaitingBathroom } from "../engine/bathrooms"
@@ -17,7 +18,7 @@ export const spec = (p: Project) => terms[p.template]
 export const points = (n: number) => number(Math.floor(n / PP))
 export const energy = (e: Employee) => Math.ceil(e.energy / E)
 export const happy = (e: Employee) => Math.floor(e.mood / M)
-export const firstName = (id: number) => people[id].name.split(" ")[0]
+export const firstName = (g: Game, id: number) => personFor(g, id).name.split(" ")[0]
 export const remaining = (e: Employee) => Math.ceil((ticks(B.mood.quit) - e.lowTicks) / ticks(1))
 export const bathroomSeconds = (activity: Visit | "wash", elapsed: number) =>
   Math.ceil((ticks(B.bathroom[activity]) - elapsed) / ticks(1))
@@ -55,7 +56,7 @@ export function status(g: Game, e: Employee) {
   }
   if (e.activity === "meeting") return "Na spotkaniu"
   if (g.phase === "arrival") return "Czeka na zespół"
-  if (!e.energy) return "Wyczerpana"
+  if (!e.energy) return jobs.exhausted
   if (e.desk === null) return jobs.noDesk
   if (e.activity === "floor") return "Stoi we wskazanym miejscu"
   if (people[e.id].role === "sm") return "Przygotowuje ceremonie"
@@ -75,8 +76,8 @@ export function officeAside(g: Game) {
     return "Jelitówka w pracy. Do końca dnia wszyscy częściej chodzą do toalety."
   if (g.meeting) return tips.ceremonies[["planning", "daily", "retro"].indexOf(g.meeting.type)]
   if (!g.chapter) {
-    if (g.result === "tutorial") return finale.life
-    const lines = steps[g.tutorial - 1].life
+    if (g.result === "tutorial") return finaleFor(player(g)).life
+    const lines = stepsFor(player(g))[g.tutorial - 1].life
     return lines[Math.floor(g.tick / ticks(B.events.garageLife)) % lines.length]
   }
   const period = ticks(B.events.scenePeriod)

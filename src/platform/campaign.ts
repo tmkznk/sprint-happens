@@ -1,12 +1,13 @@
 import { B } from "../data/balance"
 import { newGame } from "../engine"
+import { player, type PlayerProfile } from "../engine/profile"
 import type { Session } from "../engine/types"
 import { Offline } from "./offline"
 import { Runtime } from "./runtime"
 import type { Snapshot, Story } from "./schema"
 import { connect, DB_NAME, NotOwner, type Vault } from "./vault"
 
-type Mode = "loading" | "playing" | "damaged" | "duplicate" | "unavailable"
+type Mode = "loading" | "onboarding" | "playing" | "damaged" | "duplicate" | "unavailable"
 interface Status {
   mode: Mode
   story: Story
@@ -151,7 +152,7 @@ export class Campaign {
         canRetry: !!this.chapterStart,
       })
       if (data.current) this.load(data.current, true)
-      else if (data.status === "empty") this.fresh(0)
+      else if (data.status === "empty") this.setup()
       else this.set({ mode: "damaged" })
     } catch {
       this.releaseLock()
@@ -182,9 +183,9 @@ export class Campaign {
     void this.open()
   }
   withoutStorage = () => {
-    this.set({ memory: true })
-    this.fresh(0)
+    this.set({ memory: true, mode: "onboarding" })
   }
+  setup = () => this.set({ mode: "onboarding" })
   backup = () => {
     if (this.previous && this.state.mode === "damaged") {
       this.load(this.previous, false)
@@ -208,8 +209,21 @@ export class Campaign {
       return false
     }
   }
-  fresh = (chapter: 0 | 1) => {
-    this.load({ session: newGame(Date.now(), chapter), story: chapter, delivery: null }, false)
+  fresh = (chapter: 0 | 1, profile = player(this.runtime.current().game)) => {
+    const session = newGame(Date.now(), chapter)
+    session.game.profile = profile
+    this.load({ session, story: chapter, delivery: null }, false)
+    void this.save()
+  }
+  updateProfile = (profile: PlayerProfile) => {
+    const apply = (s: Session) => ({ ...s, game: { ...s.game, profile } })
+    const current = this.runtime.current()
+    if (current.game.chapter === 2 && this.chapterStart) {
+      this.chapterStart = { ...this.chapterStart, session: apply(this.chapterStart.session) }
+      this.unsavedStart = true
+    }
+    this.runtime.replace(apply(current))
+    this.set({ saved: false })
     void this.save()
   }
   bigger = (session: Session) => {

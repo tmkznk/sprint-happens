@@ -55,7 +55,7 @@ export const jobs: Record<Job | NoJob, string> = {
   complete: "Swoja część ukończona — brak pracy",
   noTests: "Brak pracy do testowania",
   away: "Poza stanowiskiem",
-  exhausted: "Wyczerpana",
+  exhausted: "Brak energii",
   interrupted: "Przerwa w pracy",
   code: "Pisze kod",
   repair: "Naprawia błędy",

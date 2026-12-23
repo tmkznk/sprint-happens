@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test"
 import { readFileSync, readdirSync } from "node:fs"
 import { createServer } from "node:http"
 import { extname, resolve } from "node:path"
-import { button } from "./play"
+import { button, getStarted } from "./play"
 
 const types: Record<string, string> = {
   ".woff2": "font/woff2",
@@ -50,7 +50,7 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
     const address = server.address()
     if (!address || typeof address === "string") throw Error("Brak lokalnego adresu testu PWA")
     const url = "http://127.0.0.1:" + address.port + "/"
-    await page.goto(url)
+    await getStarted(page, url)
     await button(page, "Do garażu").click()
     await button(page, "Zobacz zlecenie").click()
     await button(page, "Przyjmij zlecenie").click()

@@ -1,7 +1,9 @@
 import { ArrowRight, Award, PartyPopper, RotateCcw } from "lucide-react"
 import type { CSSProperties } from "react"
-import { finale, stories } from "../data/copy"
+import { defaultIdentity, finaleFor, stories, storiesFor } from "../data/copy"
 import { relocate } from "../engine"
+import { player } from "../engine/profile"
+import { ChapterImage } from "./ChapterImage"
 import { Daily } from "./Management"
 import { Modal } from "./Modal"
 import { TourLink } from "./System"
@@ -9,11 +11,24 @@ import { useUI } from "./state"
 
 import { pictures } from "../data/labels"
 const locations = [
-  "Garaż Janusza",
+  "Garaż z pierwszym stanowiskiem pracy",
   "Pierwsze biuro z pokojem relaksu",
   "Nowa siedziba z salą konferencyjną",
-  "Biurko Janusza po zakończeniu kampanii",
+  "Twoje biurko po zakończeniu kampanii",
 ]
+
+function CampaignSummary() {
+  const { g } = useUI()
+  const { company } = player(g)
+  const subject =
+    company === defaultIdentity.company ? company + " przeszedł" : "Firma " + company + " przeszła"
+  return (
+    <p>
+      {subject} drogę od garażu do Scruma w {g.day} dni.
+    </p>
+  )
+}
+
 export function StoryDialog() {
   const { app, campaign, restart, g } = useUI()
   const page = app.story!
@@ -21,7 +36,7 @@ export function StoryDialog() {
     return (
       <Modal title="Kampania ukończona!" className="ending">
         <img className="finish-art" src={pictures[3]} alt={locations[3]} />
-        <p>JanuszSoft przeszedł drogę od garażu do Scruma w {g.day} dni.</p>
+        <CampaignSummary />
         <button className="button yellow wide" onClick={() => restart(1)}>
           Nowa gra
         </button>
@@ -33,11 +48,11 @@ export function StoryDialog() {
         </button>
       </Modal>
     )
-  const s = stories[page]
+  const s = storiesFor(player(g))[page]
   return (
     <Modal title={s.title} className="story">
       <div className="story-art">
-        <img src={pictures[page]} alt={locations[page]} />
+        <ChapterImage page={page} alt={locations[page]} />
         <span>{s.stage}</span>
         {page === 0 && <TourLink compact />}
       </div>
@@ -93,7 +108,8 @@ export function ResultDialog() {
         </button>
       </Modal>
     )
-  if (g.result === "tutorial")
+  if (g.result === "tutorial") {
+    const finale = finaleFor(player(g))
     return (
       <Modal title={finale.title} className="celebration">
         <Confetti />
@@ -111,6 +127,7 @@ export function ResultDialog() {
         </button>
       </Modal>
     )
+  }
   if (g.result === "lost")
     return (
       <Modal title="Bankructwo">
@@ -137,10 +154,11 @@ export function ResultDialog() {
         {stories[g.chapter].stage} · dzień {g.day}
       </div>
       {g.chapter === 2 ? (
-        <p>JanuszSoft przeszedł drogę od garażu do Scruma w {g.day} dni.</p>
+        <CampaignSummary />
       ) : (
         <p>
-          JanuszSoft stać na większe biuro. Zespół i projekty przechodzą z tobą, a meble trafią do magazynu.
+          Firmę {player(g).company} stać na większe biuro. Zespół i projekty przechodzą z tobą, a meble trafią
+          do magazynu.
         </p>
       )}
       {g.report && <Daily report={g.report} />}

@@ -17,11 +17,13 @@ import {
 import { B } from "../data/balance"
 import licenses from "../../LICENCJE.txt?raw"
 import { contracts, faq, faqIntro, goals, stories, tips } from "../data/copy"
-import { author, motto, pictures, roleNames, version } from "../data/labels"
+import { author, motto, roleNames, version } from "../data/labels"
 import { today } from "../engine/economy"
+import { player } from "../engine/profile"
 import { complete } from "../engine/projects"
 import type { DailyReport, Entry, Game } from "../engine/types"
 import { CoffeeLink, Gauge, Jump, Line, Logo, Section } from "./atoms"
+import { ChapterImage } from "./ChapterImage"
 import { money, number, officeAside, percent, progress, sign } from "./format"
 import { Deadline } from "./Projects"
 import { TutorialStep } from "./Tutorial"
@@ -84,7 +86,7 @@ export function Finance() {
       <div className="wallet-card">
         <span className="eyebrow">
           <Wallet size={16} />
-          Saldo firmy
+          Saldo firmy {player(g).company}
         </span>
         <strong>{money(g.cash)}</strong>
         <div className="split">
@@ -208,10 +210,12 @@ export function Mission() {
     <>
       {!g.chapter && <TutorialStep mission />}
       <div className="mission-art">
-        <img alt="" src={pictures[g.chapter]} />
+        <ChapterImage page={g.chapter} />
       </div>
       <div>
-        <div className="eyebrow">{stories[g.chapter].stage} · JanuszSoft</div>
+        <div className="eyebrow">
+          {stories[g.chapter].stage} · {player(g).company}
+        </div>
         <h2>{stories[g.chapter].title}</h2>
         <p className="subtle">{stories[g.chapter].subtitle}</p>
       </div>

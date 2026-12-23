@@ -21,7 +21,9 @@ import {
   UsersRound,
 } from "lucide-react"
 import { B } from "../data/balance"
+import { defaultIdentity } from "../data/copy"
 import { motto } from "../data/labels"
+import { player } from "../engine/profile"
 import { ResultDialog, StoryDialog } from "./Story"
 import { SaveAlert } from "./System"
 import { DAY, formattedTime } from "../engine/util"
@@ -71,6 +73,7 @@ const nav = [
 
 function Header() {
   const { g, panel, open, scene, close, offline, app, campaign } = useUI()
+  const { company } = player(g)
   const balance = money(g.cash)
   const warning = panel !== "finance" && (g.deadline !== null || g.cash < 0)
   const width = balance.length >= 12 ? "long" : balance.length >= 10 ? "wide" : undefined
@@ -92,7 +95,9 @@ function Header() {
           <Logo />
         </button>
       )}
-      <div className="motto">{g.level ? "Test · " + g.level.name : motto}</div>
+      <div className="motto">
+        {g.level ? "Test · " + g.level.name : company === defaultIdentity.company ? motto : company}
+      </div>
       <div className="grow" />
       <button
         className={"wallet stat " + (g.cash < 0 ? "danger" : "")}
@@ -418,7 +423,9 @@ export function Shell() {
       </div>
       <Navigation />
       <main
-        aria-label={(g.level?.name ?? ["Garaż", "Małe biuro", "Duże biuro"][g.chapter]) + " · JanuszSoft"}
+        aria-label={
+          (g.level?.name ?? ["Garaż", "Małe biuro", "Duże biuro"][g.chapter]) + " · " + player(g).company
+        }
       >
         <World />
         <div className="floating">

@@ -7,17 +7,42 @@ import {
   events,
   faq,
   faqIntro,
+  finaleFor,
   goals,
   locks,
   people,
   prologueBio,
   refusals,
   steps,
+  stepsFor,
   stories,
+  storiesFor,
   tips,
 } from "../src/data/copy"
 import { pictures, version } from "../src/data/labels"
+import { newGame } from "../src/engine"
+import { defaultProfile } from "../src/engine/profile"
 import { techRoles, levels, roles } from "../src/engine/types"
+import { firstName, officeAside } from "../src/ui/format"
+
+it("historia, samouczek i scenki korzystają z profilu bieżącej firmy", () => {
+  const profile = { ...defaultProfile, name: "Łucja", company: "Żubr & Kod", gender: "female" } as const
+  const g = { ...newGame(1, 0).game, profile }
+  const guide = stepsFor(profile)
+  const story = storiesFor(profile)
+  const finale = finaleFor(profile)
+  expect(story[0].body.join(" ")).toContain(profile.company)
+  expect(story[3].body.join(" ")).toContain(profile.company)
+  expect(guide[0].title).toContain("Prezeska")
+  expect(guide[2].body[0]).toContain("Łucja pracuje")
+  expect(finale.summary).toContain("Łucja przypisana")
+  expect(officeAside(g)).toContain(profile.company)
+  expect(officeAside({ ...g, result: "tutorial" })).toContain(profile.name)
+  expect(firstName(g, 0)).toBe("Łucja")
+  expect(JSON.stringify([story, guide, finale, goals, events, locks, tips])).not.toContain("Janusz")
+  expect(firstName(newGame(1, 0).game, 0)).toBe("Janusz")
+  expect(steps[2].body[0]).toContain("Janusz pracuje")
+})
 
 it("treści A–C · 4 ilustracje i przerywniki, pełny rynek oraz zgodność zakresów", () => {
   expect(stories).toHaveLength(4)

@@ -4,6 +4,17 @@ import { people } from "../data/copy"
 import { bathroomOpen, distance, grid, layoutValid } from "../engine/grid"
 import { awaitingBathroom, inBathroom } from "../engine/bathrooms"
 import { restoreAccess } from "../engine/motion"
+import {
+  companyLimit,
+  cuts,
+  faces,
+  genders,
+  hairColors,
+  legs,
+  nameLimit,
+  skinColors,
+  torsos,
+} from "../engine/profile"
 import { techRoles, type Game, type Session } from "../engine/types"
 import { CHUNK, DAY, E, FIX, M, PP, TEST, TILE, ticks } from "../engine/util"
 
@@ -144,6 +155,19 @@ const report = z.object({
 })
 const game = z.object({
   chapter: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  profile: z
+    .object({
+      name: z.string().trim().min(1).max(nameLimit),
+      company: z.string().trim().min(1).max(companyLimit),
+      gender: z.enum(genders),
+      face: z.enum(faces),
+      cut: z.enum(cuts),
+      hair: z.enum(hairColors),
+      skin: z.enum(skinColors),
+      torso: z.enum(torsos),
+      legs: z.enum(legs),
+    })
+    .optional(),
   seed: count.lte(0xffffffff),
   day: id,
   tick,

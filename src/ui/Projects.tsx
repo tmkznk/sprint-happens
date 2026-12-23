@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { B, terms } from "../data/balance"
 import { contracts, people } from "../data/copy"
+import { personFor } from "../engine/profile"
 import { customer, roleNames } from "../data/labels"
 import {
   complete,
@@ -170,8 +171,8 @@ function TechLine({ p, role }: { p: Project; role: Tech }) {
       <div className="wrap">
         {assigned.map((e) => (
           <button key={e.id} className="person-link" onClick={() => select(e.id)}>
-            <Avatar id={e.id} size={22} />
-            {firstName(e.id)}
+            <Avatar person={personFor(g, e.id)} size={22} />
+            {firstName(g, e.id)}
             {e.desk === null ? " · bez biurka" : ""}
           </button>
         ))}
@@ -274,7 +275,7 @@ export function ProjectCard({ p, primary }: { p: Project; primary: boolean }) {
         <Line label="Premia PM">+{pm}%</Line>
         {team.map((e) => (
           <Line key={e.id} label={roleNames[people[e.id].role]}>
-            {people[e.id].name}
+            {personFor(g, e.id).name}
           </Line>
         ))}
         <p>{contracts[p.template].description}</p>

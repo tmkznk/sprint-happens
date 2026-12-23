@@ -1,5 +1,5 @@
 import * as T from "three"
-import { people } from "../data/copy"
+import { personFor } from "../engine/profile"
 import { B, offices } from "../data/balance"
 import { DAY } from "../engine/util"
 import type { Bathroom } from "../engine/bathrooms"
@@ -96,6 +96,7 @@ function gridLayer(g: Game) {
 
 export class Office {
   private scene = new T.Scene()
+  private garageStill?: string
   private view: OfficeCamera
   private renderer: T.WebGLRenderer
   private finish: Finish
@@ -168,6 +169,33 @@ export class Office {
     // Po zmianie panelu sam początek kadru może się przesunąć bez zmiany rozmiaru.
     if (this.frame) this.resize()
     this.onChange()
+  }
+  /** Ujęcie do prologu i karty misji. Druga kamera korzysta z gotowej sceny
+   * i nie zmienia kadru gracza ani jego pozycji w symulacji. */
+  garagePicture() {
+    if (this.garageStill || this.current?.chapter !== 0) return this.garageStill
+    const camera = new OfficeCamera(0)
+    camera.size(840, 480)
+    camera.orient(T.MathUtils.degToRad(125), T.MathUtils.degToRad(20))
+    camera.focus(2, 1.24, 1.94, 220)
+    const ratio = this.renderer.getPixelRatio()
+    const { width, height } = this.view.viewport
+    try {
+      this.renderer.setDrawingBufferSize(camera.width, camera.height, 1)
+      const walls = this.room.updateView(camera.azimuth, camera.pitch)
+      this.finish.render(this.scene, camera, walls, true)
+      try {
+        this.garageStill = this.canvas.toDataURL("image/jpeg", 0.94)
+      } catch {
+        // Jeśli przeglądarka blokuje odczyt płótna, zachowujemy ilustrację rozdziału.
+        return
+      }
+      return this.garageStill
+    } finally {
+      this.renderer.setDrawingBufferSize(width, height, ratio)
+      this.dirty = true
+      this.draw(performance.now())
+    }
   }
   dispose() {
     window.cancelAnimationFrame(this.frameId)
@@ -431,7 +459,7 @@ export class Office {
       }
     for (const e of g.staff)
       if (!this.actors.has(e.id)) {
-        const doll = character(people[e.id])
+        const doll = character(personFor(g, e.id))
         this.actors.set(e.id, doll)
         this.scene.add(doll.root)
       }

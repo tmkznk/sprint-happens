@@ -277,6 +277,7 @@ hr {
 }
 .eyebrow {
   display: flex;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 6px;
   font-size: 11px;
@@ -435,6 +436,9 @@ hr {
   font-size: 0.95em;
 }
 .motto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   color: #c3dfdf;
   font-weight: 800;
@@ -792,6 +796,11 @@ main {
   color: white;
   z-index: 3;
 }
+.person-tag.here span {
+  max-width: 13ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .person-tag.problem {
   background: #d54a3d;
   color: white;
@@ -973,6 +982,7 @@ main {
 }
 .toast {
   position: fixed;
+  overflow-wrap: anywhere;
   z-index: 40;
   left: 50%;
   top: calc(85px + var(--padT));

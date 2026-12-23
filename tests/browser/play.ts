@@ -5,6 +5,7 @@ import { expect, type Page } from "@playwright/test"
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 export const getStarted = async (page: Page, address = "./") => {
   await page.goto(address)
+  await button(page, "Załóż firmę").click()
   await expect(page.getByRole("dialog", { name: "Na swoim" })).toBeVisible()
   await expect(page.locator(".webgl-error")).toHaveCount(0)
   await expect(page.locator("canvas")).toBeAttached()

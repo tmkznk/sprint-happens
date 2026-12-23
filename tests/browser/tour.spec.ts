@@ -40,6 +40,7 @@ test("Bez pamięci witryny zwiedzanie otwiera drugą kartę i zachowuje grę", a
   await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }))
   await page.goto("./")
   await button(page, "Graj bez zapisu").click()
+  await button(page, "Załóż firmę").click()
   const popup = page.waitForEvent("popup")
   await page.getByRole("link", { name: "Zwiedź biura 3D" }).click()
   const tour = await popup

@@ -1,11 +1,13 @@
-import { Box3, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Texture, Vector3 } from "three"
+import { Box3, Color, Mesh, MeshBasicMaterial, Sprite, SpriteMaterial, Texture, Vector3 } from "three"
 import { describe, expect, it, vi } from "vitest"
 import { newGame } from "../src/engine"
 import { at } from "../src/engine/grid"
+import { defaultProfile, founder, legColors, torsoColors } from "../src/engine/profile"
 import { B } from "../src/data/balance"
 import { people } from "../src/data/copy"
 import { TILE } from "../src/engine/util"
 import { character } from "../src/scene/character"
+import { skin } from "../src/scene/portrait"
 import { breakMotion } from "../src/scene/breaks"
 import { walkCycle, gait, weightShift } from "../src/scene/stride"
 
@@ -39,6 +41,28 @@ function walkExample() {
     },
   }
 }
+
+it("model postaci gracza ma wybrane kolory włosów, skóry i obu części stroju", () => {
+  const person = founder({
+    ...defaultProfile,
+    gender: "female",
+    face: "freckles",
+    cut: "kok",
+    hair: "#86468c",
+    skin: "#8d5439",
+    torso: "jacket",
+    legs: "olive",
+  })
+  const colors = new Set<number>()
+  const tint = new Color()
+  character(person).root.traverse((part) => {
+    if (!(part instanceof Mesh)) return
+    const color = part.geometry.attributes.color
+    if (color) for (let i = 0; i < color.count; i++) colors.add(tint.fromBufferAttribute(color, i).getHex())
+  })
+  for (const expected of [person.hair, skin(person), torsoColors.jacket, legColors.olive])
+    expect(colors).toContain(new Color(expected).getHex())
+})
 
 describe("Chód na podłodze biura", () => {
   it("utrzymuje podporę i płynny ruch bioder przez cały cykl", () => {

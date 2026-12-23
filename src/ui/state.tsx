@@ -10,6 +10,7 @@ import {
 import { B } from "../data/balance"
 import { contracts, refusals, locks, people } from "../data/copy"
 import { findPlacement, grid, placementAt, placed } from "../engine/grid"
+import { personFor } from "../engine/profile"
 import {
   coverage,
   designScore,
@@ -101,6 +102,7 @@ export function useInterface(campaign: Campaign) {
   const session = useSyncExternalStore(runtime.subscribe, runtime.snapshot)
   const g = session.game
   const scene = useRef<Office | null>(null)
+  const [editingProfile, setEditingProfile] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [quick, setQuick] = useState<"board" | "roles" | Role | { cell: Cell } | null>(null)
@@ -146,7 +148,7 @@ export function useInterface(campaign: Campaign) {
     const resignations = g.departed.slice(departedCount.current).filter((d) => d.reason === "quit")
     departedCount.current = g.departed.length
     if (resignations.length) {
-      const names = resignations.map((d) => people[d.id].name).join(", ")
+      const names = resignations.map((d) => personFor(g, d.id).name).join(", ")
       setNotice({
         body: resignations.length === 1 ? names + " odchodzi z firmy." : "Z firmy odchodzą " + names + ".",
         error: true,
@@ -318,7 +320,7 @@ export function useInterface(campaign: Campaign) {
         next.staff.find((e) => e.project !== project)
       if (remaining) select(remaining.id)
       else close()
-      toast(project === null ? "Usunięto przydział." : people[id].name + " ma przydział do projektu.")
+      toast(project === null ? "Usunięto przydział." : personFor(g, id).name + " ma przydział do projektu.")
     }
   }
   function accept(id: number) {
@@ -344,7 +346,7 @@ export function useInterface(campaign: Campaign) {
       title: "Zwolnić tę osobę?",
       body: (
         <>
-          <b>{people[e.id].name}</b> odejdzie od razu. Pełna dniówka za dzisiaj zostaje do zapłaty.
+          <b>{personFor(g, e.id).name}</b> odejdzie od razu. Pełna dniówka za dzisiaj zostaje do zapłaty.
           {people[e.id].role === "sm" && g.sprint && (
             <p className="caution">
               Sprint się zakończy. Karty retro będą nieaktywne do powrotu Scrum Mastera.
@@ -357,14 +359,14 @@ export function useInterface(campaign: Campaign) {
       action: () => {
         if (send({ type: "fire", id: e.id })) {
           close()
-          toast(people[e.id].name + " nie pracuje już w firmie.")
+          toast(personFor(g, e.id).name + " nie pracuje już w firmie.")
         }
       },
     })
   }
   function deliver(p: Project) {
     if (!g.chapter && g.tutorial === B.prologue.team) {
-      toast("Najpierw przydziel Janusza i Pawła do projektu.", true)
+      toast("Najpierw przydziel siebie i Pawła do projektu.", true)
       return
     }
     confirm({
@@ -400,6 +402,8 @@ export function useInterface(campaign: Campaign) {
     app,
     offline,
     restart,
+    editingProfile,
+    setEditingProfile,
     runtime,
     scene,
     quick,

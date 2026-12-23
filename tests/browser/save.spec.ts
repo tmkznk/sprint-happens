@@ -103,6 +103,7 @@ test("W razie braku dostępu do IndexedDB można świadomie wybrać grę w pami�
   await page.goto("./")
   await expect(page.getByText("Nie udało się otworzyć zapisu")).toBeVisible()
   await button(page, "Graj bez zapisu").click()
+  await button(page, "Załóż firmę").click()
   await button(page, "Do garażu").click()
   await expect(page.getByRole("alert")).toContainText("Gra bez zapisu")
 })

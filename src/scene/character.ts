@@ -1,6 +1,7 @@
 import * as T from "three"
 import { B } from "../data/balance"
 import { shirt } from "../data/labels"
+import { legColors, torsoColors } from "../engine/profile"
 import type { Employee, Game, Person } from "../engine/types"
 import { facingAt, grid, xOf, yOf } from "../engine/grid"
 import { ready, ticks, TILE } from "../engine/util"
@@ -65,14 +66,20 @@ export function poseAt(g: Game, e: Employee, fraction: number) {
 
 function outfit(pivot: T.Group, p: Person) {
   const torso = group(pivot)
-  const color =
-    p.id === 0 ? 0x0b897b : p.id === 14 ? 0x3866a1 : shade(shirt[p.role], 0.86 + (p.id % 5) * 0.064)
+  const style = p.profile?.torso ?? (p.id === 0 ? "hoodie" : undefined)
+  const color = style
+    ? torsoColors[style]
+    : p.id === 14
+      ? 0x3866a1
+      : shade(shirt[p.role], 0.86 + (p.id % 5) * 0.064)
   const seam = shade(color, 0.62),
     rib = shade(color, 0.82)
   const wool = textile(color),
     trim = textile(seam),
     ribbed = textile(rib)
-  const hoodie = p.id === 0 || (p.id !== 14 && p.id % 3 !== 1)
+  const hoodie = style ? style === "hoodie" : p.id !== 14 && p.id % 3 !== 1
+  const fit = p.profile?.gender === "female" ? 0.89 : 1
+  torso.scale.x = fit
   const skinColor = skinTone(skin(p))
   loft(
     torso,
@@ -81,9 +88,9 @@ function outfit(pivot: T.Group, p: Person) {
     0,
     [
       [-0.033, 0.08, 0.063],
-      [0, 0.228, 0.155, 0.001],
-      [0.06, 0.237, 0.18, 0.013],
-      [0.111, 0.264, 0.204, 0.014],
+      [0, 0.228 / fit, 0.155, 0.001],
+      [0.06, 0.237 / fit, 0.18, 0.013],
+      [0.111, 0.264 / fit, 0.204, 0.014],
       [0.204, 0.253, 0.202, 0.012],
       [0.306, 0.252, 0.175],
       [0.407, 0.272, 0.179],
@@ -100,10 +107,10 @@ function outfit(pivot: T.Group, p: Person) {
     0,
     0.009,
     [
-      [0.011, 0.233, 0.181],
-      [0.017, 0.242, 0.192],
-      [0.068, 0.249, 0.195],
-      [0.084, 0.241, 0.179],
+      [0.011, 0.233 / fit, 0.181],
+      [0.017, 0.242 / fit, 0.192],
+      [0.068, 0.249 / fit, 0.195],
+      [0.084, 0.241 / fit, 0.179],
     ],
     ribbed,
   )
@@ -173,10 +180,77 @@ function outfit(pivot: T.Group, p: Person) {
     const collar = ring(torso, 0, 0.515, 0, 0.149, 0.032, trim)
     collar.rotation.x = Math.PI / 2
     collar.scale.y = 0.812
-    if (p.role === "pm" || p.role === "sm") {
+    if (style === "sweater") {
+      loft(
+        torso,
+        0,
+        0,
+        0,
+        [
+          [0.233, 0.257, 0.208],
+          [0.291, 0.257, 0.186],
+        ],
+        textile(cream),
+      )
+      loft(
+        torso,
+        0,
+        0,
+        0,
+        [
+          [0.306, 0.257, 0.179],
+          [0.325, 0.261, 0.18],
+        ],
+        textile(gold),
+      )
+    } else if (style === "jacket") {
+      // Jasna koszula widoczna między klapami marynarki.
+      loft(
+        torso,
+        0,
+        0,
+        0,
+        [
+          [0.233, 0.003, 0.012, 0.204],
+          [0.318, 0.048, 0.028, 0.166],
+          [0.419, 0.093, 0.029, 0.156],
+          [0.512, 0.121, 0.038, 0.113],
+        ],
+        textile(white),
+      )
+      for (const s of [-1, 1]) {
+        loft(
+          torso,
+          0,
+          0,
+          0,
+          [
+            [0.198, 0.004, 0.008, 0.215, s * 0.003],
+            [0.324, 0.032, 0.019, 0.185, s * 0.083],
+            [0.412, 0.053, 0.023, 0.158, s * 0.136],
+            [0.435, 0.033, 0.022, 0.162, s * 0.122],
+            [0.443, 0.05, 0.021, 0.152, s * 0.147],
+            [0.525, 0.012, 0.023, 0.095, s * 0.121],
+          ],
+          textile(shade(color, 1.8)),
+          12,
+        )
+      }
+      oval(torso, 0, 0.152, 0.22, 0.021, 0.021, 0.011, metal(gold))
+    } else if (style === "shirt" || p.role === "pm" || p.role === "sm") {
       for (const s of [-1, 1])
         box(torso, s * 0.086, 0.458, 0.133, 0.107, 0.116, 0.032, cream, 0.014).rotation.z = s * 0.67
-      for (let j = 0; j < 3; j++) oval(torso, 0, 0.418 - j * 0.057, 0.179, 0.011, 0.011, 0.01, cream)
+      if (style === "shirt") {
+        for (const [y, z] of [
+          [0.407, 0.18],
+          [0.315, 0.177],
+          [0.223, 0.21],
+          [0.131, 0.22],
+        ])
+          oval(torso, 0, y, z, 0.016, 0.016, 0.01, white)
+      } else {
+        for (let j = 0; j < 3; j++) oval(torso, 0, 0.418 - j * 0.057, 0.179, 0.011, 0.011, 0.01, cream)
+      }
     } else {
       const front = group(torso, 0.126, 0.373, 0.154, 0.359)
       box(front, 0, 0, 0, 0.092, 0.073, 0.018, trim, 0.007)
@@ -205,13 +279,14 @@ function outfit(pivot: T.Group, p: Person) {
     }
   }
   bake(torso)
-  return { wool, trim, ribbed, skinColor }
+  return { wool, trim, ribbed, skinColor, fit }
 }
 
 function arm(pivot: T.Group, s: number, clothing: ReturnType<typeof outfit>) {
-  const { wool, ribbed, skinColor } = clothing
-  const shoulder = group(pivot, s * 0.262, 0.426, 0.012)
+  const { wool, ribbed, skinColor, fit } = clothing
+  const shoulder = group(pivot, s * 0.262 * fit, 0.426, 0.012)
   const forearm = group(pivot)
+  shoulder.scale.x = forearm.scale.x = fit
   const hand = group(pivot)
   hand.name = s > 0 ? "wrist.L" : "wrist.R"
   loft(
@@ -338,8 +413,9 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
   const lower = group(knee)
   thigh.scale.y = femur / 0.338
   lower.scale.y = shin / 0.372
-  const blue = p.id % 5 === 1 ? 0x5e7182 : p.id % 3 === 0 ? 0x2d4661 : 0x3c5175
-  const trouser = denim(blue)
+  const style = p.profile?.legs
+  const color = style ? legColors[style] : p.id % 5 === 1 ? 0x5e7182 : p.id % 3 === 0 ? 0x2d4661 : 0x3c5175
+  const trouser = denim(color)
   loft(
     thigh,
     0,
@@ -379,13 +455,17 @@ function leg(root: T.Group, pivot: T.Group, s: number, p: Person) {
     trouser,
     13,
   )
-  cylinder(lower, 0, -0.304, 0.001, 0.097, 0.046, denim(shade(blue, 0.67)), 0.097)
-  bar(lower, [s * 0.095, -0.057, 0], [s * 0.091, -0.282, 0], 0.006, denim(shade(blue, 1.35)))
+  cylinder(lower, 0, -0.304, 0.001, 0.097, 0.046, denim(shade(color, 0.67)), 0.097)
+  bar(lower, [s * 0.095, -0.057, 0], [s * 0.091, -0.282, 0], 0.006, denim(shade(color, 1.35)))
   const ankle = group(knee, 0, -shin, 0)
   ankle.name = s > 0 ? "ankle.L" : "ankle.R"
   const contact = shadow(root, s * 0.138, 0, 0.401, 0.65, 0.27, 0.01)
   const shoe = group(ankle, 0, 0, 0.062, s * 0.054)
-  const top = p.id % 3 === 1 ? 0xc87441 : 0x243b51
+  const top = style
+    ? { jeans: 0x243b51, chinos: 0x974526, black: 0xc83c2e, olive: 0xe7be82 }[style]
+    : p.id % 3 === 1
+      ? 0xc87441
+      : 0x243b51
   loft(
     shoe,
     0,

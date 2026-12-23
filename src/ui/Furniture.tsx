@@ -19,7 +19,8 @@ import {
   X,
 } from "lucide-react"
 import { furnitureSpec } from "../data/balance"
-import { locks, people, refusals, tips } from "../data/copy"
+import { locks, refusals, tips } from "../data/copy"
+import { personFor } from "../engine/profile"
 import { coffeePitch, itemNames } from "../data/labels"
 import { findPlacement, placementError, resale } from "../engine/grid"
 import { owner } from "../engine/staff"
@@ -229,7 +230,7 @@ export function FurnitureDetails({ f }: { f: Furniture }) {
           <span className="subtle">
             {f.kind === "desk"
               ? e
-                ? "Właściciel · " + people[e.id].name
+                ? "Właściciel · " + personFor(g, e.id).name
                 : "Wolne biurko"
               : tips.furniture[items.indexOf(f.kind)]}
           </span>
@@ -239,8 +240,8 @@ export function FurnitureDetails({ f }: { f: Furniture }) {
       {f.kind === "desk" &&
         (e ? (
           <button className="jump" disabled={e.cell === null} onClick={() => select(e.id)}>
-            <Avatar id={e.id} size={29} />
-            <span>{people[e.id].name}</span>
+            <Avatar person={personFor(g, e.id)} size={29} />
+            <span>{personFor(g, e.id).name}</span>
             <ChevronRight />
           </button>
         ) : (
@@ -267,7 +268,7 @@ export function FurnitureDetails({ f }: { f: Furniture }) {
                 </option>
                 {g.staff.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {people[a.id].name}
+                    {personFor(g, a.id).name}
                     {a.desk ? " · #" + a.desk : ""}
                   </option>
                 ))}

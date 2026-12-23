@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { B } from "../data/balance"
 import { contracts, people } from "../data/copy"
+import { personFor } from "../engine/profile"
 import { levelsPL, roleNames, badge } from "../data/labels"
 import { coverage, missingRoles, needsRole, outstanding, repairStats } from "../engine/projects"
 import { freeDesks, master } from "../engine/staff"
@@ -115,7 +116,7 @@ export function RoleMenu({ p }: { p?: Project }) {
           }}
         >
           <Monitor />
-          Daj biurko · {people[unseated.id].name}
+          Daj biurko · {personFor(g, unseated.id).name}
         </button>
       )}
       <div className="role-menu">
@@ -193,9 +194,9 @@ export function Shortlist({ role, p }: { role: Role; p?: Project }) {
             const previous = g.projects.find((t) => t.id === a.project)
             return (
               <button className="staff-choice" key={a.id} onClick={() => assign(a.id, project.id)}>
-                <Avatar id={a.id} size={29} />
+                <Avatar person={personFor(g, a.id)} size={29} />
                 <span className="grow">
-                  <b>{people[a.id].name}</b>
+                  <b>{personFor(g, a.id).name}</b>
                   <small>
                     {previous ? contracts[previous.template].name : "Wolna osoba"}
                     {a.desk === null ? " · bez biurka" : ""}
@@ -234,7 +235,7 @@ export function Shortlist({ role, p }: { role: Role; p?: Project }) {
                 aria-label={"O osobie · " + c.name}
                 onClick={() => details(info === id ? null : id)}
               >
-                <Avatar id={id} size={39} />
+                <Avatar person={c} size={39} />
                 <Info />
                 <b>{c.name}</b>
                 <span>{levelsPL[c.level]}</span>

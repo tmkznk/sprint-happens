@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { ArrowRight, BookOpen, ChevronDown, ChevronUp, SkipForward } from "lucide-react"
 import { B } from "../data/balance"
-import { steps } from "../data/copy"
+import { stepsFor } from "../data/copy"
+import { player } from "../engine/profile"
 import { complete } from "../engine/projects"
 import { pawel } from "../engine/staff"
 import { useUI, type UI } from "./state"
@@ -10,7 +11,7 @@ import { useUI, type UI } from "./state"
 export function TutorialStep({ mission = false, inline = false }: { mission?: boolean; inline?: boolean }) {
   const { g, open, shortlist, showBoard, select, begin, compact, setCompact, close, restart } = useUI()
   const step = g.tutorial
-  const story = steps[step - 1]
+  const story = stepsFor(player(g))[step - 1]
   if (!story) return null
   const action = () => {
     switch (step) {

@@ -1,14 +1,18 @@
 import { smokeCounts } from "./balance"
+import type { PlayerProfile } from "../engine/profile"
+
+export const defaultIdentity = { name: "Janusz", company: "JanuszSoft", gender: "male" } as const
+type Identity = Pick<PlayerProfile, keyof typeof defaultIdentity>
 
 // Teksty z dodatków A–H. Wartości liczbowe reguł są w balance.ts.
-export const stories = [
+export const storiesFor = ({ company, gender }: Identity) => [
   {
     stage: "Prolog",
     title: "Na swoim",
     subtitle: "Firma w garażu",
     body: [
       "Etat w korporacji się skończył — z twojej inicjatywy, co podkreślasz przy każdej okazji. Masz laptopa, garaż i pomysł na software house.",
-      "Siedziba JanuszSoftu mieści się w garażu, serwerownia — na półce między wiertarką a słoikami z gwoździami. Na start wystarczy.",
+      `Siedziba firmy ${company} mieści się w garażu, serwerownia — na półce między wiertarką a słoikami z gwoździami. Na start wystarczy.`,
       "Pierwszy klient już czeka. Wujek Zbyszek wszystko załatwił.",
     ],
     action: "Do garażu",
@@ -19,7 +23,7 @@ export const stories = [
     subtitle: "Pierwsze prawdziwe biuro",
     body: [
       "Garaż przechodzi do historii. Dwa zlecenia, jeden pracownik i ekspres, który w końcu nie jest twoim prywatnym. Zrobiło się ciasno — szczególnie odkąd Paweł zaczął przychodzić do pracy codziennie.",
-      "Wynajmujesz pierwsze prawdziwe biuro: open space, gabinet szefa i pokój relaksu z kanapą. Czynsz też jest prawdziwy.",
+      `Wynajmujesz pierwsze prawdziwe biuro. W cenie masz open space, gabinet ${gender === "female" ? "szefowej" : "szefa"} i pokój relaksu z kanapą. Czynsz też jest prawdziwy.`,
       "Od teraz wszystko na poważnie: kontrakty, terminy, pensje i reputacja. Klienci to już nie tylko Mirek z internetu. No, w większości.",
     ],
     action: "Do biura",
@@ -30,7 +34,7 @@ export const stories = [
     subtitle: "Firma odkrywa procesy",
     body: [
       "Firma przetrwała, a nawet urosła. Stały klient chce teraz regularnych dostaw — co dwa tygodnie, z demo i uśmiechem.",
-      "Doszedłeś do wniosku, że problemem nie jest liczba przyjętych zleceń, tylko brak metody. Na LinkedInie wszyscy mają Scruma, więc wy też będziecie.",
+      "Dochodzisz do wniosku, że problem tkwi w organizacji pracy. Na LinkedInie wszyscy mają Scruma, więc wy też będziecie.",
       "Przenosicie się do większego biura z salką konferencyjną. Meble jadą w kartonach — rozstawisz je na miejscu. Zespół jedzie z wami.",
       "Na pierwsze spotkanie przychodzi konsultant od transformacji agile. Obiecuje, że będzie szybciej, lepiej i z karteczkami. Na razie wystawił fakturę.",
     ],
@@ -42,19 +46,20 @@ export const stories = [
     subtitle: "Koniec kampanii",
     body: [
       "Sprinty się domykają, retro kończy się wnioskami, a daily trwa prawie piętnaście minut. Konsultant od transformacji agile ogłosił sukces i wystawił ostatnią fakturę.",
-      "JanuszSoft ma stałych klientów, zespół, który wie, co robi, i reputację, której nie trzeba już tłumaczyć wujkowi Zbyszkowi.",
+      `Firma ${company} ma stałych klientów, zespół, który wie, co robi, i reputację, której nie trzeba już tłumaczyć wujkowi Zbyszkowi.`,
       "Z garażu został tylko słoik z gwoździami na twoim biurku. Na pamiątkę. I na wypadek, gdyby ekspres znów się zepsuł.",
       "Kampania ukończona. Dziękujemy za grę!",
     ],
     action: "Zakończ",
   },
 ]
+export const stories = storiesFor(defaultIdentity)
 
 const profiles = [
   {
     id: 0,
     role: "fe",
-    name: "Janusz",
+    name: defaultIdentity.name,
     level: "mid",
     skin: "#f5d3b8",
     hair: "#2a1d14",
@@ -1059,7 +1064,7 @@ export const events = [
   },
   {
     name: "Story pointy jako KPI",
-    body: "Janusz chce rankingu pracowników według punktów. „Przecież to obiektywne”.",
+    body: "Chcesz wprowadzić ranking pracowników według punktów. „Przecież to obiektywne”.",
     condition: "co najmniej 3 pracowników",
     options: [
       {
@@ -1089,7 +1094,7 @@ export const events = [
   },
   {
     name: "Płaska struktura",
-    body: "W ogłoszeniu: płaska struktura i autonomia. W praktyce każdą decyzję zatwierdza Janusz.",
+    body: "W ogłoszeniu obiecujesz płaską strukturę i autonomię. W praktyce każdą decyzję zatwierdzasz osobiście.",
     condition: "co najmniej 3 pracowników",
     options: [
       {
@@ -1218,24 +1223,30 @@ export const cards = [
   },
 ]
 
-export const steps = [
+// Imiona graczy pozostają w mianowniku, również gdy nie da się przewidzieć ich odmiany.
+const mirror =
+  "Paweł dołączył do zespołu. Po raz pierwszy możesz powiedzieć „porozmawiam z programistą” bez podchodzenia do lustra."
+export const stepsFor = ({ name, company, gender }: Identity) => [
   {
-    title: "Prezes, programista i dział sprzedaży.",
+    title:
+      gender === "female"
+        ? "Prezeska, programistka i dział sprzedaży."
+        : "Prezes, programista i dział sprzedaży.",
     body: [
-      "Witaj w JanuszSofcie. Zatrudniasz jedną osobę: siebie. Atmosfera jest rodzinna, struktura płaska, a wszystkie konflikty w zespole rozstrzygasz pod prysznicem.",
+      `Witaj w firmie ${company}. Zatrudniasz tylko siebie. Atmosfera jest rodzinna, struktura płaska, a wszystkie konflikty w zespole rozstrzygasz pod prysznicem.`,
       "Wujek Zbyszek polecił cię Mirkowi. Obiecał, że będzie szybko i tanio. Nie uznał za konieczne pytać cię o zdanie.",
     ],
     task: "Otwórz panel zleceń i przyjmij projekt „Mirek w internecie”.",
     action: "Zobacz zlecenie",
-    life: ["JanuszSoft otwarty. Ekspres działa, stanowisko jest. Brakuje tylko klienta."],
+    life: [`Firma ${company} otwarta. Ekspres działa, stanowisko jest. Brakuje tylko klienta.`],
   },
   {
     title: "Dział sprzedaży skończył. Ty nie.",
     body: [
-      "Zlecenie przyjęte. Teraz trzeba znaleźć kogoś, kto je wykona. Po krótkim przeglądzie zasobów ludzkich wybór padł na Janusza.",
-      "Przydziel go do projektu. Prezes został poinformowany o konieczności pracy i przyjął tę wiadomość z umiarkowanym zrozumieniem.",
+      `Zlecenie przyjęte. Teraz trzeba znaleźć kogoś, kto je wykona. Po krótkim przeglądzie zasobów ludzkich projekt dostaje ${name}.`,
+      "Przydziel się do projektu. Zarząd przyjął wiadomość o konieczności pracy z umiarkowanym zrozumieniem.",
     ],
-    task: "Przypisz Janusza do projektu „Mirek w internecie”.",
+    task: "Przypisz się do projektu „Mirek w internecie”.",
     action: "Otwórz zespół",
     life: [
       "Pierwszy klient zdobyty. Wujek Zbyszek już wpisuje sobie „Head of Sales” do opisu na komunikatorze.",
@@ -1244,18 +1255,18 @@ export const steps = [
   {
     title: "Pierwszy projekt w produkcji.",
     body: [
-      "Janusz pracuje. To dobry moment, żeby poznać pauzę i tempo gry. Czas można przyspieszyć. Nabieranie doświadczenia życiowego przez klienta niestety nie.",
+      `${name} pracuje. To dobry moment, żeby poznać pauzę i tempo gry. Czas można przyspieszyć. Nabieranie doświadczenia życiowego przez klienta niestety nie.`,
     ],
     task: "Doprowadź do ukończenia i rozliczenia pierwszego projektu.",
     action: "Otwórz projekty",
     life: [
-      "Janusz zrobił daily. Wszyscy obecni zgłosili ten sam problem: za dużo roboty.",
+      `${name} prowadzi daily. Wszyscy obecni zgodnie twierdzą, że mają za dużo roboty.`,
       "Wymagania Mirka: ma być nowocześnie, ale żeby nic się nie zmieniło.",
-      "Dział techniczny poprosił o więcej czasu. Zarząd odrzucił prośbę. Janusz jest wściekły na Janusza.",
+      `Dział techniczny poprosił o więcej czasu. Zarząd odrzucił prośbę. ${name} ma do siebie pretensje.`,
     ],
   },
   {
-    title: "Firma rośnie. Janusz nadal jest jeden.",
+    title: "Firma rośnie. Ręce nadal tylko dwie.",
     body: [
       "Pierwsze pieniądze zarobione. Możesz teraz zainwestować w rozwój firmy, czyli sprawić, żeby ktoś inny też miał gdzie pracować.",
       "Przygotuj drugie stanowisko. „Młody, weź sobie coś podłóż” nie jest jeszcze zatwierdzonym standardem wyposażenia.",
@@ -1263,19 +1274,19 @@ export const steps = [
     task: "Kup i ustaw dodatkowe stanowisko pracy.",
     action: "Urządź biuro",
     life: [
-      "Mirek zapłacił. Janusz trzy razy odświeżył saldo, żeby upewnić się, że to nie wersja demonstracyjna.",
+      `Mirek zapłacił. ${name} trzy razy odświeża saldo, żeby upewnić się, że to nie wersja demonstracyjna.`,
     ],
   },
   {
     title: "Rekrutacja. Tym razem kandydat to nie ty.",
     body: [
-      "Na stanowisko zgłosił się Paweł, backendowiec. Chce pracować przy ciekawych projektach, rozwijać kompetencje i otrzymywać wynagrodzenie. Ostatni punkt lekko zaskoczył Janusza.",
+      "Na stanowisko zgłosił się Paweł, backendowiec. Chce pracować przy ciekawych projektach, rozwijać kompetencje i otrzymywać wynagrodzenie. Ostatni punkt trochę cię zaskoczył.",
       "Poznaj kandydata i zatrudnij go. Przy kolejnym zleceniu przyda się ktoś, kto ogarnie to, czego nie widać na stronie.",
     ],
     task: "Zatrudnij Pawła Schematowskiego.",
     action: "Poznaj kandydata",
     life: [
-      "Drugie stanowisko gotowe. Janusz przez chwilę rozważał zatrudnienie drugiego siebie, ale odrzucił kandydata za trudny charakter.",
+      `Drugie stanowisko gotowe. ${name} przez chwilę rozważa zatrudnienie własnego klona, ale odrzuca kandydata za trudny charakter.`,
     ],
   },
   {
@@ -1286,70 +1297,65 @@ export const steps = [
     ],
     task: "Przyjmij projekt „Mirek przyjmuje zapisy”.",
     action: "Zobacz zlecenie",
-    life: [
-      "Paweł dołączył do zespołu. Janusz po raz pierwszy powiedział „porozmawiam z programistą” i nie musiał iść do lustra.",
-    ],
+    life: [mirror],
   },
   {
-    title: "Janusz robi przód. Paweł ogarnia resztę.",
+    title: `${name} robi przód. Paweł ogarnia resztę.`,
     body: [
-      "Przydziel Janusza do frontendu, a Pawła do backendu. Po raz pierwszy „przekazałem temat do innego działu” będzie oznaczało coś więcej niż przełożenie zadania na jutro.",
+      "Przydziel siebie do frontendu, a Pawła do backendu. Po raz pierwszy „przekazuję temat do innego działu” będzie oznaczało coś więcej niż przełożenie zadania na jutro.",
       "Paweł musi rzeczywiście popracować przy tym projekcie. Samo figurowanie na liście płac zostawiamy bardziej dojrzałym organizacjom.",
     ],
-    task: "Przydziel Janusza i Pawła do pracy przy drugim projekcie, zgodnie z ich rolami w tym zleceniu.",
+    task: "Przydziel siebie i Pawła do drugiego projektu zgodnie z waszymi rolami.",
     action: "Otwórz zespół",
-    life: [
-      "Paweł dołączył do zespołu. Janusz po raz pierwszy powiedział „porozmawiam z programistą” i nie musiał iść do lustra.",
-    ],
+    life: [mirror],
   },
   {
     title: "Pierwszy projekt zespołowy w toku.",
     body: [
-      "Obaj mają zajęcie. Doprowadź projekt do ukończenia. To dobry moment, żeby sprawdzić postęp, zanim Mirek zapyta, czy już gotowe. Mirek zawsze pyta, czy już gotowe.",
+      "Cały zespół ma zajęcie. Doprowadź projekt do ukończenia. To dobry moment, żeby sprawdzić postęp, zanim Mirek zapyta, czy już gotowe. Mirek zawsze pyta, czy już gotowe.",
     ],
     task: "Ukończ „Mirek przyjmuje zapisy” z udziałem Pawła.",
     action: "Otwórz projekty",
     life: [
-      "Pierwsze spotkanie całego zespołu trwało trzy minuty. Janusz zapisał to jako przewagę konkurencyjną.",
-      "Paweł zapytał o dokumentację. Janusz odpowiedział, że jest bardzo bezpośredni dostęp do wiedzy eksperckiej.",
+      `Pierwsze spotkanie całego zespołu trwało trzy minuty. ${name} zapisuje to jako przewagę konkurencyjną.`,
+      `Paweł pyta o dokumentację. ${name} zapewnia, że jest bardzo bezpośredni dostęp do wiedzy eksperckiej.`,
       "Frontend czeka na backend. Backend pyta, co właściwie obiecał frontend. Firma osiągnęła pełną dojrzałość organizacyjną.",
       "Mirek uważa, że dane zapisują się „gdzieś w internecie”. Paweł poprosił, żeby nie zdradzać klientom szczegółów architektury.",
-      "Janusz powiedział „nasz zespół” bez cudzysłowu. Paweł nie wiedział, że uczestniczy w historycznej chwili.",
+      `${name} mówi „nasz zespół” bez cudzysłowu. Paweł nie wie, że uczestniczy w historycznej chwili.`,
     ],
   },
 ]
+export const steps = stepsFor(defaultIdentity)
 
 export const goals = [
   "Przyjąć pierwsze zlecenie.",
-  "Przypisać Janusza do tego zlecenia.",
+  "Przypisać się do tego zlecenia.",
   "Przygotować miejsce dla nowego pracownika.",
   "Zatrudnić nowego pracownika — backendowca.",
   "Ukończyć jeden projekt z udziałem nowego pracownika.",
 ]
 
-export const finale = {
-  title: "JanuszSoft. Teraz naprawdę w liczbie mnogiej.",
+export const finaleFor = ({ name, company, gender }: Identity) => ({
+  title: `${company}. Teraz naprawdę w liczbie mnogiej.`,
   body: [
-    "Zaczynałeś jako prezes jednoosobowego działu wszystkiego. Masz za sobą dwa zlecenia, drugie stanowisko i pierwszy projekt wykonany z pracownikiem.",
+    `${gender === "female" ? "Zaczynałaś jako prezeska" : "Zaczynałeś jako prezes"} jednoosobowego działu wszystkiego. Masz za sobą dwa zlecenia, drugie stanowisko i pierwszy projekt wykonany z pracownikiem.`,
     "Możesz już mówić „skonsultuję to z zespołem” i faktycznie kogoś zapytać. Mirek jest zadowolony. Paweł jeszcze nie złożył wypowiedzenia. To bardzo dobry początek.",
   ],
-  summary:
-    "Pierwsze zlecenie przyjęte. Janusz przypisany do pracy. Drugie stanowisko przygotowane. Backendowiec zatrudniony. Pierwszy wspólny projekt ukończony.",
+  summary: `Pierwsze zlecenie przyjęte. ${name} ${gender === "female" ? "przypisana" : "przypisany"} do pracy. Drugie stanowisko przygotowane. Backendowiec zatrudniony. Pierwszy wspólny projekt ukończony.`,
   action: "Zakończ prolog",
-  life: "Janusz dodał „CEO” do podpisu. Paweł zapytał, czy oznacza to, że ktoś inny będzie teraz wynosił śmieci.",
-}
+  life: `${name} dodaje „CEO” do podpisu. Paweł pyta, czy oznacza to, że ktoś inny będzie teraz wynosił śmieci.`,
+})
 
 export const locks = {
-  Zespół:
-    "Najpierw przyjmij zlecenie. Janusz ma duży potencjał, ale potrzebuje wiedzieć, co właściwie robić.",
-  Urządź: "Najpierw ukończ pierwsze zlecenie. Entuzjazm założyciela nie jest akceptowaną formą płatności.",
+  Zespół: "Najpierw przyjmij zlecenie. Masz duży potencjał, ale musisz wiedzieć, co właściwie robić.",
+  Urządź: "Najpierw ukończ pierwsze zlecenie. Entuzjazm zarządu nie jest akceptowaną formą płatności.",
   Rekrutacja:
     "Przygotuj stanowisko pracy. „Elastyczne miejsce zatrudnienia” nie oznacza siedzenia komuś na kolanach.",
   Finanse:
     "Wróć po rozliczeniu pierwszego projektu. Wtedy będzie co analizować z miną dyrektora finansowego.",
   "Inne meble w kroku 4":
     "Najpierw stanowisko dla pracownika. Roślina ma świetne podejście do nadgodzin, ale słabo programuje.",
-  "Tempo gry": "Najpierw daj Januszowi pracę — zegar ruszy, gdy będzie co robić.",
+  "Tempo gry": "Najpierw przydziel się do projektu — zegar ruszy, gdy będzie co robić.",
   Pozostałe:
     "Dostępne po ukończeniu prologu. Najpierw opanuj małą firmę, zanim zaczniesz mieć duże problemy.",
 }
@@ -1379,7 +1385,7 @@ export const tips = {
     "Retrospektywa. Karteczki: co poszło dobrze, co źle i kto przyniesie pączki.",
   ],
   recruit:
-    "Janusz obiecał płaską strukturę organizacyjną. Paweł nie spodziewał się, że będzie aż tak płaska, że zobaczy cały zarząd bez odwracania głowy.",
+    "W ogłoszeniu obiecujesz płaską strukturę organizacyjną. Paweł nie spodziewał się, że będzie aż tak płaska, że zobaczy cały zarząd bez odwracania głowy.",
   scenes: [
     "Kto zostawił kubek w zmywarce od 2019?",
     "Działa u mnie lokalnie.",
@@ -1565,7 +1571,7 @@ export const faq = [
         ],
       },
       {
-        q: "Czy mogę sam wysłać kogoś na przerwę?",
+        q: "Czy mogę wysłać kogoś na przerwę?",
         a: [
           "Tak. Zaznacz postać w biurze i wyślij ją do ekspresu, na kanapę, do biurka albo na wybrane miejsce. Odpoczynek na kanapie z Twojego polecenia trwa przynajmniej chwilę, nawet gdy ktoś twierdzi, że „już jest okej”.",
           "Po kawie czy kanapie z Twojego polecenia pracownik sam wraca do biurka i dalej chodzi na przerwy jak zwykle.",

@@ -37,6 +37,7 @@ import { badge, roleNames } from "../data/labels"
 import { bathroomOpen, distance, findPlacement, grid, placementError } from "../engine/grid"
 import { awaitingBathroom, inBathroom } from "../engine/bathrooms"
 import { occupant } from "../engine/toilet"
+import { personFor, player } from "../engine/profile"
 import { complete, completed, missingRoles, outstanding } from "../engine/projects"
 import { freeDesks } from "../engine/staff"
 import type { Employee, Project } from "../engine/types"
@@ -76,7 +77,7 @@ function BathroomPins() {
     const info = blocked
       ? "Brak dojścia do WC"
       : busy && inBathroom(busy)
-        ? firstName(busy.id) + " · " + status(g, busy)
+        ? firstName(g, busy.id) + " · " + status(g, busy)
         : busy
           ? "Zajęta"
           : "Wolna"
@@ -117,7 +118,7 @@ function BathroomPins() {
 
 function WorkTag({ e }: { e: Employee }) {
   const { g, select, active, repairs } = useUI()
-  const info = people[e.id]
+  const info = personFor(g, e.id)
   const project = g.projects.find((p) => p.id === e.project)
   const onTeam = !active || project === active
   if (repairs && (!onTeam || !project?.pieces.some((f) => f.tech === info.role && outstanding(f))))
@@ -209,9 +210,17 @@ function PersonTag({ e }: { e: Employee }) {
       data-anchor={"person" + e.id}
       data-priority={here ? 4 : stuck ? 2 : tired ? 1 : 0}
       onClick={() => select(e.id)}
-      aria-label={"Wybierz · " + people[e.id].name}
+      aria-label={"Wybierz · " + personFor(g, e.id).name}
     >
-      {here ? firstName(e.id) : stuck ? <AlertTriangle /> : tired ? <BatteryLow /> : <BriefcaseBusiness />}
+      {here ? (
+        <span>{firstName(g, e.id)}</span>
+      ) : stuck ? (
+        <AlertTriangle />
+      ) : tired ? (
+        <BatteryLow />
+      ) : (
+        <BriefcaseBusiness />
+      )}
     </button>
   )
 }
@@ -382,7 +391,9 @@ export function World() {
           data-mode="3d"
           ref={canvas}
           aria-label={
-            wide && hiddenControls ? "Dotknij, by przywrócić sterowanie" : "Izometryczne biuro JanuszSoft"
+            wide && hiddenControls
+              ? "Dotknij, by przywrócić sterowanie"
+              : "Izometryczne biuro " + player(g).company
           }
           title="Obrót i pochylenie prawym przyciskiem, z Shift lub strzałkami. Przybliż kółkiem lub dwoma palcami. T przełącza rzut z góry. Home przywraca widok."
         />
@@ -610,7 +621,7 @@ function Missing({ p }: { p: Project }) {
         onClick={() => {
           if (!free) return begin({ kind: "desk", storage: stored?.id })
           if (send({ type: "desk", id: unseated.id, desk: free.id }))
-            toast(firstName(unseated.id) + " ma biurko.")
+            toast(firstName(g, unseated.id) + " ma biurko.")
         }}
       >
         <Monitor />
