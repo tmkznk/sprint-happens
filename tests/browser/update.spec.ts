@@ -9,6 +9,7 @@ const types: Record<string, string> = {
   ".webmanifest": "application/manifest+json",
   ".jpg": "image/jpeg",
   ".png": "image/png",
+  ".ico": "image/x-icon",
   ".svg": "image/svg+xml",
   ".js": "application/javascript",
   ".css": "text/css",
@@ -16,7 +17,7 @@ const types: Record<string, string> = {
 }
 
 /** Dwa wydania wystawione kolejno pod tym samym, lokalnym adresem.
- * Zmieniają się tytuł karty i sygnatura bufora. Nie edytujemy plików w dist. */
+ * Zmieniają się adresy ikon, tytuł karty i sygnatura bufora. Nie edytujemy plików w dist. */
 test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu ostatniej karty", async ({
   page,
   context,
@@ -42,6 +43,8 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
       res.end(
         file.toString().replace(/(const version\s*=\s*prefix\s*\+\s*")([0-9a-f]{16})"/, '$1wydanie-testowe"'),
       )
+    else if (!newer && path === "/manifest.webmanifest")
+      res.end(file.toString().replace(/\?v=[0-9a-f]+/g, ""))
     else if (newer && path === "/index.html") res.end(file.toString().replace("</title>", " v2</title>"))
     else res.end(file)
   })
@@ -70,6 +73,8 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
     await reopened.goto(url)
     await expect(button(reopened, "Kontynuuj")).toBeVisible()
     await expect(reopened).not.toHaveTitle(/v2/)
+    const manifest = () => reopened.evaluate(async () => (await fetch("./manifest.webmanifest")).text())
+    expect(await manifest()).not.toContain("?v=")
     await button(reopened, "Dostępna aktualizacja").click()
     await reopened.evaluate(() => {
       // Tylko ten kontekst przeglądarki. Symuluj chwilowo zajętą pamięć.
@@ -94,6 +99,7 @@ test("Nowe wydanie czeka na zgodę oraz poprawny zapis nawet po zamknięciu osta
     await context.setOffline(true)
     await reopened.reload()
     await expect(reopened).toHaveTitle(/v2/)
+    expect(await manifest()).toBe(files.get("/manifest.webmanifest")!.toString())
     await button(reopened, "Kontynuuj").click()
     await expect(reopened.getByText("Krok 2/8")).toBeVisible()
   } finally {

@@ -65,7 +65,9 @@ export async function renderTour(portable = false) {
   })
   const license = readFileSync(resolve(game, "LICENCJE.txt"), "utf8")
   const script = bundle.outputFiles[0].text.replace(/<\/script/gi, "<\\/script")
-  return readFileSync(src("viewer.html"), "utf8")
+  const template = readFileSync(src("viewer.html"), "utf8")
+  // Wersja jednoplikowa korzysta wyłącznie z osadzonej ikony SVG.
+  return (portable ? template.replace(/\s*<link [^>]+href="\.\.\/[^>]+>/g, "") : template)
     .replace(/\s*<script id="source-entry">[\s\S]*?<\/script>/, "")
     .replace("GAME_URL", portable ? "Sprint%20Happens!.html" : "../")
     .replace("/*FONT*/", font())

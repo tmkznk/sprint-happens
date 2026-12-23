@@ -10,6 +10,7 @@
     "portable": "npm run build && node scripts/portable.mjs && npm run tour",
     "tour": "node tools/podglad/build.mjs viewer portable/Biura-3D.html",
     "icons": "node scripts/icons.mjs",
+    "og": "node scripts/og.mjs && npm run icons",
     "licenses": "node scripts/licenses.mjs",
     "build": "npm run licenses && npm run typecheck && npm run icons && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1",

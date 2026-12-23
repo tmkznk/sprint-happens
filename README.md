@@ -111,6 +111,8 @@ npm run preview -- --port 5183 --strictPort
 
 Jeśli pod tym portem już działa gra, użyj istniejącego podglądu albo wybierz inny port dla osobnej partii. Wycieczka jest dostępna pod ścieżką `/biura/` w obu trybach. Polecenie `npm run build` tworzy w `dist/` pakiet PWA z wycieczką (`biura/index.html`), ikonami, licencjami i listą zasobów offline. Katalog `portable/` zawiera samodzielną grę `Sprint Happens!.html`, podgląd `Biura-3D.html` i edytor `Edytor-biur.html`. Zachowaj grę obok podglądu, aby działały przejścia w obie strony. Polecenie `npm run tour` odbudowuje sam przenośny podgląd.
 
+Po zmianie logo lub hasła uruchom `npm run og`. Polecenie wymaga Chrome, tworzy [podgląd linku](public/og-image.jpg) na podstawie menu gry i odświeża ikony. Samo `npm run icons` generuje favicony oraz ikony PWA z [grafiki kubka](src/ui/mug.svg) i aktualizuje adresy grafik na obu stronach oraz w manifeście. Adres manifestu pozostaje stały.
+
 ### Publikacja
 
 Po zmianie `main` [GitHub Actions](.github/workflows/deploy.yml) instaluje zależności, sprawdza format i uruchamia testy. Polecenie `npm run build` sprawdza typy oraz buduje grę i pakiet offline. GitHub Pages publikuje zawartość `dist/` pod adresem [sprint-happens.fun](https://sprint-happens.fun/). Wersja z gałęzi `classic` jest dostępna w repozytorium i można ją uruchomić osobno według [jej instrukcji](https://github.com/tmkznk/sprint-happens/blob/classic/README.md).
