@@ -41,19 +41,29 @@
   mask-image: linear-gradient(55deg, #000 8%, transparent 36% 72%, #000);
 }
 .title-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   width: min(72%, 382px);
-  margin: auto;
+  margin-inline: auto;
+  container-type: inline-size;
 }
 .title-pane:only-child .title-content {
   width: min(84%, 400px);
 }
-.title-content,
 .title-intro {
-  container-type: inline-size;
+  display: contents;
+}
+/* Odstęp pod hasłem ustępuje miejsca przyciskom na niskim ekranie. */
+.title-content::before {
+  content: "";
+  flex: 1;
+  min-height: 20px;
+  max-height: min(8dvh, 96px);
 }
 .title-brand {
+  order: -1;
   text-align: center;
-  margin-bottom: clamp(24px, 5vh, 60px);
 }
 .title-brand .logo {
   font-size: var(--logo-size, min(17.25cqi, 9.5vh));
@@ -94,7 +104,7 @@
   transition:
     background-color 150ms,
     color 150ms,
-    translate 150ms;
+    filter 150ms;
 }
 .title-actions .lucide {
   width: 1em;
@@ -277,9 +287,12 @@
 .title-faq {
   max-width: min(630px, calc(100% - 24px));
 }
-.title-faq .modal-title {
+.title-screen .modal {
+  scroll-padding-top: 56px;
+}
+.title-screen .modal-title {
   position: sticky;
-  top: 0;
+  top: 10px;
   background: var(--paper);
   box-shadow:
     0 -24px var(--paper),
@@ -287,14 +300,16 @@
   z-index: 1;
 }
 @media (hover: hover) {
+  /* Przycisk ma zostać pod kursorem także przy samej krawędzi. */
+  .title-screen button:hover {
+    translate: none;
+  }
   .title-actions :is(button:not(.title-primary), a):hover {
     color: #fff9d8;
     background: #c1fff31a;
-    translate: 4px 0;
   }
   .title-actions .title-primary:hover {
     filter: brightness(1.09);
-    translate: 0 -2px;
   }
   .title-footer button:hover {
     color: #fff;
@@ -305,9 +320,6 @@
   }
 }
 @media (max-height: 700px), (max-width: 899px) and (max-height: 750px) {
-  .title-brand {
-    margin-bottom: 18px;
-  }
   .title-brand .logo {
     font-size: min(16cqi, 8.3vh);
   }
@@ -349,9 +361,6 @@
 @media (max-height: 599px) {
   .title-pane {
     padding-block: max(10px, var(--padT)) 10px;
-  }
-  .title-brand {
-    margin-bottom: 14px;
   }
   .title-save {
     margin-bottom: 12px;
@@ -398,9 +407,14 @@
     column-gap: 7%;
     align-items: center;
     width: min(91%, 820px);
+    margin: auto;
   }
-  .title-brand {
-    margin-bottom: 0;
+  .title-content::before {
+    display: none;
+  }
+  .title-intro {
+    display: block;
+    container-type: inline-size;
   }
   .title-brand .logo {
     font-size: min(16.4cqi, 13dvh);
@@ -411,7 +425,7 @@
   }
   .title-save {
     justify-content: center;
-    margin: clamp(15px, 6dvh, 32px) 0 0;
+    margin: clamp(20px, 9dvh, 44px) 0 0;
     gap: 8px;
   }
   .title-actions {

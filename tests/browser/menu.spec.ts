@@ -43,6 +43,44 @@ test("Pierwsze wejście, pomoc i anulowanie kreatora nie tworzą zapisu", async 
   expect(await readSave(page, "current")).toBeNull()
 })
 
+test.describe("Obsługa menu myszą", () => {
+  test.use({ isMobile: false, hasTouch: false })
+
+  test("Podświetlenie nie przesuwa przycisków i odnośników spod kursora", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto("./")
+    await expect(button(page, "FAQ")).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const controls = page.locator(".title-actions :is(a, button), .title-footer button, .title-orbit")
+    for (const control of await controls.all()) {
+      const before = await control.boundingBox()
+      await control.hover()
+      await control.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((animation) => animation.finished))
+      })
+      expect(await control.boundingBox()).toEqual(before)
+    }
+  })
+
+  for (const name of ["FAQ", "O grze"]) {
+    test(`Przewijanie okna „${name}” kółkiem myszy`, async ({ page }) => {
+      await page.goto("./")
+      await button(page, name).click()
+      const dialog = page.getByRole("dialog", { name })
+      await dialog.locator("summary").first().click()
+      await dialog.hover()
+      const remaining = () => dialog.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)
+      const distance = await remaining()
+      expect(distance).toBeGreaterThan(0)
+      await page.mouse.wheel(0, distance)
+      await expect.poll(remaining).toBeLessThanOrEqual(1)
+      await expect(button(page, "Zamknij")).toBeInViewport({ ratio: 1 })
+      await button(page, "Zamknij").click()
+      await expect(dialog).toHaveCount(0)
+    })
+  }
+})
+
 test("Menu główne na małym i dużym ekranie, bez zapisu i z biurem", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (e) => errors.push(e.message))
@@ -52,8 +90,10 @@ test("Menu główne na małym i dużym ekranie, bez zapisu i z biurem", async ({
     await checkTitle(page, saved)
     for (const [width, height, preview] of [
       [1440, 900, true],
+      [1440, 701, true],
       [1280, 720, true],
       [390, 844, false],
+      [390, 600, false],
       [320, 568, false],
       [320, 480, false],
       [480, 320, false],
