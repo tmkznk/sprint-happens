@@ -389,7 +389,7 @@ export function useInterface(campaign: Campaign) {
       body: "Nowa gra zastąpi bieżący zapis. Zaczniesz od prologu w garażu z dotychczasowym profilem.",
       label: "Nowa gra",
       danger: true,
-      action: () => campaign.fresh(player(g)),
+      action: () => campaign.fresh(player(g), "retry"),
     })
   }
   useEffect(() => {

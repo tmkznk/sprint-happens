@@ -25,6 +25,21 @@ Jeśli masz zapis, **Kontynuuj** wczyta ostatni moment kampanii na pauzie. Żeby
 - **Na telefonie** otwórz stronę gry przez HTTPS i dodaj ją do ekranu głównego. W obsługiwanej przeglądarce pomoże przycisk „Zainstaluj grę”. Na iPhonie użyj w Safari polecenia „Udostępnij” i „Do ekranu początkowego”. Rozpocznij właściwą kampanię w tym samym trybie, w którym chcesz do niej wracać.
 - **Zapis jest lokalny.** Plik, różne porty serwera, profile i urządzenia mogą korzystać z osobnych zapisów. Usunięcie danych witryny usuwa lokalną grę. Serwer uruchomiony na `127.0.0.1` działa na tym samym komputerze.
 
+### Statystyki gry
+
+Na [sprint-happens.fun](https://sprint-happens.fun/) GoatCounter zlicza odsłony gry i wycieczki 3D. Gra przekazuje też [zdarzenia](src/platform/analytics.ts) o stałych nazwach. Imię, nazwa firmy, zawartość zapisu i projekty biur pozostają na urządzeniu. Wersja przenośna i lokalny podgląd działają bez licznika. Blokada skryptu nie przeszkadza w grze.
+
+| Co mierzymy | Zdarzenia w GoatCounter |
+|---|---|
+| Założenie firmy i wybór „Kontynuuj” | `campaign-started`, `campaign-resumed` |
+| Przyjęcie i oddanie pierwszego zlecenia | `prologue-first-accepted`, `prologue-first-delivered` |
+| Ukończenie prologu, bankructwo i ponowienie | `prologue-finished`, `prologue-bankrupt`, `prologue-retried` |
+| Przejście do biura i wynik rozdziału | `chapter-1-started`, `chapter-1-won`, `chapter-1-bankrupt` i analogicznie dla `chapter-2` |
+| Zatrudnienia i ponowienia rozdziału | `chapter-1-hire`, `chapter-1-retried` i analogicznie dla `chapter-2` |
+| Otwarcie edytora | `editor-opened` |
+
+Każde zatrudnienie w biurze, bankructwo i ponowienie liczymy osobno. Pomijamy obowiązkowe zatrudnienie Pawła w prologu i rozgrywki testowe w edytorze. Wczytanie ukończonego rozdziału nie powtarza wyniku. `chapter-2-won` oznacza ukończenie kampanii. Jedna osoba może kontynuować grę kilka razy, więc liczba wznowień nie mówi, ilu graczy wróciło kolejnego dnia.
+
 ## Edytor biur
 
 W menu głównym wybierz **Edytor biur**. Możesz też dopisać `/#edytor` do adresu gry albo po `npm run portable` otworzyć `portable/Edytor-biur.html`. Adres z `/#edytor/nowy` od razu otwiera okno nowego projektu, również wtedy, gdy masz już zapisane biuro.
@@ -159,7 +174,7 @@ Silnik udostępnia `newGame(seed, chapter)`, `command(session, command)`, `advan
 - Zakładki poniżej 900 px startują jako dolna karta, którą można rozwinąć strzałką lub pociągnięciem nagłówka. FAQ i informacje o grze otwierają się od razu szerzej. Przejście do innej zakładki zachowuje pracę zegara. Urządzanie biura wstrzymuje grę.
 - Od 900 px szczegóły otwierają się po prawej. Od 960 px postęp projektu i zegar mieszczą się obok siebie, kiedy nie ma otwartej zakładki ani instrukcji samouczka. Od 1200 px widać też plan dnia. Na węższych komputerach plan użycza miejsca otwartym szczegółom, a od 1640 px obie kolumny mieszczą się obok siebie. Przy dużym zagęszczeniu pierwszeństwo mają zaznaczona osoba, stół i najważniejsze ostrzeżenia. Zbliżenie odsłania dalsze znaczniki.
 - Jeśli przeglądarka nie uruchomi WebGL 2 lub utraci kontekst, gra zatrzyma zegar i spróbuje zapisać postęp. Wybierz **Spróbuj ponownie**, aby przywrócić widok biura w 3D. Kadr, podświetlenia i otwarte zakładki są ustawieniami bieżącej sesji. Zapis zachowuje fabułę, otwarty raport oddania i stan symulacji.
-- Przyjąłem podpis autora „tmkznk” na podstawie podanego adresu „Postaw mi kawę”. Można zmienić go w [src/data/labels.ts](src/data/labels.ts). Gra działa bez statystyk i nie wysyła rozgrywki na serwer. Link do kawy jest dobrowolny. Licencje użytych bibliotek, ikon i fontów są w [LICENCJE.txt](LICENCJE.txt) i w zakładce „O grze”.
+- Przyjąłem podpis autora „tmkznk” na podstawie podanego adresu „Postaw mi kawę”. Można zmienić go w [src/data/labels.ts](src/data/labels.ts). Link do kawy jest dobrowolny. Licencje użytych bibliotek, ikon i fontów są w [LICENCJE.txt](LICENCJE.txt) i w zakładce „O grze”.
 
 ### Symulacja i rozliczenia
 

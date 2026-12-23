@@ -2,6 +2,7 @@ import { B } from "../data/balance"
 import { newGame, relocate } from "../engine"
 import type { PlayerProfile } from "../engine/profile"
 import type { Chapter, Session } from "../engine/types"
+import { commandEvent, track } from "./analytics"
 import { Offline } from "./offline"
 import { Runtime } from "./runtime"
 import type { Snapshot, Story } from "./schema"
@@ -200,7 +201,9 @@ export class Campaign {
   }
   cancelSetup = () => this.set({ creating: false })
   resume = () => {
-    if (this.state.mode === "menu") this.set({ mode: "playing" })
+    if (this.state.mode !== "menu") return
+    this.set({ mode: "playing" })
+    track("campaign-resumed")
   }
   returnToMenu = async () => {
     if (this.state.mode !== "playing" || this.exitTest) return false
@@ -238,11 +241,12 @@ export class Campaign {
       return false
     }
   }
-  fresh = (profile: PlayerProfile) => {
+  fresh = (profile: PlayerProfile, source: "new" | "retry" = "new") => {
     const session = newGame(Date.now(), 0)
     session.game.profile = profile
     this.load({ session, story: 0, delivery: null }, false)
     void this.save()
+    track(source === "retry" ? "prologue-retried" : "campaign-started")
   }
   updateProfile = (profile: PlayerProfile) => {
     const apply = (s: Session) => ({ ...s, game: { ...s.game, profile } })
@@ -262,11 +266,16 @@ export class Campaign {
     this.unsavedStart = true
     this.load({ ...this.chapterStart, story: session.game.chapter }, false)
     void this.save()
+    if (session.game.chapter) track(`chapter-${session.game.chapter}-started`)
   }
   repeat = () => {
     if (this.chapterStart) {
+      // Z tej samej kopii można też odzyskać uszkodzony zapis.
+      const retry = this.state.mode === "playing"
+      const { chapter } = this.chapterStart.session.game
       this.load(this.chapterStart, false)
       void this.save()
+      if (retry && chapter) track(`chapter-${chapter}-retried`)
     }
   }
   // Pokaż następny ekran po zakończeniu transakcji. F5 tuż po zmianie
@@ -303,6 +312,7 @@ export class Campaign {
     this.runtime.onSave = (cmd) => {
       if (cmd?.type === "deliver") this.set({ delivery: cmd.id })
       void this.save()
+      if (cmd && !this.exitTest) track(commandEvent(cmd.type, this.runtime.current().game))
     }
     // Próba poziomu nie otwiera bazy ani kanału komunikacji z kampanią.
     if (this.exitTest) {

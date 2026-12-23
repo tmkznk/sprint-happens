@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client"
 import { useEffect, useState, useSyncExternalStore } from "react"
+import { startAnalytics, track } from "./platform/analytics"
 import { Campaign } from "./platform/campaign"
 import { Game } from "./ui/Game"
 import { NewCompany } from "./ui/Profile"
@@ -36,9 +37,13 @@ function App() {
     window.addEventListener("hashchange", route)
     return () => window.removeEventListener("hashchange", route)
   }, [campaign])
+  useEffect(() => {
+    if (editing) track("editor-opened")
+  }, [editing])
   // Wejście wprost do edytora nie przejmuje zapisu gry. Po otwarciu
   // z menu zachowujemy zatrzymaną sesję, także tę bez pamięci witryny.
   useEffect(() => campaign?.start(), [campaign])
   return editing || !campaign ? <Editor /> : <Play campaign={campaign} />
 }
 createRoot(document.getElementById("root")!).render(<App />)
+if (import.meta.env.PROD) startAnalytics()

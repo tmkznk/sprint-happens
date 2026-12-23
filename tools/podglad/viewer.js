@@ -1,4 +1,7 @@
+import { startAnalytics } from "game/src/platform/analytics"
 import { stage } from "./stage"
+startAnalytics()
+
 const get = (sel) => document.querySelector(sel)
 const every = (sel, fn) => document.querySelectorAll(sel).forEach(fn)
 const click = (sel, fn) => get(sel).addEventListener("click", fn)
